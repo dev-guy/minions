@@ -6,6 +6,7 @@ import { harnessLabel, useHarnesses } from "./harnesses";
 import {
   agentAction as action,
   ResumeForm,
+  branchSuggestion,
   unavailable,
   type Conversation,
 } from "./resume_conversation";
@@ -143,6 +144,7 @@ export function CheckoutConversations({
             <ResumeForm
               id={id}
               row={resuming}
+              branchHint={branchSuggestion(resuming, branch)}
               pending={!!pending}
               error={error}
               onCancel={() => {
@@ -179,8 +181,9 @@ export function CheckoutConversations({
                 {query.data?.rows.map((row) => {
                   const live = row.conversation_action === "open";
                   const resumable = row.conversation_action === "resume";
-                  const wrongBranch =
-                    resumable && branch != null && row.branch !== branch;
+                  const branchHint = resumable
+                    ? branchSuggestion(row, branch)
+                    : undefined;
                   const label = row.agent
                     ? harnessLabel(harnesses, row.agent)
                     : "Shell";
@@ -220,7 +223,7 @@ export function CheckoutConversations({
                           <button
                             className="secondary small"
                             type="button"
-                            disabled={!!pending || !terminal || wrongBranch}
+                            disabled={!!pending || !terminal}
                             onClick={() =>
                               live
                                 ? void openConversation(row)
@@ -234,9 +237,7 @@ export function CheckoutConversations({
                                 : "Resume conversation…"}
                           </button>
                         )}
-                        {wrongBranch && (
-                          <small>Switch to {row.branch} before resuming.</small>
-                        )}
+                        {branchHint && <small>{branchHint}</small>}
                         {!live && !resumable && (
                           <small>{unavailable[row.conversation_action]}</small>
                         )}

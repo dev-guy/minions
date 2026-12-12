@@ -1,32 +1,37 @@
 defmodule Minions.Workflow.Plan.ValidEntries do
   @moduledoc """
-  Each ticket appears once, is tracked and not archived (unless the plan
-  already had it), and its prerequisites are in the same plan without a loop.
+  Each item has a distinct ticket and repository (Ash keeps item ids unique); its ticket is
+  tracked and not archived and its repository exists (unless the plan already
+  had the item); and its prerequisites are items of the same plan without a loop.
   """
 
   use Ash.Resource.Validation
 
   require Ash.Query
 
-  alias Minions.Workflow.Ticket
+  alias Minions.Workflow.{Repository, Ticket}
 
   @impl true
   def validate(changeset, _opts, context) do
     entries = Ash.Changeset.get_attribute(changeset, :entries) || []
-    graph = Map.new(entries, &{&1.ticket_id, &1.depends_on})
+    graph = Map.new(entries, &{&1.id, &1.depends_on})
+    pairs = entries |> Enum.map(&{&1.ticket_id, &1.repository_id}) |> Enum.uniq()
 
     cond do
-      map_size(graph) != length(entries) ->
-        error("A ticket can only appear once per plan.")
+      length(pairs) != length(entries) ->
+        error("A ticket can only appear once per repository in a plan.")
 
       Enum.any?(graph, fn {_, deps} -> Enum.any?(deps, &(not Map.has_key?(graph, &1))) end) ->
         error("Prerequisites must be selected in this plan.")
 
       Enum.any?(Map.keys(graph), &reaches_itself?(&1, graph)) ->
-        error("A ticket cannot depend on itself, directly or indirectly.")
+        error("A plan item cannot depend on itself, directly or indirectly.")
 
-      not available?(Map.keys(graph), changeset.data.entries, context) ->
+      not available?(entries, changeset.data.entries, context) ->
         error("A selected ticket is no longer available.")
+
+      not repositories_exist?(entries, changeset.data.entries, context) ->
+        error("A selected repository is no longer available.")
 
       true ->
         :ok
@@ -48,21 +53,26 @@ defmodule Minions.Workflow.Plan.ValidEntries do
   end
 
   # A ticket already in the plan may stay after it's archived or deleted.
-  defp available?(ids, previous, context) do
-    kept = MapSet.new(previous || [], & &1.ticket_id)
+  defp available?(entries, previous, context) do
+    added = added(entries, previous, :ticket_id)
 
-    case Enum.reject(ids, &MapSet.member?(kept, &1)) do
-      [] ->
-        true
-
-      added ->
-        live =
-          Ticket
-          |> Ash.Query.filter(id in ^added and archived == false)
-          |> Ash.Query.select([:id])
-          |> Ash.read!(Ash.Context.to_opts(context))
-
-        length(live) == length(added)
-    end
+    added == [] or
+      count(Ash.Query.filter(Ticket, id in ^added and archived == false), context) ==
+        length(added)
   end
+
+  defp repositories_exist?(entries, previous, context) do
+    added = added(entries, previous, :repository_id)
+
+    added == [] or
+      count(Ash.Query.filter(Repository, id in ^added), context) == length(added)
+  end
+
+  defp added(entries, previous, field) do
+    kept = MapSet.new(previous || [], &Map.get(&1, field))
+    entries |> Enum.map(&Map.get(&1, field)) |> Enum.uniq() |> Enum.reject(&(&1 in kept))
+  end
+
+  defp count(query, context),
+    do: query |> Ash.Query.select([:id]) |> Ash.read!(Ash.Context.to_opts(context)) |> length()
 end

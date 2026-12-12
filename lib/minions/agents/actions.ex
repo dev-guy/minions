@@ -816,9 +816,6 @@ defmodule Minions.Agents.Actions do
       not match?({:ok, _}, Ecto.UUID.cast(id)) ->
         "missing_id"
 
-      not is_binary(run.inputs["branch"]) and checkout.repository_id ->
-        "unknown_branch"
-
       true ->
         "resume"
     end
@@ -858,10 +855,9 @@ defmodule Minions.Agents.Actions do
           )
           |> Map.merge(choices)
 
+        # The conversation's branch is only suggested; it resumes on whatever
+        # branch the checkout has now.
         start_run(actor, target, "plain", "plain", params, fn _item, _checkout, info ->
-          unless info.branch == run.inputs["branch"],
-            do: fail("branch_changed", "Switch to #{run.inputs["branch"]} before resuming.")
-
           %{"branch" => info.branch, "resume_conversation_id" => id}
         end)
 

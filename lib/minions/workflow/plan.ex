@@ -1,6 +1,7 @@
 defmodule Minions.Workflow.Plan do
   @moduledoc """
-  A named, ordered selection of tracked tickets, optionally for Linear cycles.
+  A named, ordered selection of plan items, each a tracked ticket's change in
+  one repository, optionally for Linear cycles.
   Each team numbers its own cycles, so a plan names one cycle per team. Execution state lives on work items; `queue` only
   reports it and never reserves or starts anything.
   """
@@ -39,6 +40,12 @@ defmodule Minions.Workflow.Plan do
       accept [:cycles]
       require_atomic? false
       change {Minions.Workflow.Plan.UniqueCycles, []}
+    end
+
+    # An inactive plan is finished or parked: it stays readable but leaves the
+    # front of the plan menu.
+    update :set_active do
+      accept [:active]
     end
 
     update :configure do
@@ -81,6 +88,8 @@ defmodule Minions.Workflow.Plan do
       allow_nil?: false,
       default: [],
       constraints: [max_length: 100]
+
+    attribute :active, :boolean, public?: true, allow_nil?: false, default: true
 
     attribute :version, :integer, public?: true, allow_nil?: false, default: 1
 

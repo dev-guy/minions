@@ -2,11 +2,13 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { headers, rpc, unwrap } from "./api";
 
-// The session a preview shows: an agent run or a shell terminal. With `open`,
-// clicking the preview opens the session.
+// The session a preview shows: an agent run or a shell terminal, or with
+// `output`, text saved earlier from one, shown as is. With `open`, clicking the
+// preview opens the session.
 type PreviewTarget = {
-  kind: "agent" | "shell";
+  kind: "agent" | "shell" | "saved";
   sessionId: string;
+  output?: string;
   open?: () => void;
   // The session's reservation comment, shown above its screen.
   comment?: string | null;
@@ -103,7 +105,15 @@ export function useTerminalPreview(
         window.innerWidth - width - GAP,
       ),
     );
-    setPreview({ key, top: anchor.top, left, width, comment: entry.comment });
+    setPreview({
+      key,
+      top: anchor.top,
+      left,
+      width,
+      comment: entry.comment,
+      output: entry.output,
+    });
+    if (entry.output !== undefined) return;
     loadTerminalPreview(entry)
       .then((output) => {
         if (current.current === key)

@@ -44,6 +44,7 @@ defmodule Minions.Workflow do
       rpc_action :create_plan, :create
       rpc_action :configure_plan, :configure
       rpc_action :set_plan_cycles, :set_cycles
+      rpc_action :set_plan_active, :set_active
     end
 
     resource Minions.Workflow.Repository do
@@ -106,6 +107,7 @@ defmodule Minions.Workflow do
       rpc_action :mark_agent_notification_seen, :mark_seen
       rpc_action :mark_agent_notification_unread, :mark_unread
       rpc_action :close_agent_notification, :close
+      rpc_action :close_agent_notification_seen_in_terminal, :close_seen_in_terminal
     end
 
     resource Minions.Workflow.Reminder do
@@ -220,6 +222,7 @@ defmodule Minions.Workflow do
       define :create_plan, action: :create, args: [:name]
       define :configure_plan, action: :configure, args: [:entries, :version]
       define :set_plan_cycles, action: :set_cycles, args: [:cycles]
+      define :set_plan_active, action: :set_active, args: [:active]
     end
 
     resource Minions.Workflow.Reservation

@@ -488,6 +488,74 @@ export async function validateCloseAgentNotification(
 }
 
 
+export type CloseAgentNotificationSeenInTerminalFields = UnifiedFieldSelection<AgentNotificationResourceSchema>[];
+
+export type InferCloseAgentNotificationSeenInTerminalResult<
+  Fields extends CloseAgentNotificationSeenInTerminalFields | undefined,
+> = InferResult<AgentNotificationResourceSchema, Fields>;
+
+export type CloseAgentNotificationSeenInTerminalResult<Fields extends CloseAgentNotificationSeenInTerminalFields | undefined = undefined> = | { success: true; data: InferCloseAgentNotificationSeenInTerminalResult<Fields>; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Update an existing Notification
+ *
+ * @ashActionType :update
+ */
+export async function closeAgentNotificationSeenInTerminal<Fields extends CloseAgentNotificationSeenInTerminalFields | undefined = undefined>(
+  config: {
+  tenant?: string;
+  identity: UUID;
+  fields?: Fields;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<CloseAgentNotificationSeenInTerminalResult<Fields extends undefined ? [] : Fields>> {
+  const payload = {
+    action: "close_agent_notification_seen_in_terminal",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    identity: config.identity,
+    ...(config.fields !== undefined && { fields: config.fields })
+  };
+
+  return executeActionRpcRequest<CloseAgentNotificationSeenInTerminalResult<Fields extends undefined ? [] : Fields>>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Update an existing Notification
+ *
+ * @ashActionType :update
+ * @validation true
+ */
+export async function validateCloseAgentNotificationSeenInTerminal(
+  config: {
+  tenant?: string;
+  identity: UUID | string;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "close_agent_notification_seen_in_terminal",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    identity: config.identity
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
 export type ListAgentNotificationHistoryFields = UnifiedFieldSelection<AgentNotificationResourceSchema>[];
 
 
@@ -7267,6 +7335,82 @@ export async function validateGetPlan(
   const payload = {
     action: "get_plan",
     ...(config.tenant !== undefined && { tenant: config.tenant })
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
+export type SetPlanActiveInput = {
+  active?: boolean;
+};
+
+export type SetPlanActiveFields = UnifiedFieldSelection<PlanResourceSchema>[];
+
+export type InferSetPlanActiveResult<
+  Fields extends SetPlanActiveFields | undefined,
+> = InferResult<PlanResourceSchema, Fields>;
+
+export type SetPlanActiveResult<Fields extends SetPlanActiveFields | undefined = undefined> = | { success: true; data: InferSetPlanActiveResult<Fields>; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Update an existing Plan
+ *
+ * @ashActionType :update
+ */
+export async function setPlanActive<Fields extends SetPlanActiveFields | undefined = undefined>(
+  config: {
+  tenant?: string;
+  identity: UUID;
+  input?: SetPlanActiveInput;
+  fields?: Fields;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<SetPlanActiveResult<Fields extends undefined ? [] : Fields>> {
+  const payload = {
+    action: "set_plan_active",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    identity: config.identity,
+    input: config.input,
+    ...(config.fields !== undefined && { fields: config.fields })
+  };
+
+  return executeActionRpcRequest<SetPlanActiveResult<Fields extends undefined ? [] : Fields>>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Update an existing Plan
+ *
+ * @ashActionType :update
+ * @validation true
+ */
+export async function validateSetPlanActive(
+  config: {
+  tenant?: string;
+  identity: UUID | string;
+  input?: SetPlanActiveInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "set_plan_active",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    identity: config.identity,
+    input: config.input
   };
 
   return executeValidationRpcRequest<ValidationResult>(

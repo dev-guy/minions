@@ -5832,7 +5832,7 @@ function App() {
           </div>
         ))}
         <button
-          className="quiet small"
+          className="secondary small"
           id={`add-work-item-ticket-${location}-${item.id}`}
           aria-busy={busy}
           disabled={busy}

@@ -25,6 +25,8 @@ defmodule Minions.Agents.Notifications do
   @safe_id ~r/^[A-Za-z0-9._:-]{1,200}$/
   @safe_label ~r/^[A-Za-z0-9._:-]{1,80}$/
   @helper_name "minions-agent-hook.mjs"
+  @context_lines 25
+  @context_line_chars 200
   # A submitted prompt is never stored; it only closes the launch's open items.
   @prompt_submitted "prompt_submitted"
   # Codex shows a hook's statusMessage as its name in /hooks. A question mid-turn
@@ -425,7 +427,8 @@ defmodule Minions.Agents.Notifications do
           session_id: session.id,
           owner_id: session.owner_id,
           harness: run.agent,
-          received_at: DateTime.utc_now()
+          received_at: DateTime.utc_now(),
+          context: context(session)
         })
       )
 
@@ -433,6 +436,33 @@ defmodule Minions.Agents.Notifications do
       supersede(attrs, Notification.kinds())
 
       result
+    end
+  end
+
+  # What the agent's terminal showed, for the inbox. Read when the event is saved,
+  # at most one drain interval after the hook ran; nil if the terminal is gone.
+  defp context(%{closed_at: nil, tmux_name: name}) do
+    case Keyword.get(config(), :screen, &Runtime.screen/1).(name) do
+      {:ok, output} -> tail(output)
+      _ -> nil
+    end
+  rescue
+    _ -> nil
+  end
+
+  defp context(_session), do: nil
+
+  @doc "The last non-blank lines of a terminal screen, each cut to a bounded width."
+  def tail(output) do
+    output
+    |> String.split("\n")
+    |> Enum.map(&String.trim_trailing/1)
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.take(-@context_lines)
+    |> Enum.map_join("\n", &String.slice(&1, 0, @context_line_chars))
+    |> case do
+      "" -> nil
+      text -> text
     end
   end
 

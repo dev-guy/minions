@@ -627,9 +627,11 @@ this installation (see [Known issues and caveats](#known-issues-and-caveats)).
 
 ## Plans
 
-**Plans** keeps ordered lists of tracked tickets, usually the work for a
-release or a sprint. Each plan has its own address, `/plans/<id>`, so you can
-bookmark or share it; `/plans/<id>/tickets` opens it on **Edit tickets**.
+**Plans** keeps ordered lists of plan items, usually the work for a release
+or a sprint. A plan item is a ticket's change in one repository: a ticket that
+changes several repositories has one item per repository, each with its own
+status. Each plan has its own address, `/plans/<id>`, so you can
+bookmark or share it; `/plans/<id>/tickets` opens it on its **Tickets** tab.
 
 ### Configuring a plan
 
@@ -644,37 +646,50 @@ bookmark or share it; `/plans/<id>/tickets` opens it on **Edit tickets**.
    matches that cycle name on every team. To change the cycles later, edit them
    above the queue and choose **Save cycles**; an edit in progress isn't
    disturbed.
-3. **Choose its tickets.** Open **Edit tickets**. Search Linear by ticket ID or
-   keywords and choose **Add**; a ticket minions doesn't track yet is tracked
-   when you add it, and one you archived in minions shows **Unarchive and
-   add**. **Only** *cycle* limits the search to the plan's cycles; clear it to
-   carry over a ticket from another cycle. A plan holds at most 100 tickets.
-4. **Order them.** Use the arrows to set the order. **Add…** under a ticket
-   makes it wait for another ticket in the same plan. A ticket can't be removed
-   while another ticket waits for it, and prerequisites can't form a loop.
+3. **Choose its tickets and repositories.** Open the plan's **Tickets** tab and
+   choose a **Repository**. Search Linear by ticket ID or keywords and choose
+   **Add** to add the ticket's change in that repository; choose another
+   repository and add the same ticket again for each repository it changes. A
+   ticket minions doesn't track yet is tracked when you add it, and one you
+   archived in minions shows **Unarchive and add**. **Only** *cycle* limits the
+   search to the plan's cycles; clear it to carry over a ticket from another
+   cycle. Each item's repository can be changed in its row. A plan holds at
+   most 100 items.
+4. **Order them.** Use the arrows to set the order. **Add…** under an item
+   makes it wait for another item in the same plan, for example a ticket's web
+   change waiting for its API change. An item can't be removed while another
+   item waits for it, and prerequisites can't form a loop.
 5. **Save.** **Save tickets** keeps the changes; **Cancel** drops them. Your
    changes stay in the editor while you switch tabs, until you save or cancel.
    You can't switch plans while editing.
 
+6. **Mark it inactive when it's over.** **Mark inactive**, next to the plan
+   menu, moves a finished or parked plan under **Inactive** at the end of the
+   menu. It keeps its tickets and queue, and **Mark active** brings it back.
+   Opening **Plans** without a plan in the address shows the newest active
+   plan.
+
 ### Reading the queue
 
-- **Queue** shows the plan's tickets in order. The boxes at the top count
+- **Queue** shows the plan's items in order. The boxes at the top count
   tracked tickets and their work.
 - **Tickets in the plan's cycles that the plan leaves out** are listed above
   the queue, so nothing in a cycle goes unnoticed.
-- **Each row shows** whether the ticket is Ready, Waiting or Done and why, and every
-  work item on it, whether it's the ticket's own or linked from another
-  ticket, with its repository, branch, status and next step. **Ready: Next
-  step available** links to the work item's row in **Workspace**, where the
-  **Recommended next step** column says what to do.
+- **Each row is one item**: the ticket, its repository, whether the item is
+  Ready, Waiting or Done and why, and the ticket's work item in that
+  repository, whether it's the ticket's own or linked from another ticket,
+  with its status, branch and next step. Change the item's status right in the
+  row. An item without a work item yet is **Ready: Choose a checkout**. **Ready:
+  Next step available** links to the work item's row in **Workspace**, where
+  the **Recommended next step** column says what to do.
 - **Ready is a suggestion.** The queue doesn't reserve a checkout, start an
   agent or deploy anything. A merged pull request doesn't count as shipped,
-  and a ticket with prerequisites stays waiting, until minions can confirm
+  and an item with prerequisites stays waiting, until minions can confirm
   production deployments.
-- **Done** means you set every work item on the ticket to the **Done** workflow
-  status. Use it once the work has shipped.
-- **To carry a ticket into another plan**, add it there. Its work items stay
-  with the ticket, so nothing is copied.
+- **Done** means you set the item's work item to the **Done** workflow status.
+  Use it once the work has shipped.
+- **To carry an item into another plan**, add the ticket there in the same
+  repository. Its work item stays with the ticket, so nothing is copied.
 - **If someone else saves the same plan first**, your save is refused rather
   than overwriting theirs. Reload and make your changes again.
 
@@ -715,8 +730,8 @@ after its terminal ends. Resume runs in the original checkout without resending
 a prompt or changing branches. Before it starts, it asks for the
 model, reasoning effort and YOLO mode, already set to what the conversation was
 using. A session that ran in YOLO mode is marked in red, and so is the prompt
-while YOLO is selected. If the original branch has changed, switch back before
-resuming. A conversation whose ID Minions never observed cannot be resumed here.
+while YOLO is selected. If the checkout is now on a different branch,
+minions suggests switching back first, but you can resume on the current branch. A conversation whose ID Minions never observed cannot be resumed here.
 Antigravity reports its conversation ID only once its inbox hooks are connected
 in Settings.
 
@@ -773,6 +788,11 @@ marks it read, but it keeps waiting until you dismiss it or the agent moves on.
   the inbox is open, and reloading the page shows the inbox without repeating
   old notices.
 - Inbox items show the same checkout, ticket, branch and PR links.
+- Each item also shows the last 25 non-blank lines of the agent's terminal
+  when minions saved the event (within half a second of the hook), so you can
+  see what the agent was asking or what it finished with after the terminal
+  has moved on. Scroll the box for earlier lines. Items from a closed terminal
+  show none.
 - A checkout's notes show in the session menu, the sidebar's session cards,
   the session header, and in a column after Checkout in the Workspace, Pull
   Requests, Sessions and Tickets tables (**Checkout notes**, up to four
@@ -794,9 +814,12 @@ marks it read, but it keeps waiting until you dismiss it or the agent moves on.
   approve or deny in the agent's own prompt. If the session has ended, the item
   shows **Session unavailable** and can still be dismissed.
 
-The inbox stores only the event kind, the agent, a session identifier, the time
-and the tool's name. It never stores prompts, commands, tool arguments,
-transcripts or environment values.
+From the agent's hooks, the inbox stores only the event kind, the agent, a
+session identifier, the time and the tool's name; the hooks never pass on
+prompts, commands, tool arguments, transcripts or environment values. Each
+item also stores the last 25 lines of the terminal as minions reads it, which
+holds whatever the agent printed there, secrets included. Only you can see your
+items.
 
 ### Turning it on
 

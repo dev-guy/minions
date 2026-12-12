@@ -21,7 +21,14 @@ export const statusLabels: Record<string, string> = {
 
 // The work item's status as a chip-styled select that changes it in place.
 // Its query sits under "dashboard" so Workspace refreshes and this stay in step.
-export function WorkItemStatusSelect({ workItemId }: { workItemId: string }) {
+export function WorkItemStatusSelect({
+  workItemId,
+  onChanged,
+}: {
+  workItemId: string;
+  // Called after a change, for views that show the status from other queries.
+  onChanged?: () => unknown;
+}) {
   const cache = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -52,6 +59,7 @@ export function WorkItemStatusSelect({ workItemId }: { workItemId: string }) {
         }),
       );
       await cache.invalidateQueries({ queryKey: ["dashboard"] });
+      await onChanged?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not change the status.");
     } finally {

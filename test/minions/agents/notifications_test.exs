@@ -101,6 +101,55 @@ defmodule Minions.Agents.NotificationsTest do
     refute row.closed_at
   end
 
+  describe "terminal context" do
+    defp with_screen(fun) do
+      config = Application.get_env(:minions, :agent_notifications)
+      Application.put_env(:minions, :agent_notifications, Keyword.put(config, :screen, fun))
+    end
+
+    test "an item keeps the last 25 non-blank lines of its terminal", ctx do
+      tmux_name = ctx.codex.tmux_name
+      lines = Enum.map_join(1..30, "\n\n", &"line #{&1}   ")
+
+      with_screen(fn
+        ^tmux_name -> {:ok, lines <> "\n\n\n"}
+      end)
+
+      assert {:ok, :inserted} = Notifications.ingest(envelope(ctx.codex))
+      assert [row] = rows()
+      assert row.context == Enum.map_join(6..30, "\n", &"line #{&1}")
+    end
+
+    test "long lines are cut and a blank screen stores nothing" do
+      assert Notifications.tail(String.duplicate("x", 500)) == String.duplicate("x", 200)
+      assert Notifications.tail("\n  \n") == nil
+    end
+
+    test "an unreadable or closed terminal stores no context", ctx do
+      with_screen(fn _ -> {:error, "gone"} end)
+      assert {:ok, :inserted} = Notifications.ingest(envelope(ctx.codex))
+
+      with_screen(fn _ -> raise "tmux missing" end)
+
+      assert {:ok, :inserted} =
+               Notifications.ingest(envelope(ctx.claude, %{"provider" => "claude_code"}))
+
+      with_screen(fn _ -> {:ok, "should not be read"} end)
+      Store.update(ctx.antigravity, %{closed_at: DateTime.utc_now()})
+
+      assert {:ok, :inserted} =
+               Notifications.ingest(
+                 envelope(ctx.antigravity, %{
+                   "provider" => "antigravity",
+                   "kind" => "question_asked",
+                   "tool_label" => nil
+                 })
+               )
+
+      assert Enum.all?(rows(), &is_nil(&1.context))
+    end
+  end
+
   test "concurrent replays of one event insert one row", ctx do
     event = envelope(ctx.codex)
 
@@ -682,6 +731,22 @@ defmodule Minions.Agents.NotificationsTest do
 
       again = Ash.update!(closed, %{}, action: :close, actor: ctx.owner)
       assert again.closed_at == closed.closed_at
+    end
+
+    test "an item seen arriving in its terminal goes to history read", ctx do
+      refute ctx.row.seen_at
+
+      closed = Ash.update!(ctx.row, %{}, action: :close_seen_in_terminal, actor: ctx.owner)
+      assert closed.close_reason == "seen_in_terminal"
+      assert closed.seen_at
+      assert closed.closed_at
+
+      assert [] = Ash.read!(Notification, action: :needs_attention, actor: ctx.owner)
+      assert [%{id: id}] = Ash.read!(Notification, action: :history, actor: ctx.owner)
+      assert id == closed.id
+
+      assert {:error, %Ash.Error.Forbidden{}} =
+               Ash.update(closed, %{}, action: :close_seen_in_terminal, actor: ctx.other)
     end
 
     test "the inbox belongs to its owner", ctx do
