@@ -58,9 +58,10 @@ export type HarnessAttributesOnlySchema = {
 // AgentNotification Schema
 export type AgentNotificationResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "closeReason" | "closedAt" | "eventId" | "harness" | "id" | "kind" | "occurredAt" | "provider" | "receivedAt" | "seenAt" | "sessionId" | "toolLabel";
+  __primitiveFields: "closeReason" | "closedAt" | "context" | "eventId" | "harness" | "id" | "kind" | "occurredAt" | "provider" | "receivedAt" | "seenAt" | "sessionId" | "toolLabel";
   closeReason: string | null;
   closedAt: UtcDateTimeUsec | null;
+  context: string | null;
   eventId: UUID;
   harness: string;
   id: UUID;
@@ -77,9 +78,10 @@ export type AgentNotificationResourceSchema = {
 
 export type AgentNotificationAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "closeReason" | "closedAt" | "eventId" | "harness" | "id" | "kind" | "occurredAt" | "provider" | "receivedAt" | "seenAt" | "sessionId" | "toolLabel";
+  __primitiveFields: "closeReason" | "closedAt" | "context" | "eventId" | "harness" | "id" | "kind" | "occurredAt" | "provider" | "receivedAt" | "seenAt" | "sessionId" | "toolLabel";
   closeReason: string | null;
   closedAt: UtcDateTimeUsec | null;
+  context: string | null;
   eventId: UUID;
   harness: string;
   id: UUID;
@@ -472,7 +474,8 @@ export type ModelAttributesOnlySchema = {
 // Plan Schema
 export type PlanResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "cycles" | "id" | "insertedAt" | "name" | "updatedAt" | "version";
+  __primitiveFields: "active" | "cycles" | "id" | "insertedAt" | "name" | "updatedAt" | "version";
+  active: boolean;
   cycles: Array<string>;
   id: UUID;
   insertedAt: UtcDateTimeUsec;
@@ -488,7 +491,8 @@ export type PlanResourceSchema = {
 
 export type PlanAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "cycles" | "id" | "insertedAt" | "name" | "updatedAt" | "version";
+  __primitiveFields: "active" | "cycles" | "id" | "insertedAt" | "name" | "updatedAt" | "version";
+  active: boolean;
   cycles: Array<string>;
   id: UUID;
   insertedAt: UtcDateTimeUsec;
@@ -502,68 +506,77 @@ export type PlanAttributesOnlySchema = {
 // PlanQueueRow Schema
 export type PlanQueueRowResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "dependsOn" | "identifier" | "reason" | "state" | "ticketId" | "title" | "url";
+  __primitiveFields: "dependsOn" | "id" | "identifier" | "reason" | "repository" | "repositoryId" | "state" | "ticketId" | "title" | "url";
   dependsOn: Array<UUID>;
+  id: UUID;
   identifier: string | null;
   reason: string;
+  repository: string | null;
+  repositoryId: UUID;
   state: "done" | "ready" | "waiting";
   ticketId: UUID;
   title: string | null;
   url: string | null;
-  workItems: { __type: "Relationship"; __array: true; __resource: PlanQueueWorkItemResourceSchema; };
+  workItem: { __type: "Relationship"; __resource: PlanQueueWorkItemResourceSchema | null; };
 };
 
 
 
 export type PlanQueueRowAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "dependsOn" | "identifier" | "reason" | "state" | "ticketId" | "title" | "url";
+  __primitiveFields: "dependsOn" | "id" | "identifier" | "reason" | "repository" | "repositoryId" | "state" | "ticketId" | "title" | "url";
   dependsOn: Array<UUID>;
+  id: UUID;
   identifier: string | null;
   reason: string;
+  repository: string | null;
+  repositoryId: UUID;
   state: "done" | "ready" | "waiting";
   ticketId: UUID;
   title: string | null;
   url: string | null;
-  workItems: { __type: "Relationship"; __array: true; __resource: PlanQueueWorkItemAttributesOnlySchema; };
+  workItem: { __type: "Relationship"; __resource: PlanQueueWorkItemAttributesOnlySchema | null; };
 };
 
 
 export type PlanQueueRowInputSchema = {
   dependsOn?: Array<UUID>;
+  id: UUID;
   identifier?: string | null;
   reason: string;
+  repository?: string | null;
+  repositoryId: UUID;
   state: "done" | "ready" | "waiting";
   ticketId: UUID;
   title?: string | null;
   url?: string | null;
-  workItems?: Array<PlanQueueWorkItemInputSchema>;
+  workItem?: PlanQueueWorkItemInputSchema | null;
 };
 
 
 // PlanQueueWorkItem Schema
 export type PlanQueueWorkItemResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "branch" | "checkoutId" | "id" | "nextStep" | "repository" | "status";
+  __primitiveFields: "branch" | "checkoutId" | "id" | "nextStep" | "status" | "testing";
   branch: string | null;
   checkoutId: UUID | null;
   id: UUID;
   nextStep: string | null;
-  repository: string;
   status: string;
+  testing: string;
 };
 
 
 
 export type PlanQueueWorkItemAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "branch" | "checkoutId" | "id" | "nextStep" | "repository" | "status";
+  __primitiveFields: "branch" | "checkoutId" | "id" | "nextStep" | "status" | "testing";
   branch: string | null;
   checkoutId: UUID | null;
   id: UUID;
   nextStep: string | null;
-  repository: string;
   status: string;
+  testing: string;
 };
 
 
@@ -572,8 +585,8 @@ export type PlanQueueWorkItemInputSchema = {
   checkoutId?: UUID | null;
   id: UUID;
   nextStep?: string | null;
-  repository: string;
   status: string;
+  testing: string;
 };
 
 
@@ -610,8 +623,10 @@ export type PlanTicketSummaryInputSchema = {
 // PlanEntry Schema
 export type PlanEntryResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "dependsOn" | "ticketId";
+  __primitiveFields: "dependsOn" | "id" | "repositoryId" | "ticketId";
   dependsOn: Array<UUID>;
+  id: UUID;
+  repositoryId: UUID;
   ticketId: UUID;
 };
 
@@ -619,14 +634,18 @@ export type PlanEntryResourceSchema = {
 
 export type PlanEntryAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "dependsOn" | "ticketId";
+  __primitiveFields: "dependsOn" | "id" | "repositoryId" | "ticketId";
   dependsOn: Array<UUID>;
+  id: UUID;
+  repositoryId: UUID;
   ticketId: UUID;
 };
 
 
 export type PlanEntryInputSchema = {
   dependsOn?: Array<UUID>;
+  id: UUID;
+  repositoryId: UUID;
   ticketId: UUID;
 };
 
@@ -1232,6 +1251,20 @@ export type AgentNotificationFilterInput = {
     greaterThan?: UtcDateTimeUsec;
     lessThanOrEqual?: UtcDateTimeUsec;
     greaterThanOrEqual?: UtcDateTimeUsec;
+  };
+
+  context?: {
+    isNil?: boolean;
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
   };
 
   eventId?: {
@@ -2531,6 +2564,12 @@ export type PlanFilterInput = {
   or?: Array<PlanFilterInput>;
   not?: Array<PlanFilterInput>;
 
+  active?: {
+    eq?: boolean;
+    notEq?: boolean;
+    in?: Array<boolean>;
+  };
+
   cycles?: {
     eq?: Array<string>;
     notEq?: Array<string>;
@@ -2612,6 +2651,16 @@ export type PlanQueueRowFilterInput = {
     has?: UUID;
   };
 
+  id?: {
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
+
   identifier?: {
     isNil?: boolean;
     eq?: string;
@@ -2637,6 +2686,30 @@ export type PlanQueueRowFilterInput = {
     contains?: string;
     stringEndsWith?: string;
     stringStartsWith?: string;
+  };
+
+  repository?: {
+    isNil?: boolean;
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  repositoryId?: {
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
   };
 
   state?: {
@@ -2687,11 +2760,15 @@ export type PlanQueueRowFilterInput = {
     stringStartsWith?: string;
   };
 
-  workItems?: {
-    eq?: Array<PlanQueueWorkItemResourceSchema>;
-    notEq?: Array<PlanQueueWorkItemResourceSchema>;
-    in?: Array<Array<PlanQueueWorkItemResourceSchema>>;
-    has?: PlanQueueWorkItemResourceSchema;
+  workItem?: {
+    isNil?: boolean;
+    eq?: PlanQueueWorkItemResourceSchema;
+    notEq?: PlanQueueWorkItemResourceSchema;
+    in?: Array<PlanQueueWorkItemResourceSchema>;
+    lessThan?: PlanQueueWorkItemResourceSchema;
+    greaterThan?: PlanQueueWorkItemResourceSchema;
+    lessThanOrEqual?: PlanQueueWorkItemResourceSchema;
+    greaterThanOrEqual?: PlanQueueWorkItemResourceSchema;
   };
 
 
@@ -2750,7 +2827,7 @@ export type PlanQueueWorkItemFilterInput = {
     stringStartsWith?: string;
   };
 
-  repository?: {
+  status?: {
     eq?: string;
     notEq?: string;
     in?: Array<string>;
@@ -2763,7 +2840,7 @@ export type PlanQueueWorkItemFilterInput = {
     stringStartsWith?: string;
   };
 
-  status?: {
+  testing?: {
     eq?: string;
     notEq?: string;
     in?: Array<string>;
@@ -2845,6 +2922,26 @@ export type PlanEntryFilterInput = {
     notEq?: Array<UUID>;
     in?: Array<Array<UUID>>;
     has?: UUID;
+  };
+
+  id?: {
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
+
+  repositoryId?: {
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
   };
 
   ticketId?: {
@@ -4154,7 +4251,7 @@ export type WorkItemFilterInput = {
 export const harnessFilterFields = ["adapter", "capabilities", "color", "defaultEffort", "defaultModel", "efforts", "enabled", "executable", "id", "installed", "key", "label", "position", "skillPrefix", "usage", "usageCheckedAt", "usageCommand", "usageError", "models"] as const;
 export type HarnessFilterField = (typeof harnessFilterFields)[number];
 
-export const agentNotificationFilterFields = ["closeReason", "closedAt", "eventId", "harness", "id", "kind", "occurredAt", "provider", "receivedAt", "seenAt", "sessionId", "toolLabel"] as const;
+export const agentNotificationFilterFields = ["closeReason", "closedAt", "context", "eventId", "harness", "id", "kind", "occurredAt", "provider", "receivedAt", "seenAt", "sessionId", "toolLabel"] as const;
 export type AgentNotificationFilterField = (typeof agentNotificationFilterFields)[number];
 
 export const skillDefinitionFilterFields = ["branchNot", "description", "enabled", "fields", "harnesses", "id", "key", "label", "position", "requires", "samplePrompts", "skill", "template"] as const;
@@ -4188,19 +4285,19 @@ export type IntegrationFilterField = (typeof integrationFilterFields)[number];
 export const modelFilterFields = ["harnessId", "id", "name", "harness"] as const;
 export type ModelFilterField = (typeof modelFilterFields)[number];
 
-export const planFilterFields = ["cycles", "entries", "id", "insertedAt", "name", "updatedAt", "version"] as const;
+export const planFilterFields = ["active", "cycles", "entries", "id", "insertedAt", "name", "updatedAt", "version"] as const;
 export type PlanFilterField = (typeof planFilterFields)[number];
 
-export const planQueueRowFilterFields = ["dependsOn", "identifier", "reason", "state", "ticketId", "title", "url", "workItems"] as const;
+export const planQueueRowFilterFields = ["dependsOn", "id", "identifier", "reason", "repository", "repositoryId", "state", "ticketId", "title", "url", "workItem"] as const;
 export type PlanQueueRowFilterField = (typeof planQueueRowFilterFields)[number];
 
-export const planQueueWorkItemFilterFields = ["branch", "checkoutId", "id", "nextStep", "repository", "status"] as const;
+export const planQueueWorkItemFilterFields = ["branch", "checkoutId", "id", "nextStep", "status", "testing"] as const;
 export type PlanQueueWorkItemFilterField = (typeof planQueueWorkItemFilterFields)[number];
 
 export const planTicketSummaryFilterFields = ["id", "identifier", "title", "url"] as const;
 export type PlanTicketSummaryFilterField = (typeof planTicketSummaryFilterFields)[number];
 
-export const planEntryFilterFields = ["dependsOn", "ticketId"] as const;
+export const planEntryFilterFields = ["dependsOn", "id", "repositoryId", "ticketId"] as const;
 export type PlanEntryFilterField = (typeof planEntryFilterFields)[number];
 
 export const prReportFilterFields = ["id", "insertedAt", "prHealthCheckedAt", "prHealthHeadSha", "reviewCheckActionable", "reviewCheckChecksPassed", "reviewCheckError", "reviewCheckFailedChecks", "reviewCheckHasMergeConflicts", "reviewCheckHeadSha", "reviewCheckLogin", "reviewCheckOutput", "reviewCheckReviewers", "reviewCheckStartedAt", "reviewCheckStatus", "reviewCheckText", "reviewCheckToken", "reviewCheckedAt", "updatedAt", "url"] as const;
@@ -4237,7 +4334,7 @@ export type WorkItemFilterField = (typeof workItemFilterFields)[number];
 export const harnessSortFields = ["adapter", "capabilities", "color", "defaultEffort", "defaultModel", "efforts", "enabled", "executable", "id", "installed", "key", "label", "position", "skillPrefix", "usage", "usageCheckedAt", "usageCommand", "usageError"] as const;
 export type HarnessSortField = (typeof harnessSortFields)[number];
 
-export const agentNotificationSortFields = ["closeReason", "closedAt", "eventId", "harness", "id", "kind", "occurredAt", "provider", "receivedAt", "seenAt", "sessionId", "toolLabel"] as const;
+export const agentNotificationSortFields = ["closeReason", "closedAt", "context", "eventId", "harness", "id", "kind", "occurredAt", "provider", "receivedAt", "seenAt", "sessionId", "toolLabel"] as const;
 export type AgentNotificationSortField = (typeof agentNotificationSortFields)[number];
 
 export const skillDefinitionSortFields = ["branchNot", "description", "enabled", "fields", "harnesses", "id", "key", "label", "position", "requires", "samplePrompts", "skill", "template"] as const;
@@ -4271,19 +4368,19 @@ export type IntegrationSortField = (typeof integrationSortFields)[number];
 export const modelSortFields = ["harnessId", "id", "name"] as const;
 export type ModelSortField = (typeof modelSortFields)[number];
 
-export const planSortFields = ["cycles", "entries", "id", "insertedAt", "name", "updatedAt", "version"] as const;
+export const planSortFields = ["active", "cycles", "entries", "id", "insertedAt", "name", "updatedAt", "version"] as const;
 export type PlanSortField = (typeof planSortFields)[number];
 
-export const planQueueRowSortFields = ["dependsOn", "identifier", "reason", "state", "ticketId", "title", "url", "workItems"] as const;
+export const planQueueRowSortFields = ["dependsOn", "id", "identifier", "reason", "repository", "repositoryId", "state", "ticketId", "title", "url", "workItem"] as const;
 export type PlanQueueRowSortField = (typeof planQueueRowSortFields)[number];
 
-export const planQueueWorkItemSortFields = ["branch", "checkoutId", "id", "nextStep", "repository", "status"] as const;
+export const planQueueWorkItemSortFields = ["branch", "checkoutId", "id", "nextStep", "status", "testing"] as const;
 export type PlanQueueWorkItemSortField = (typeof planQueueWorkItemSortFields)[number];
 
 export const planTicketSummarySortFields = ["id", "identifier", "title", "url"] as const;
 export type PlanTicketSummarySortField = (typeof planTicketSummarySortFields)[number];
 
-export const planEntrySortFields = ["dependsOn", "ticketId"] as const;
+export const planEntrySortFields = ["dependsOn", "id", "repositoryId", "ticketId"] as const;
 export type PlanEntrySortField = (typeof planEntrySortFields)[number];
 
 export const prReportSortFields = ["id", "insertedAt", "prHealthCheckedAt", "prHealthHeadSha", "reviewCheckActionable", "reviewCheckChecksPassed", "reviewCheckError", "reviewCheckFailedChecks", "reviewCheckHasMergeConflicts", "reviewCheckHeadSha", "reviewCheckLogin", "reviewCheckOutput", "reviewCheckReviewers", "reviewCheckStartedAt", "reviewCheckStatus", "reviewCheckText", "reviewCheckToken", "reviewCheckedAt", "updatedAt", "url"] as const;

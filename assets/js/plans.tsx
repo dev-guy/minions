@@ -8,6 +8,7 @@ import {
   type LinearTicketNode,
 } from "./linear_ticket_search";
 import { followLink, routePath, ticketRowPath, type PlansTab } from "./routes";
+import { WorkItemStatusSelect } from "./work_item_status";
 
 type Ticket = {
   id: string;
@@ -15,8 +16,14 @@ type Ticket = {
   title: string;
   url: string | null;
 };
+type Repository = { id: string; name: string };
+// One plan item: a ticket's change in one repository.
 type Entry = {
+  id: string;
   ticketId: string;
+  repositoryId: string;
+  repository: string | null;
+  // Ids of other items in the plan.
   dependsOn: string[];
   identifier: string | null;
   title: string | null;
@@ -38,18 +45,35 @@ const REASONS: Record<string, string> = {
   review_pending: "Reviews pending",
   qa_pending: "QA pending",
   work_item_in_progress: "Waiting on existing work",
-  work_done: "All work items are Done",
+  approved: "Tested and approved",
+  work_done: "Work item is Done",
 };
 const readable = (value: string) => value.replaceAll("_", " ");
-const label = (entries: Entry[], id: string) =>
-  entries.find((entry) => entry.ticketId === id)?.identifier ??
-  "Untracked ticket";
+const itemLabel = (entry: Entry) =>
+  `${entry.identifier ?? "Untracked ticket"} · ${entry.repository ?? "Removed repository"}`;
+const label = (entries: Entry[], id: string) => {
+  const entry = entries.find((other) => other.id === id);
+  return entry ? itemLabel(entry) : "Removed item";
+};
+
+function useRepositories() {
+  return useQuery({
+    queryKey: ["plan-repositories"],
+    queryFn: async () =>
+      (
+        (await unwrap(
+          rpc.listRepositories({ headers: headers(), fields: ["id", "name"] }),
+        )) as Repository[]
+      ).sort((a, b) => a.name.localeCompare(b.name)),
+    staleTime: 60_000,
+  });
+}
 
 function usePlans() {
   return useQuery({
     queryKey: plansKey,
     queryFn: () =>
-      unwrap(rpc.listPlans({ headers: headers(), fields: ["id", "name"] })),
+      unwrap(rpc.listPlans({ headers: headers(), fields: ["id", "name", "active"] })),
   });
 }
 
@@ -64,11 +88,15 @@ function usePlan(id: string) {
           fields: [
             "id",
             "name",
+            "active",
             "cycles",
             "version",
             {
               queue: [
+                "id",
                 "ticketId",
+                "repositoryId",
+                "repository",
                 "dependsOn",
                 "state",
                 "reason",
@@ -76,9 +104,8 @@ function usePlan(id: string) {
                 "title",
                 "url",
                 {
-                  workItems: [
+                  workItem: [
                     "id",
-                    "repository",
                     "branch",
                     "status",
                     "nextStep",
@@ -247,16 +274,15 @@ function PlanState({
   row: {
     state: string;
     reason: string;
-    workItems: { nextStep: string | null; checkoutId: string | null }[];
+    workItem: { nextStep: string | null; checkoutId: string | null } | null;
   };
 }) {
   const stateLabel =
     row.state === "ready" ? "Ready" : row.state === "done" ? "Done" : "Waiting";
   const text = `${stateLabel}: ${REASONS[row.reason] ?? readable(row.reason)}`;
   const checkoutId =
-    row.reason === "work_item_ready"
-      ? row.workItems.find((item) => item.nextStep && item.checkoutId)
-          ?.checkoutId
+    row.reason === "work_item_ready" && row.workItem?.nextStep
+      ? row.workItem.checkoutId
       : null;
   const className = `plan-state plan-state-${row.state}`;
   return checkoutId ? (
@@ -283,6 +309,14 @@ function TicketName({ entry }: { entry: Entry }) {
     </span>
   ) : (
     <span className="plan-ticket-name muted">Untracked ticket</span>
+  );
+}
+
+function RepositoryName({ name }: { name: string | null }) {
+  return name ? (
+    <strong className="plan-repository">{name}</strong>
+  ) : (
+    <span className="plan-repository muted">Removed repository</span>
   );
 }
 
@@ -357,6 +391,43 @@ function NewPlanForm({
   );
 }
 
+function PlanActiveToggle({ id, active }: { id: string; active: boolean }) {
+  const cache = useQueryClient();
+  const toggle = useMutation({
+    mutationFn: () =>
+      unwrap(
+        rpc.setPlanActive({
+          headers: headers(),
+          identity: id,
+          input: { active: !active },
+        }),
+      ),
+    onSuccess: () =>
+      Promise.all([
+        cache.invalidateQueries({ queryKey: plansKey, exact: true }),
+        cache.invalidateQueries({ queryKey: planKey(id) }),
+      ]),
+  });
+  return (
+    <>
+      <button
+        id="plan-active-toggle"
+        type="button"
+        className="secondary"
+        disabled={toggle.isPending}
+        onClick={() => toggle.mutate()}
+      >
+        {active ? "Mark inactive" : "Mark active"}
+      </button>
+      {toggle.error && (
+        <p role="alert" className="error">
+          {toggle.error.message}
+        </p>
+      )}
+    </>
+  );
+}
+
 function PlanCyclesForm({ id, cycles }: { id: string; cycles: string[] }) {
   const cache = useQueryClient();
   const [value, setValue] = useState(cycles);
@@ -424,8 +495,11 @@ function TicketPicker({
 }: {
   entries: Entry[];
   cycles: string[];
-  onAdd: (ticket: Ticket) => void;
+  onAdd: (ticket: Ticket, repository: Repository) => void;
 }) {
+  const repositories = useRepositories();
+  const [repositoryId, setRepositoryId] = useState("");
+  const repository = repositories.data?.find((r) => r.id === repositoryId);
   const [inCycle, setInCycle] = useState(true);
   const cycleIds = useLinearCycleIds(cycles);
   const limited = inCycle && cycleIds.length > 0;
@@ -460,13 +534,40 @@ function TicketPicker({
         url: node.url,
       };
     },
-    onSuccess: onAdd,
+    onSuccess: (ticket) => repository && onAdd(ticket, repository),
   });
   const full = entries.length >= MAX_ENTRIES;
   const planned = (node: LinearTicketNode) =>
-    entries.some((entry) => entry.ticketId === node.trackedTicketId);
+    entries.some(
+      (entry) =>
+        entry.ticketId === node.trackedTicketId &&
+        entry.repositoryId === repositoryId,
+    );
   return (
     <div className="plan-ticket-picker" id="plan-ticket-picker">
+      <label className="plan-repository-choice">
+        Repository
+        <select
+          id="plan-ticket-repository"
+          value={repositoryId}
+          disabled={add.isPending}
+          onChange={(event) => setRepositoryId(event.target.value)}
+        >
+          <option value="" disabled>
+            {repositories.isPending ? "Loading…" : "Choose a repository"}
+          </option>
+          {repositories.data?.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {repositories.error && (
+        <p role="alert" className="error">
+          {repositories.error.message}
+        </p>
+      )}
       <LinearTicketSearch
         state={search}
         id="plan-ticket-query"
@@ -502,9 +603,16 @@ function TicketPicker({
                   type="button"
                   className="secondary small"
                   id={`add-plan-ticket-${node.id}`}
-                  aria-label={`Add ${node.identifier}`}
+                  aria-label={
+                    repository
+                      ? `Add ${node.identifier} in ${repository.name}`
+                      : `Add ${node.identifier}`
+                  }
+                  title={repository ? undefined : "Choose a repository first"}
                   aria-busy={add.isPending && add.variables?.id === node.id}
-                  disabled={full || add.isPending || planned(node)}
+                  disabled={
+                    !repository || full || add.isPending || planned(node)
+                  }
                   onClick={() => add.mutate(node)}
                 >
                   {planned(node)
@@ -524,7 +632,7 @@ function TicketPicker({
         </p>
       )}
       {full && (
-        <p className="muted">A plan holds at most {MAX_ENTRIES} tickets.</p>
+        <p className="muted">A plan holds at most {MAX_ENTRIES} items.</p>
       )}
     </div>
   );
@@ -544,6 +652,7 @@ function PlanEditor({
   onDone: () => void;
 }) {
   const cache = useQueryClient();
+  const repositories = useRepositories();
   const [entries, setEntries] = useState(initial);
   const save = useMutation({
     mutationFn: () =>
@@ -553,10 +662,14 @@ function PlanEditor({
           identity: planId,
           input: {
             version,
-            entries: entries.map(({ ticketId, dependsOn }) => ({
-              ticketId,
-              dependsOn,
-            })),
+            entries: entries.map(
+              ({ id, ticketId, repositoryId, dependsOn }) => ({
+                id,
+                ticketId,
+                repositoryId,
+                dependsOn,
+              }),
+            ),
           },
         }),
       ),
@@ -572,11 +685,9 @@ function PlanEditor({
       copy.splice(to, 0, ...copy.splice(from, 1));
       return copy;
     });
-  const setDependsOn = (id: string, dependsOn: string[]) =>
+  const change = (id: string, patch: Partial<Entry>) =>
     setEntries((current) =>
-      current.map((entry) =>
-        entry.ticketId === id ? { ...entry, dependsOn } : entry,
-      ),
+      current.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)),
     );
 
   return (
@@ -584,11 +695,14 @@ function PlanEditor({
       <TicketPicker
         entries={entries}
         cycles={cycles}
-        onAdd={(ticket) =>
+        onAdd={(ticket, repository) =>
           setEntries((current) => [
             ...current,
             {
+              id: crypto.randomUUID(),
               ticketId: ticket.id,
+              repositoryId: repository.id,
+              repository: repository.name,
               identifier: ticket.identifier,
               title: ticket.title,
               url: ticket.url,
@@ -602,23 +716,60 @@ function PlanEditor({
       )}
       <ol className="plan-entries">
         {entries.map((entry, index) => {
-          const name = entry.identifier ?? "untracked ticket";
+          const name = itemLabel(entry);
           const isPrerequisite = entries.some((other) =>
-            other.dependsOn.includes(entry.ticketId),
+            other.dependsOn.includes(entry.id),
           );
           const candidates = entries.filter(
             (other) =>
-              other.ticketId !== entry.ticketId &&
-              !entry.dependsOn.includes(other.ticketId),
+              other.id !== entry.id && !entry.dependsOn.includes(other.id),
+          );
+          // Another item already has the ticket in these repositories.
+          const taken = new Set(
+            entries
+              .filter(
+                (other) =>
+                  other.id !== entry.id && other.ticketId === entry.ticketId,
+              )
+              .map((other) => other.repositoryId),
           );
           return (
             <li
-              key={entry.ticketId}
+              key={entry.id}
               className="plan-entry"
-              id={`plan-entry-${entry.ticketId}`}
+              id={`plan-entry-${entry.id}`}
             >
               <div className="plan-entry-head">
                 <TicketName entry={entry} />
+                <select
+                  className="plan-entry-repository"
+                  aria-label={`Repository for ${entry.identifier ?? "untracked ticket"}`}
+                  value={entry.repositoryId}
+                  disabled={busy}
+                  onChange={(event) => {
+                    const next = repositories.data?.find(
+                      (r) => r.id === event.target.value,
+                    );
+                    if (next)
+                      change(entry.id, {
+                        repositoryId: next.id,
+                        repository: next.name,
+                      });
+                  }}
+                >
+                  {!repositories.data?.some(
+                    (r) => r.id === entry.repositoryId,
+                  ) && (
+                    <option value={entry.repositoryId}>
+                      {entry.repository ?? "Removed repository"}
+                    </option>
+                  )}
+                  {repositories.data?.map((r) => (
+                    <option key={r.id} value={r.id} disabled={taken.has(r.id)}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
                 <span className="plan-entry-actions">
                   <button
                     type="button"
@@ -650,7 +801,7 @@ function PlanEditor({
                     disabled={busy || isPrerequisite}
                     onClick={() =>
                       setEntries((current) =>
-                        current.filter((e) => e.ticketId !== entry.ticketId),
+                        current.filter((e) => e.id !== entry.id),
                       )
                     }
                   >
@@ -669,10 +820,9 @@ function PlanEditor({
                       aria-label={`Remove prerequisite ${label(entries, id)} for ${name}`}
                       disabled={busy}
                       onClick={() =>
-                        setDependsOn(
-                          entry.ticketId,
-                          entry.dependsOn.filter((dep) => dep !== id),
-                        )
+                        change(entry.id, {
+                          dependsOn: entry.dependsOn.filter((dep) => dep !== id),
+                        })
                       }
                     >
                       {label(entries, id)} ×
@@ -684,18 +834,17 @@ function PlanEditor({
                       value=""
                       disabled={busy}
                       onChange={(event) =>
-                        setDependsOn(entry.ticketId, [
-                          ...entry.dependsOn,
-                          event.target.value,
-                        ])
+                        change(entry.id, {
+                          dependsOn: [...entry.dependsOn, event.target.value],
+                        })
                       }
                     >
                       <option value="" disabled>
                         Add…
                       </option>
                       {candidates.map((other) => (
-                        <option key={other.ticketId} value={other.ticketId}>
-                          {label(entries, other.ticketId)}
+                        <option key={other.id} value={other.id}>
+                          {itemLabel(other)}
                         </option>
                       ))}
                     </select>
@@ -707,7 +856,7 @@ function PlanEditor({
         })}
       </ol>
       <p className="muted">
-        Production deployments aren&apos;t tracked yet, so a ticket with
+        Production deployments aren&apos;t tracked yet, so an item with
         prerequisites stays waiting.
       </p>
       {save.error && (
@@ -741,7 +890,7 @@ function PlanEditor({
 
 const PLAN_TABS: { id: PlansTab; label: string }[] = [
   { id: "queue", label: "Queue" },
-  { id: "edit", label: "Edit tickets" },
+  { id: "edit", label: "Tickets" },
 ];
 
 function PlanTabs({
@@ -806,13 +955,17 @@ export function PlansView({
   ) => void;
   summary?: ReactNode;
 }) {
+  const cache = useQueryClient();
   const plans = usePlans();
   // Bumped when an edit is saved or cancelled, so the editor starts over.
   const [draft, setDraft] = useState(0);
   const editing = tab === "edit";
   const named = plans.data?.some((p) => p.id === planId);
-  const selected =
-    (plans.data ? (named ? planId : plans.data[0]?.id) : planId) ?? "";
+  const activePlans = plans.data?.filter((p) => p.active) ?? [];
+  const inactivePlans = plans.data?.filter((p) => !p.active) ?? [];
+  // Without a plan in the path, open the newest active plan.
+  const fallback = (activePlans[0] ?? inactivePlans[0])?.id;
+  const selected = (plans.data ? (named ? planId : fallback) : planId) ?? "";
   // The path always names the plan shown.
   useEffect(() => {
     if (plans.data && selected && selected !== planId)
@@ -842,18 +995,36 @@ export function PlansView({
           onChange={(event) => choose(event.target.value)}
         >
           {!selected && <option value="">No plans yet</option>}
-          {plans.data?.map((p) => (
+          {activePlans.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
             </option>
           ))}
+          {inactivePlans.length > 0 && (
+            <optgroup label="Inactive">
+              {inactivePlans.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
+        {plan.data && (
+          <PlanActiveToggle id={plan.data.id} active={plan.data.active} />
+        )}
         {/* Creating a plan switches to it, which would drop an open edit. */}
         <NewPlanForm onCreated={choose} disabled={editing} />
       </div>
       {error && (
         <p role="alert" className="error">
           {error.message}
+        </p>
+      )}
+      {plan.data && !plan.data.active && (
+        <p className="muted" id="plan-inactive-note">
+          This plan is inactive. Mark it active to list it with the current
+          plans again.
         </p>
       )}
       {(plans.isPending || (selected && plan.isPending)) && (
@@ -926,12 +1097,13 @@ export function PlansView({
             )}
             {plan.data.queue?.map((row) => (
               <li
-                key={row.ticketId}
+                key={row.id}
                 className="plan-entry"
-                id={`plan-row-${row.ticketId}`}
+                id={`plan-row-${row.id}`}
               >
                 <div className="plan-entry-head">
                   <TicketName entry={row} />
+                  <RepositoryName name={row.repository} />
                   <PlanState row={row} />
                 </div>
                 {row.dependsOn.length > 0 && (
@@ -940,21 +1112,21 @@ export function PlansView({
                     {row.dependsOn.map((id) => label(entries, id)).join(", ")}
                   </p>
                 )}
-                {row.workItems.length > 0 && (
-                  <ul className="plan-work-items">
-                    {row.workItems.map((item) => (
-                      <li key={item.id}>
-                        <strong>{item.repository}</strong>
-                        {item.branch && <code>{item.branch}</code>}
-                        <span>{readable(item.status)}</span>
-                        {item.nextStep && (
-                          <span className="muted">
-                            next: {readable(item.nextStep)}
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
+                {row.workItem && (
+                  <p className="plan-work-item">
+                    <WorkItemStatusSelect
+                      workItemId={row.workItem.id}
+                      onChanged={() =>
+                        cache.invalidateQueries({ queryKey: planKey(selected) })
+                      }
+                    />
+                    {row.workItem.branch && <code>{row.workItem.branch}</code>}
+                    {row.workItem.nextStep && (
+                      <span className="muted">
+                        next: {readable(row.workItem.nextStep)}
+                      </span>
+                    )}
+                  </p>
                 )}
               </li>
             ))}

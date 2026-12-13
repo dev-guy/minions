@@ -10,6 +10,32 @@ type RefreshPreferences = {
   checkout_scan_minutes: number;
   harness_usage_minutes: number;
 };
+type RefreshField = keyof RefreshPreferences;
+
+// Each interval's label and allowed range; the server enforces the same range.
+const FIELDS: Record<RefreshField, [label: string, min: number, max: number]> =
+  {
+    git_active_seconds: [
+      "Git state during active sessions (seconds)",
+      10,
+      3600,
+    ],
+    git_idle_seconds: ["Git state while idle (seconds)", 10, 3600],
+    github_minutes: ["GitHub checks (minutes)", 1, 1440],
+    ticket_minutes: ["Incomplete tracked tickets (minutes)", 1, 1440],
+    checkout_scan_minutes: ["Full checkout scans (minutes)", 1, 1440],
+    harness_usage_minutes: ["Harness usage (minutes)", 5, 1440],
+  };
+
+// The RPC's input names for each interval.
+const INPUT_NAMES: Record<RefreshField, string> = {
+  git_active_seconds: "gitActiveSeconds",
+  git_idle_seconds: "gitIdleSeconds",
+  github_minutes: "githubMinutes",
+  ticket_minutes: "ticketMinutes",
+  checkout_scan_minutes: "checkoutScanMinutes",
+  harness_usage_minutes: "harnessUsageMinutes",
+};
 
 export function useRefreshSettings() {
   return useQuery({
@@ -25,30 +51,36 @@ export function useRefreshSettings() {
   });
 }
 
-export function RefreshSettings() {
+// Some of the installation's refresh intervals, shown in the settings tab they
+// belong to. Saving changes only these; the other tabs' intervals keep theirs.
+export function RefreshIntervals({
+  id,
+  title,
+  fields,
+  children,
+}: {
+  id: string;
+  title: string;
+  fields: readonly RefreshField[];
+  children: React.ReactNode;
+}) {
   const settings = useRefreshSettings();
   const cache = useQueryClient();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const current = settings.data
+    ? fields.map((field) => settings.data[field])
+    : [];
 
   return (
     <section
+      id={id}
       className="panel terminal-settings"
-      aria-labelledby="refresh-settings-title"
+      aria-labelledby={`${id}-title`}
     >
-      <h2 id="refresh-settings-title">Refresh intervals</h2>
-      <p className="muted">
-        Saved intervals apply to everyone using this application. Git state
-        refreshes while Workspace or Checkouts is visible; polling pauses when
-        the browser tab is in the background. GitHub checks, tracked ticket
-        refreshes, and full checkout scans continue in the background and use
-        the saved schedule within a minute. Tracked tickets refresh their title,
-        description, status, assignee, and cycle until their Linear state is
-        completed or canceled. Harness usage checks start each enabled harness
-        briefly to read its usage command, such as <code>/usage</code>, and show
-        the result in Settings → Harnesses.
-      </p>
+      <h2 id={`${id}-title`}>{title}</h2>
+      <p className="muted">{children}</p>
       {settings.isPending ? (
         <p role="status">Loading refresh settings…</p>
       ) : settings.isError ? (
@@ -60,9 +92,14 @@ export function RefreshSettings() {
         </div>
       ) : (
         <form
-          id="refresh-settings-form"
-          className="agent-form refresh-settings-form"
-          key={JSON.stringify(settings.data)}
+          id={`${id}-form`}
+          className={[
+            "agent-form",
+            fields.length > 1 && "refresh-settings-form",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          key={JSON.stringify(current)}
           onChange={() => {
             setError("");
             setNotice("");
@@ -74,25 +111,21 @@ export function RefreshSettings() {
             setError("");
             setNotice("");
             try {
-              const saved = await unwrap(
+              const saved = (await unwrap(
                 rpc.updateRefreshSettings({
                   headers: headers(),
-                  input: {
-                    gitActiveSeconds: Number(values.get("git_active_seconds")),
-                    gitIdleSeconds: Number(values.get("git_idle_seconds")),
-                    githubMinutes: Number(values.get("github_minutes")),
-                    ticketMinutes: Number(values.get("ticket_minutes")),
-                    checkoutScanMinutes: Number(
-                      values.get("checkout_scan_minutes"),
-                    ),
-                    harnessUsageMinutes: Number(
-                      values.get("harness_usage_minutes"),
-                    ),
-                  },
+                  input: Object.fromEntries(
+                    fields.map((field) => [
+                      INPUT_NAMES[field],
+                      Number(values.get(field)),
+                    ]),
+                  ),
                 }),
-              );
+              )) as RefreshPreferences;
               cache.setQueryData(["refresh-settings"], saved);
-              setNotice("Refresh intervals saved");
+              setNotice(
+                fields.length > 1 ? "Intervals saved" : "Interval saved",
+              );
             } catch (error) {
               setError(
                 error instanceof Error
@@ -104,55 +137,30 @@ export function RefreshSettings() {
             }
           }}
         >
-          {(
-            [
-              [
-                "git_active_seconds",
-                "Git state during active sessions (seconds)",
-                10,
-                3600,
-              ],
-              ["git_idle_seconds", "Git state while idle (seconds)", 10, 3600],
-              ["github_minutes", "GitHub checks (minutes)", 1, 1440],
-              [
-                "ticket_minutes",
-                "Incomplete tracked tickets (minutes)",
-                1,
-                1440,
-              ],
-              [
-                "checkout_scan_minutes",
-                "Full checkout scans (minutes)",
-                1,
-                1440,
-              ],
-              ["harness_usage_minutes", "Harness usage (minutes)", 5, 1440],
-            ] as const
-          ).map(([name, label, min, max]) => (
-            <label key={name} htmlFor={`refresh-${name}`}>
-              {label}
-              <input
-                id={`refresh-${name}`}
-                name={name}
-                type="number"
-                required
-                min={min}
-                max={max}
-                step={1}
-                defaultValue={settings.data[name]}
-                disabled={saving}
-              />
-              <small>
-                {min}–{max.toLocaleString()}
-              </small>
-            </label>
-          ))}
-          <button
-            id="save-refresh-settings"
-            aria-busy={saving}
-            disabled={saving}
-          >
-            {saving ? "Saving…" : "Save refresh intervals"}
+          {fields.map((name) => {
+            const [label, min, max] = FIELDS[name];
+            return (
+              <label key={name} htmlFor={`${id}-${name}`}>
+                {label}
+                <input
+                  id={`${id}-${name}`}
+                  name={name}
+                  type="number"
+                  required
+                  min={min}
+                  max={max}
+                  step={1}
+                  defaultValue={settings.data[name]}
+                  disabled={saving}
+                />
+                <small>
+                  {min}–{max.toLocaleString()}
+                </small>
+              </label>
+            );
+          })}
+          <button id={`${id}-save`} aria-busy={saving} disabled={saving}>
+            {saving ? "Saving…" : "Save"}
           </button>
         </form>
       )}

@@ -1,5 +1,9 @@
 defmodule Minions.Workflow.PlanEntry do
-  @moduledoc "One ticket in a plan, with the tickets in the same plan it waits for."
+  @moduledoc """
+  One plan item: a ticket's change in one repository, with the items in the
+  same plan it waits for. A ticket that changes several repositories has one
+  item per repository.
+  """
 
   use Ash.Resource, data_layer: :embedded, extensions: [AshTypescript.Resource]
 
@@ -8,8 +12,13 @@ defmodule Minions.Workflow.PlanEntry do
   end
 
   attributes do
+    # Chosen by the client, so a new item can be named as a prerequisite before
+    # the plan is saved.
+    attribute :id, :uuid, public?: true, allow_nil?: false, primary_key?: true
     attribute :ticket_id, :uuid, public?: true, allow_nil?: false
+    attribute :repository_id, :uuid, public?: true, allow_nil?: false
 
+    # Ids of other items in the same plan.
     attribute :depends_on, {:array, :uuid},
       public?: true,
       allow_nil?: false,

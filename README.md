@@ -44,7 +44,7 @@ C++17 compiler and a `SHELL` environment variable.
 [Getting started](docs/user-guide.md#getting-started) in the user guide walks
 through each step, creating your own account, and connecting Linear and GitHub.
 [Linear](docs/user-guide.md#linear) covers API keys, the OAuth app and the
-workspace for ticket links, set in **Settings → Linear**; [Skills](docs/user-guide.md#skills) covers adding skills, since
+workspace for ticket links, set in **Settings → Tickets**; [Skills](docs/user-guide.md#skills) covers adding skills, since
 a new installation has none.
 
 ## Configuration

@@ -2376,6 +2376,10 @@ html:has(.agent-overlay) {
   background: #fffdf2;
   backdrop-filter: none;
   align-items: stretch;
+  /* The view fits the screen, so it never scrolls. With overflow: auto, focusing
+     the terminal scrolled it whenever the panel ran a few pixels past the
+     bottom, pushing the session header out of sight. */
+  overflow: clip;
 }
 .session-view .agent-dialog.agent-dialog-terminal {
   width: 100%;
@@ -2384,6 +2388,7 @@ html:has(.agent-overlay) {
   border: 0;
   border-radius: 0;
   box-shadow: none;
+  overflow: clip;
 }
 @media (max-width: 1100px) {
   .agent-overlay.session-view {
@@ -7489,13 +7494,6 @@ button.agent-inbox-toast-inbox:hover {
 }
 .plan-entries,
 .plan-ticket-results,
-.plan-work-items {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
 .plan-entries {
   gap: 8px;
   counter-reset: plan-entry;
@@ -7564,15 +7562,24 @@ a.plan-state:focus-visible {
   background: #f1f5f9;
   color: #334155;
 }
-.plan-work-items {
-  gap: 4px;
-  font-size: 14px;
-}
-.plan-work-items li {
+/* The work item carrying a plan item: its status, branch and next step. */
+.plan-work-item {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
+  margin: 0;
+  font-size: 14px;
+}
+.plan-repository {
+  border-radius: 6px;
+  padding: 1px 8px;
+  font-size: 13px;
+  background: #eef3f9;
+  color: #34495e;
+}
+.plan-entry-repository {
+  max-width: 14rem;
 }
 .plan-ticket-picker {
   display: flex;
@@ -7580,13 +7587,14 @@ a.plan-state:focus-visible {
   gap: 8px;
   margin-bottom: 6px;
 }
-.plan-ticket-picker > label:first-child {
+.plan-ticket-picker > label:not(.plan-in-cycle) {
   display: flex;
   flex-direction: column;
   gap: 4px;
   font-weight: 600;
 }
-.plan-ticket-picker > label:first-child input {
+.plan-ticket-picker > label:not(.plan-in-cycle) input,
+.plan-ticket-picker > label:not(.plan-in-cycle) select {
   font-weight: normal;
 }
 .plan-ticket-picker > p {
@@ -7770,4 +7778,31 @@ dialog label:has(#reserve-ticket-search) {
 .app-shell .agent-inbox-resume-button[data-tooltip]::after {
   left: auto;
   right: 0;
+}
+
+/* The shared pager: the rows shown, then a field to go straight to a page. */
+.pager-position {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  min-width: 0;
+}
+.pager-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.app-shell .pager-jump input,
+dialog .pager-jump input {
+  width: 4.5em;
+  padding: 3px 6px;
+  text-align: right;
+  transition: border-color 0.15s ease;
+}
+.app-shell .pager-jump input:hover,
+dialog .pager-jump input:hover {
+  border-color: #8fb4de;
 }

@@ -44,6 +44,7 @@ defmodule Minions.Workflow do
       rpc_action :create_plan, :create
       rpc_action :configure_plan, :configure
       rpc_action :set_plan_cycles, :set_cycles
+      rpc_action :set_plan_active, :set_active
     end
 
     resource Minions.Workflow.Repository do
@@ -106,6 +107,7 @@ defmodule Minions.Workflow do
       rpc_action :mark_agent_notification_seen, :mark_seen
       rpc_action :mark_agent_notification_unread, :mark_unread
       rpc_action :close_agent_notification, :close
+      rpc_action :close_agent_notification_seen_in_terminal, :close_seen_in_terminal
     end
 
     resource Minions.Workflow.Reminder do
@@ -134,6 +136,8 @@ defmodule Minions.Workflow do
       rpc_action :update_pr_assessment_prompt, :update_pr_assessment_prompt
       rpc_action :refresh_settings, :refresh_settings
       rpc_action :update_refresh_settings, :update_refresh_settings
+      rpc_action :inbox_settings, :inbox_settings
+      rpc_action :update_inbox_settings, :update_inbox_settings
       rpc_action :tmux_settings, :tmux_settings
       rpc_action :session_settings, :session_settings
       rpc_action :update_session_settings, :update_session_settings
@@ -195,6 +199,7 @@ defmodule Minions.Workflow do
   resources do
     resource Minions.Workflow.PromptSettings
     resource Minions.Workflow.RefreshSettings
+    resource Minions.Workflow.InboxSettings
     resource Minions.Workflow.TmuxSettings
     resource Minions.Workflow.SessionSettings
     resource Minions.Agents.ShellSession
@@ -220,6 +225,7 @@ defmodule Minions.Workflow do
       define :create_plan, action: :create, args: [:name]
       define :configure_plan, action: :configure, args: [:entries, :version]
       define :set_plan_cycles, action: :set_cycles, args: [:cycles]
+      define :set_plan_active, action: :set_active, args: [:active]
     end
 
     resource Minions.Workflow.Reservation

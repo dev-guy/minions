@@ -26,14 +26,22 @@ defmodule Minions.Workflow.PlanTest do
     })
   end
 
-  defp work_item(ticket, repo_name, status) do
-    repo =
-      Ash.create!(Repository, %{name: repo_name, remote: "https://example.test/#{repo_name}"})
+  defp repo(name),
+    do: Ash.create!(Repository, %{name: name, remote: "https://example.test/#{name}"})
 
-    Ash.create!(WorkItem, %{ticket_id: ticket.id, repository_id: repo.id, status: status})
-  end
+  defp work_item(ticket, %Repository{} = repo, status),
+    do: Ash.create!(WorkItem, %{ticket_id: ticket.id, repository_id: repo.id, status: status})
 
-  defp entry(ticket, depends_on \\ []), do: %{ticket_id: ticket.id, depends_on: depends_on}
+  defp work_item(ticket, repo_name, status), do: work_item(ticket, repo(repo_name), status)
+
+  # A plan item: the ticket's change in one repository.
+  defp entry(ticket, repo, depends_on \\ []),
+    do: %{
+      id: Ecto.UUID.generate(),
+      ticket_id: ticket.id,
+      repository_id: repo.id,
+      depends_on: Enum.map(depends_on, & &1.id)
+    }
 
   defp queue(plan, actor) do
     Workflow.get_plan!(plan.id, load: [:queue], actor: actor).queue
@@ -48,6 +56,18 @@ defmodule Minions.Workflow.PlanTest do
     assert Workflow.list_plans!() == []
     assert [%{id: id}] = Workflow.list_plans!(actor: actor)
     assert id == plan.id
+  end
+
+  test "a plan starts active and can be marked inactive without changing its version",
+       %{actor: actor} do
+    plan = Workflow.create_plan!("Week 1", actor: actor)
+    assert plan.active
+
+    assert {:error, %Ash.Error.Forbidden{}} = Workflow.set_plan_active(plan, false)
+    plan = Workflow.set_plan_active!(plan, false, actor: actor)
+    refute plan.active
+    assert plan.version == 1
+    assert Workflow.set_plan_active!(plan, true, actor: actor).active
   end
 
   test "a plan names Linear cycles that can change without refusing an open edit",
@@ -68,7 +88,9 @@ defmodule Minions.Workflow.PlanTest do
 
     assert {plan.cycles, plan.version} == {["CORE · Cycle 43", "GROW · Cycle 8"], 1}
 
-    assert Workflow.configure_plan!(plan, [entry(first)], 1, actor: actor).version == 2
+    assert Workflow.configure_plan!(plan, [entry(first, repo("api"))], 1, actor: actor).version ==
+             2
+
     assert Workflow.set_plan_cycles!(plan, [], actor: actor).cycles == []
   end
 
@@ -86,7 +108,7 @@ defmodule Minions.Workflow.PlanTest do
         actor: actor
       )
 
-    plan = Workflow.configure_plan!(plan, [entry(planned)], 1, actor: actor)
+    plan = Workflow.configure_plan!(plan, [entry(planned, repo("api"))], 1, actor: actor)
 
     unplanned = fn plan ->
       Workflow.get_plan!(plan.id, load: [:unplanned], actor: actor).unplanned
@@ -101,80 +123,121 @@ defmodule Minions.Workflow.PlanTest do
     assert unplanned.(Workflow.create_plan!("Anything", actor: actor)) == []
   end
 
-  test "the queue keeps order and combines primary and additional work items", %{actor: actor} do
-    first = ticket("CORE-10", "First ticket")
-    second = ticket("CORE-20", "Second ticket")
-    frontend = work_item(first, "frontend", "awaiting_testing")
-    api = work_item(second, "api", "merged")
-    Ash.create!(WorkItemTicket, %{ticket_id: first.id, work_item_id: api.id})
-
-    plan = Workflow.create_plan!("Week 1", actor: actor)
-    plan = Workflow.configure_plan!(plan, [entry(second), entry(first)], 1, actor: actor)
-    assert plan.version == 2
-
-    assert [second_row, first_row] = queue(plan, actor)
-    assert %{ticket_id: id, state: :waiting, reason: "production_unverified"} = second_row
-    assert id == second.id
-    assert %{state: :ready, reason: "work_item_ready"} = first_row
-    assert [%{id: api_id}, %{id: frontend_id, next_step: "verify"}] = first_row.work_items
-    assert {api_id, frontend_id} == {api.id, frontend.id}
-  end
-
-  test "a ticket is done only when every work item is Done", %{actor: actor} do
-    finished = ticket("CORE-30", "Finished ticket")
-    shipping = ticket("CORE-40", "Shipping ticket")
-    work_item(finished, "frontend", "done")
-    work_item(finished, "api", "done")
-    work_item(shipping, "web", "done")
-    work_item(shipping, "worker", "merged")
-
-    plan = Workflow.create_plan!("Week 2", actor: actor)
-    plan = Workflow.configure_plan!(plan, [entry(finished), entry(shipping)], 1, actor: actor)
-
-    assert [finished_row, shipping_row] = queue(plan, actor)
-    assert %{state: :done, reason: "work_done"} = finished_row
-    assert %{state: :waiting, reason: "production_unverified"} = shipping_row
-  end
-
-  test "a queued work item names its reserved checkout", %{actor: actor} do
-    ticket = ticket("CORE-10", "Ticket")
-    item = work_item(ticket, "frontend", "new")
-    checkout = Ash.Seed.seed!(Checkout, %{path: "/tmp/plan-checkout", kind: "clone"})
-    Ash.Seed.seed!(Reservation, %{work_item_id: item.id, checkout_id: checkout.id})
-
-    plan = Workflow.create_plan!("Week 1", actor: actor)
-    plan = Workflow.configure_plan!(plan, [entry(ticket)], 1, actor: actor)
-
-    assert [%{work_items: [%{checkout_id: checkout_id}]}] = queue(plan, actor)
-    assert checkout_id == checkout.id
-  end
-
-  test "prerequisites stay blocked until production evidence exists", %{actor: actor} do
-    first = ticket("CORE-1", "First")
-    second = ticket("CORE-2", "Second")
-    work_item(first, "api", "merged")
+  test "a ticket changing several repositories has one item, and one status, per repository",
+       %{actor: actor} do
+    ticket = ticket("CORE-10", "Two repositories")
+    api = repo("api")
+    web = repo("web")
+    worker = repo("worker")
+    api_item = work_item(ticket, api, "approved")
+    Ash.update!(api_item, %{testing: "passed"})
+    web_item = work_item(ticket, web, "awaiting_testing")
 
     plan = Workflow.create_plan!("Week 1", actor: actor)
 
     plan =
-      Workflow.configure_plan!(plan, [entry(first), entry(second, [first.id])], 1, actor: actor)
+      Workflow.configure_plan!(
+        plan,
+        [entry(ticket, web), entry(ticket, api), entry(ticket, worker)],
+        1,
+        actor: actor
+      )
 
-    assert [_, %{state: :waiting, reason: "dependency_unverified"}] = queue(plan, actor)
+    assert [web_row, api_row, worker_row] = queue(plan, actor)
+
+    assert %{repository: "web", state: :ready, reason: "work_item_ready"} = web_row
+    assert %{id: id, status: "awaiting_testing", next_step: "verify"} = web_row.work_item
+    assert id == web_item.id
+
+    assert %{repository: "api", state: :waiting, reason: "approved"} = api_row
+    assert api_row.work_item.id == api_item.id
+
+    assert %{repository: "worker", state: :ready, reason: "choose_checkout", work_item: nil} =
+             worker_row
+  end
+
+  test "an additional ticket on a work item counts in that work item's repository",
+       %{actor: actor} do
+    first = ticket("CORE-10", "First ticket")
+    second = ticket("CORE-20", "Second ticket")
+    api = repo("api")
+    shared = work_item(second, api, "merged")
+    Ash.create!(WorkItemTicket, %{ticket_id: first.id, work_item_id: shared.id})
+
+    plan = Workflow.create_plan!("Week 1", actor: actor)
+    plan = Workflow.configure_plan!(plan, [entry(first, api)], 1, actor: actor)
+
+    assert [%{state: :waiting, reason: "production_unverified", work_item: %{id: id}}] =
+             queue(plan, actor)
+
+    assert id == shared.id
+  end
+
+  test "an item is done when its work item is Done", %{actor: actor} do
+    ticket = ticket("CORE-30", "Finished ticket")
+    api = repo("api")
+    web = repo("web")
+    work_item(ticket, api, "done")
+    work_item(ticket, web, "merged")
+
+    plan = Workflow.create_plan!("Week 2", actor: actor)
+
+    plan =
+      Workflow.configure_plan!(plan, [entry(ticket, api), entry(ticket, web)], 1, actor: actor)
+
+    assert [%{state: :done, reason: "work_done"}, %{reason: "production_unverified"}] =
+             queue(plan, actor)
+  end
+
+  test "a queued work item names its reserved checkout", %{actor: actor} do
+    ticket = ticket("CORE-10", "Ticket")
+    frontend = repo("frontend")
+    item = work_item(ticket, frontend, "new")
+    checkout = Ash.Seed.seed!(Checkout, %{path: "/tmp/plan-checkout", kind: "clone"})
+    Ash.Seed.seed!(Reservation, %{work_item_id: item.id, checkout_id: checkout.id})
+
+    plan = Workflow.create_plan!("Week 1", actor: actor)
+    plan = Workflow.configure_plan!(plan, [entry(ticket, frontend)], 1, actor: actor)
+
+    assert [%{work_item: %{checkout_id: checkout_id}}] = queue(plan, actor)
+    assert checkout_id == checkout.id
+  end
+
+  test "an item waits for prerequisite items, even of the same ticket", %{actor: actor} do
+    ticket = ticket("CORE-1", "API then web")
+    api = repo("api")
+    work_item(ticket, api, "merged")
+    first = entry(ticket, api)
+    second = entry(ticket, repo("web"), [first])
+
+    plan = Workflow.create_plan!("Week 1", actor: actor)
+    plan = Workflow.configure_plan!(plan, [first, second], 1, actor: actor)
+
+    assert [_, %{state: :waiting, reason: "dependency_unverified", depends_on: [dep]}] =
+             queue(plan, actor)
+
+    assert dep == first.id
   end
 
   test "rejects duplicate, missing, circular, and archived selections", %{actor: actor} do
     first = ticket("CORE-1", "First")
     second = ticket("CORE-2", "Second")
     archived = ticket("CORE-3", "Archived", true)
+    api = repo("api")
+    a = entry(first, api)
+    b = entry(second, api)
+    missing_repo = %{entry(first, api) | repository_id: Ecto.UUID.generate()}
     plan = Workflow.create_plan!("Week 1", actor: actor)
 
     for {entries, expected} <- [
-          {[entry(first), entry(first)], "only appear once"},
-          {[entry(first, [second.id])], "must be selected in this plan"},
-          {[entry(first, [second.id]), entry(second, [first.id])], "cannot depend on itself"},
-          {[entry(first, [first.id])], "cannot depend on itself"},
-          {[entry(archived)], "no longer available"},
-          {[%{ticket_id: Ecto.UUID.generate(), depends_on: []}], "no longer available"}
+          {[a, entry(first, api)], "once per repository"},
+          {[a, %{b | id: a.id}], "must be unique"},
+          {[%{a | depends_on: [b.id]}], "must be selected in this plan"},
+          {[%{a | depends_on: [b.id]}, %{b | depends_on: [a.id]}], "cannot depend on itself"},
+          {[%{a | depends_on: [a.id]}], "cannot depend on itself"},
+          {[entry(archived, api)], "no longer available"},
+          {[%{a | ticket_id: Ecto.UUID.generate()}], "no longer available"},
+          {[missing_repo], "repository is no longer available"}
         ] do
       assert {:error, error} = Workflow.configure_plan(plan, entries, 1, actor: actor)
       assert message(error) =~ expected
@@ -186,11 +249,13 @@ defmodule Minions.Workflow.PlanTest do
   test "a ticket already in the plan may stay after it's archived", %{actor: actor} do
     first = ticket("CORE-1", "First")
     second = ticket("CORE-2", "Second")
+    api = repo("api")
+    kept = entry(first, api)
     plan = Workflow.create_plan!("Week 1", actor: actor)
-    plan = Workflow.configure_plan!(plan, [entry(first)], 1, actor: actor)
+    plan = Workflow.configure_plan!(plan, [kept], 1, actor: actor)
     Ash.update!(first, %{archived: true}, action: :set_archived)
 
-    plan = Workflow.configure_plan!(plan, [entry(first), entry(second)], 2, actor: actor)
+    plan = Workflow.configure_plan!(plan, [kept, entry(second, api)], 2, actor: actor)
     assert [%{reason: "ticket_archived"}, %{reason: "choose_checkout"}] = queue(plan, actor)
   end
 
@@ -199,7 +264,7 @@ defmodule Minions.Workflow.PlanTest do
     plan = Workflow.create_plan!("Week 1", actor: actor)
     loaded_twice = Workflow.get_plan!(plan.id, actor: actor)
 
-    Workflow.configure_plan!(plan, [entry(first)], 1, actor: actor)
+    Workflow.configure_plan!(plan, [entry(first, repo("api"))], 1, actor: actor)
 
     # Another window still holds version 1, whether or not it reloaded the record.
     assert {:error, %Ash.Error.Invalid{errors: [%Ash.Error.Changes.StaleRecord{}]}} =
@@ -221,14 +286,15 @@ defmodule Minions.Workflow.PlanTest do
     assert message =~ "Reload"
   end
 
-  test "carrying a ticket into a new plan reuses its work items", %{actor: actor} do
+  test "carrying an item into a new plan reuses its work item", %{actor: actor} do
     ticket = ticket("CORE-42", "Carry this")
-    item = work_item(ticket, "api", "in_development")
+    api = repo("api")
+    item = work_item(ticket, api, "in_development")
 
     for name <- ~w(Previous Next) do
       plan = Workflow.create_plan!(name, actor: actor)
-      plan = Workflow.configure_plan!(plan, [entry(ticket)], 1, actor: actor)
-      assert [%{work_items: [%{id: id}]}] = queue(plan, actor)
+      plan = Workflow.configure_plan!(plan, [entry(ticket, api)], 1, actor: actor)
+      assert [%{work_item: %{id: id}}] = queue(plan, actor)
       assert id == item.id
     end
 

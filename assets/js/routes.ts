@@ -52,7 +52,7 @@ const SETTINGS_SEGMENTS: Record<string, string> = {
 const SETTINGS_IDS = Object.fromEntries(
   Object.entries(SETTINGS_SEGMENTS).map(([id, segment]) => [segment, id]),
 );
-export const DEFAULT_SETTINGS_TAB = "linear";
+export const DEFAULT_SETTINGS_TAB = "tickets";
 
 const segment = (value: string) => encodeURIComponent(value);
 function decodeSegment(part: string) {
@@ -245,6 +245,9 @@ export function legacyPath(path: string): string | null {
     return ["/workspace/checkouts", ...rest].join("/");
   if (first === "settings" && second === "root-directories")
     return "/settings/directories";
+  // Linear became Tickets, and Refresh's intervals moved to the tabs they belong to.
+  if (first === "settings" && (second === "linear" || second === "refresh"))
+    return "/settings";
   return null;
 }
 

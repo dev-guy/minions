@@ -156,7 +156,7 @@ defmodule Minions.Agents.ActionsTest do
 
     params = %{"checkout_id" => checkout_id}
 
-    assert {:ok, %{rows: rows, has_more: true}} =
+    assert {:ok, %{rows: rows, has_more: true, total: 12}} =
              Actions.run("checkout_conversations", params, ctx.owner)
 
     assert Enum.map(rows, & &1.name) == Enum.map(11..2//-1, &"Session #{&1}")
@@ -167,7 +167,7 @@ defmodule Minions.Agents.ActionsTest do
 
     assert original == ctx.session.id
 
-    assert {:ok, %{rows: [%{name: "Session 12", status: "stopped"} | _]}} =
+    assert {:ok, %{rows: [%{name: "Session 12", status: "stopped"} | _], total: 13}} =
              Actions.run(
                "checkout_conversations",
                Map.put(params, "include_stopped", true),
@@ -1190,6 +1190,8 @@ defmodule Minions.Agents.ActionsTest do
                Actions.run("attach", %{"session_id" => independent_session.id}, ctx.owner)
 
       # Resume starts from the conversation's own settings; the operator's choices win.
+      # The conversation's branch is only a suggestion: it resumes on the
+      # checkout's current branch.
       if target.id == plain_checkout.id do
         conversation = Ash.UUID.generate()
         stopped = Store.get(ActionRun, independent.id)
@@ -1198,7 +1200,11 @@ defmodule Minions.Agents.ActionsTest do
         Store.update(stopped, %{
           model: "original-model",
           effort: "high",
-          inputs: Map.put(stopped.inputs, "resume_conversation_id", conversation)
+          inputs:
+            Map.merge(stopped.inputs, %{
+              "resume_conversation_id" => conversation,
+              "branch" => "an-earlier-branch"
+            })
         })
 
         assert {:ok, resumed} =
@@ -1213,6 +1219,7 @@ defmodule Minions.Agents.ActionsTest do
         assert resumed.session_id != independent_session.id
         assert %{model: "original-model", effort: "low", yolo: true} = resumed
         assert resumed.inputs["resume_conversation_id"] == conversation
+        assert resumed.inputs["branch"] != "an-earlier-branch"
         await_launch(root, launches, System.monotonic_time(:millisecond) + 5_000)
         argv = last_launch(root).argv
         assert ["resume" | _] = argv

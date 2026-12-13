@@ -109,14 +109,16 @@ defmodule Minions.Agents.Actions do
       |> Enum.filter(&Runtime.alive?(&1.tmux_name))
       |> Enum.map(&{&1.inserted_at, &1.id, {:shell, &1}})
 
+    all = agents ++ shells
+
     entries =
-      (agents ++ shells)
+      all
       |> Enum.sort_by(fn {at, id, _} -> {DateTime.to_unix(at, :microsecond), id} end, :desc)
       |> Enum.drop(offset)
       |> Enum.take(11)
 
     rows = for {_, _, entry} <- Enum.take(entries, 10), do: conversation_row(checkout, entry)
-    %{rows: rows, has_more: length(entries) > 10}
+    %{rows: rows, has_more: length(entries) > 10, total: length(all)}
   end
 
   # The inbox's lookup: each session's conversation as its newest launch, which
@@ -816,9 +818,6 @@ defmodule Minions.Agents.Actions do
       not match?({:ok, _}, Ecto.UUID.cast(id)) ->
         "missing_id"
 
-      not is_binary(run.inputs["branch"]) and checkout.repository_id ->
-        "unknown_branch"
-
       true ->
         "resume"
     end
@@ -858,10 +857,9 @@ defmodule Minions.Agents.Actions do
           )
           |> Map.merge(choices)
 
+        # The conversation's branch is only suggested; it resumes on whatever
+        # branch the checkout has now.
         start_run(actor, target, "plain", "plain", params, fn _item, _checkout, info ->
-          unless info.branch == run.inputs["branch"],
-            do: fail("branch_changed", "Switch to #{run.inputs["branch"]} before resuming.")
-
           %{"branch" => info.branch, "resume_conversation_id" => id}
         end)
 

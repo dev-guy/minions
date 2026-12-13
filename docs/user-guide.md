@@ -37,6 +37,9 @@
   - [What it covers](#what-it-covers)
   - [Turning it off](#turning-it-off)
   - [How events travel](#how-events-travel)
+  - [Purging old items](#purging-old-items)
+- [Paging through tables](#paging-through-tables)
+- [Refresh intervals](#refresh-intervals)
 - [Typical workflow](#typical-workflow)
 - [Usage tips](#usage-tips)
 - [Architecture](#architecture)
@@ -275,7 +278,7 @@ what it's running.
    leaving those off, so nobody can create their own account.
 
 6. **Connect your tools.**
-   - **Settings → Linear:** connect with a personal API key or OAuth, and use
+   - **Settings → Tickets:** connect with a personal API key or OAuth, and use
      **Workspace** to set your Linear workspace for ticket links. See
      [Linear](#linear).
    - **Settings → GitHub:** run **Check connection & sync**. minions uses your
@@ -298,7 +301,7 @@ Linear account, in one of two ways.
 
 **Personal API key (simplest).** In Linear, open **Settings → Security &
 access**, create a personal API key with **Read** permission, then in minions
-choose **Settings → Linear → Use personal API key** and paste it. The key is
+choose **Settings → Tickets → Use personal API key** and paste it. The key is
 saved, encrypted, for your user only.
 
 **OAuth.** An administrator registers an OAuth application once, and then each
@@ -309,7 +312,7 @@ user connects with a click:
 2. Set its callback URL to `http://localhost:4000/integrations/linear/callback`.
    If you run minions on another port or scheme, change the URL to match; **OAuth app settings**
    in minions shows the exact URL.
-3. In minions, choose **Settings → Linear → OAuth app settings** and enter the
+3. In minions, choose **Settings → Tickets → OAuth app settings** and enter the
    application's client ID and client secret. Only administrators see this
    button. The values are stored encrypted and shared by every user of this
    installation.
@@ -324,7 +327,7 @@ secret itself.
 their own links. To also link ticket IDs that minions hasn't fetched, such as
 `ENG-123` typed into a document, set your workspace:
 
-1. Choose **Settings → Linear → Workspace**.
+1. Choose **Settings → Tickets → Workspace**.
 2. Enter the workspace's slug, the `acme` in `https://linear.app/acme`. You can
    also paste any Linear URL from the workspace, and minions keeps just the slug.
 3. Choose **Save workspace**.
@@ -341,7 +344,7 @@ the teams you choose, by ticket prefix (the `ENG` in `ENG-123`).
 secret are encrypted with `.local/vault.key`. Back it up; without it, saved
 Linear credentials can't be read and every user has to reconnect.
 
-![Settings → Linear: connection method, workspace for ticket links, and OAuth settings](images/settings-linear.webp)
+![Settings → Tickets: Linear's connection method, workspace for ticket links, and OAuth settings](images/settings-linear.webp)
 
 ## Skills
 
@@ -386,8 +389,8 @@ session. A check takes about ten seconds per harness and uses no tokens.
   whose `/usage` is a menu and which shows its limits under `/status`. If a
   CLI moves its limits to another command, change it there.
 - **Checks run every two hours** for each enabled, installed harness, while
-  someone is using minions. Change the interval under **Harness usage
-  (minutes)** in **Settings → Refresh**; it can be 5 minutes to a day. Each
+  someone is using minions. Change the interval under **Usage checks** in
+  **Settings → Harnesses**; it can be 5 minutes to a day. Each
   check starts every enabled harness, which is why the interval is longer than
   the others.
 - **Check now** on a row reads that harness's usage right away, even when it
@@ -627,9 +630,11 @@ this installation (see [Known issues and caveats](#known-issues-and-caveats)).
 
 ## Plans
 
-**Plans** keeps ordered lists of tracked tickets, usually the work for a
-release or a sprint. Each plan has its own address, `/plans/<id>`, so you can
-bookmark or share it; `/plans/<id>/tickets` opens it on **Edit tickets**.
+**Plans** keeps ordered lists of plan items, usually the work for a release
+or a sprint. A plan item is a ticket's change in one repository: a ticket that
+changes several repositories has one item per repository, each with its own
+status. Each plan has its own address, `/plans/<id>`, so you can
+bookmark or share it; `/plans/<id>/tickets` opens it on its **Tickets** tab.
 
 ### Configuring a plan
 
@@ -644,37 +649,50 @@ bookmark or share it; `/plans/<id>/tickets` opens it on **Edit tickets**.
    matches that cycle name on every team. To change the cycles later, edit them
    above the queue and choose **Save cycles**; an edit in progress isn't
    disturbed.
-3. **Choose its tickets.** Open **Edit tickets**. Search Linear by ticket ID or
-   keywords and choose **Add**; a ticket minions doesn't track yet is tracked
-   when you add it, and one you archived in minions shows **Unarchive and
-   add**. **Only** *cycle* limits the search to the plan's cycles; clear it to
-   carry over a ticket from another cycle. A plan holds at most 100 tickets.
-4. **Order them.** Use the arrows to set the order. **Add…** under a ticket
-   makes it wait for another ticket in the same plan. A ticket can't be removed
-   while another ticket waits for it, and prerequisites can't form a loop.
+3. **Choose its tickets and repositories.** Open the plan's **Tickets** tab and
+   choose a **Repository**. Search Linear by ticket ID or keywords and choose
+   **Add** to add the ticket's change in that repository; choose another
+   repository and add the same ticket again for each repository it changes. A
+   ticket minions doesn't track yet is tracked when you add it, and one you
+   archived in minions shows **Unarchive and add**. **Only** *cycle* limits the
+   search to the plan's cycles; clear it to carry over a ticket from another
+   cycle. Each item's repository can be changed in its row. A plan holds at
+   most 100 items.
+4. **Order them.** Use the arrows to set the order. **Add…** under an item
+   makes it wait for another item in the same plan, for example a ticket's web
+   change waiting for its API change. An item can't be removed while another
+   item waits for it, and prerequisites can't form a loop.
 5. **Save.** **Save tickets** keeps the changes; **Cancel** drops them. Your
    changes stay in the editor while you switch tabs, until you save or cancel.
    You can't switch plans while editing.
 
+6. **Mark it inactive when it's over.** **Mark inactive**, next to the plan
+   menu, moves a finished or parked plan under **Inactive** at the end of the
+   menu. It keeps its tickets and queue, and **Mark active** brings it back.
+   Opening **Plans** without a plan in the address shows the newest active
+   plan.
+
 ### Reading the queue
 
-- **Queue** shows the plan's tickets in order. The boxes at the top count
+- **Queue** shows the plan's items in order. The boxes at the top count
   tracked tickets and their work.
 - **Tickets in the plan's cycles that the plan leaves out** are listed above
   the queue, so nothing in a cycle goes unnoticed.
-- **Each row shows** whether the ticket is Ready, Waiting or Done and why, and every
-  work item on it, whether it's the ticket's own or linked from another
-  ticket, with its repository, branch, status and next step. **Ready: Next
-  step available** links to the work item's row in **Workspace**, where the
-  **Recommended next step** column says what to do.
+- **Each row is one item**: the ticket, its repository, whether the item is
+  Ready, Waiting or Done and why, and the ticket's work item in that
+  repository, whether it's the ticket's own or linked from another ticket,
+  with its status, branch and next step. Change the item's status right in the
+  row. An item without a work item yet is **Ready: Choose a checkout**. **Ready:
+  Next step available** links to the work item's row in **Workspace**, where
+  the **Recommended next step** column says what to do.
 - **Ready is a suggestion.** The queue doesn't reserve a checkout, start an
   agent or deploy anything. A merged pull request doesn't count as shipped,
-  and a ticket with prerequisites stays waiting, until minions can confirm
+  and an item with prerequisites stays waiting, until minions can confirm
   production deployments.
-- **Done** means you set every work item on the ticket to the **Done** workflow
-  status. Use it once the work has shipped.
-- **To carry a ticket into another plan**, add it there. Its work items stay
-  with the ticket, so nothing is copied.
+- **Done** means you set the item's work item to the **Done** workflow status.
+  Use it once the work has shipped.
+- **To carry an item into another plan**, add the ticket there in the same
+  repository. Its work item stays with the ticket, so nothing is copied.
 - **If someone else saves the same plan first**, your save is refused rather
   than overwriting theirs. Reload and make your changes again.
 
@@ -715,8 +733,8 @@ after its terminal ends. Resume runs in the original checkout without resending
 a prompt or changing branches. Before it starts, it asks for the
 model, reasoning effort and YOLO mode, already set to what the conversation was
 using. A session that ran in YOLO mode is marked in red, and so is the prompt
-while YOLO is selected. If the original branch has changed, switch back before
-resuming. A conversation whose ID Minions never observed cannot be resumed here.
+while YOLO is selected. If the checkout is now on a different branch,
+minions suggests switching back first, but you can resume on the current branch. A conversation whose ID Minions never observed cannot be resumed here.
 Antigravity reports its conversation ID only once its inbox hooks are connected
 in Settings.
 
@@ -757,7 +775,7 @@ marks it read, but it keeps waiting until you dismiss it or the agent moves on.
   because you sent it a new prompt. Otherwise choose **Dismiss**.
 - **History** lists items that no longer need you, most recent first, ten at
   a time, tagged **Dismissed**, **Agent moved on** or **Terminal closed**; use
-  **Previous** and **Next** to page.
+  **Previous** and **Next** to page, or type a page number and press **Go**.
 - An item whose terminal has ended shows **Resume…** when its Codex, Claude or
   Antigravity conversation can be resumed. It asks for the model, reasoning
   effort and YOLO mode, as [Browse checkout sessions](#browse-checkout-sessions)
@@ -773,6 +791,11 @@ marks it read, but it keeps waiting until you dismiss it or the agent moves on.
   the inbox is open, and reloading the page shows the inbox without repeating
   old notices.
 - Inbox items show the same checkout, ticket, branch and PR links.
+- Each item also shows the last 25 non-blank lines of the agent's terminal
+  when minions saved the event (within half a second of the hook), so you can
+  see what the agent was asking or what it finished with after the terminal
+  has moved on. Scroll the box for earlier lines. Items from a closed terminal
+  show none.
 - A checkout's notes show in the session menu, the sidebar's session cards,
   the session header, and in a column after Checkout in the Workspace, Pull
   Requests, Sessions and Tickets tables (**Checkout notes**, up to four
@@ -794,9 +817,12 @@ marks it read, but it keeps waiting until you dismiss it or the agent moves on.
   approve or deny in the agent's own prompt. If the session has ended, the item
   shows **Session unavailable** and can still be dismissed.
 
-The inbox stores only the event kind, the agent, a session identifier, the time
-and the tool's name. It never stores prompts, commands, tool arguments,
-transcripts or environment values.
+From the agent's hooks, the inbox stores only the event kind, the agent, a
+session identifier, the time and the tool's name; the hooks never pass on
+prompts, commands, tool arguments, transcripts or environment values. Each
+item also stores the last 25 lines of the terminal as minions reads it, which
+holds whatever the agent printed there, secrets included. Only you can see your
+items.
 
 ### Turning it on
 
@@ -939,6 +965,41 @@ event survives a restart and appears once. Files it can't read are moved to a
 `quarantine` directory, kept for at most seven days and 200 files. A full spool
 (1,000 waiting files) makes the helper skip new events rather than slow the
 agent down; the inbox reports it.
+
+### Purging old items
+
+minions deletes inbox items whose event happened longer ago than **Keep items
+for (days)** in **Settings → Inbox**: 60 days unless you change it, and up to
+ten years. The purge covers open items and History alike, for every user, and
+runs every **Run the purge every (hours)**, 24 unless you change it, even while
+nobody is signed in. A new setting takes effect within a minute; the section
+shows when the last purge ran.
+
+## Paging through tables
+
+Tables that page their rows (tracked tickets, the inbox's History, a
+document's versions and a checkout's sessions) show **Previous**, the rows on
+screen out of the total, and **Next**. Once there is more than one page, a
+**Page** field sits beside the count: type a page number and press **Enter**
+or **Go**. A number past either end goes to the first or last page. Closed
+sessions in **Sessions** page with **Previous** and **Next** only, since minions
+finds them by scanning launches and can't count them ahead of time.
+
+## Refresh intervals
+
+Each refresh interval is set in the settings tab of what it refreshes, and
+applies to everyone using the installation:
+
+- **Settings → Directories → Checkout refresh:** Git state while sessions are
+  active and while idle, and full checkout scans.
+- **Settings → Tickets → Tracked ticket refresh:** incomplete tracked tickets,
+  whichever ticket system they come from.
+- **Settings → GitHub → GitHub refresh:** pull request, review and merge checks.
+- **Settings → Harnesses → Usage checks:** each harness's usage.
+
+Background refreshes run only while someone has used minions in the last five
+minutes, and Git state polling pauses while the browser tab is in the
+background. Saving one tab's intervals leaves the others as they were.
 
 ## Typical workflow
 

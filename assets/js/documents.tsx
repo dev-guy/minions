@@ -1,3 +1,4 @@
+import { Pager } from "./pager";
 import {
   documentPath,
   navigate,
@@ -1196,36 +1197,20 @@ function DocumentWorkspace({
           </ol>
         )}
         {history.data.count > HISTORY_PAGE_SIZE && (
-          <nav
+          <Pager
+            id="document-history"
+            label="History pagination"
             className="document-history-pages"
-            aria-label="History pagination"
-          >
-            <button
-              id="document-history-previous"
-              type="button"
-              className="secondary small"
-              aria-busy={history.isFetching}
-              disabled={offset === 0 || history.isFetching}
-              onClick={() => setOffset(Math.max(0, offset - HISTORY_PAGE_SIZE))}
-            >
-              Previous
-            </button>
-            <span aria-live="polite">
-              {history.isFetching
-                ? "Loading…"
-                : `${offset + 1}–${offset + history.data.results.length} of ${history.data.count}`}
-            </span>
-            <button
-              id="document-history-next"
-              type="button"
-              className="secondary small"
-              aria-busy={history.isFetching}
-              disabled={!history.data.hasMore || history.isFetching}
-              onClick={() => setOffset(offset + HISTORY_PAGE_SIZE)}
-            >
-              Next
-            </button>
-          </nav>
+            page={offset / HISTORY_PAGE_SIZE}
+            pageSize={HISTORY_PAGE_SIZE}
+            shown={history.data.results.length}
+            total={history.data.count}
+            hasMore={history.data.hasMore}
+            busy={history.isFetching}
+            status={history.isFetching ? "Loading…" : undefined}
+            small
+            onPage={(next) => setOffset(next * HISTORY_PAGE_SIZE)}
+          />
         )}
       </aside>
     </div>

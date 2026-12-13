@@ -1,3 +1,4 @@
+import { Pager } from "./pager";
 import React, { useEffect, useRef, useState } from "react";
 import {
   keepPreviousData,
@@ -24,6 +25,7 @@ import {
 import { useTopBarPopup, useTopBarPopupOpened } from "./top_bar_popups";
 import { SHOW_CHECKOUT_ROW } from "./checkout_path";
 import { useTerminalPreview } from "./terminal_preview";
+import { shownSession } from "./session_panel";
 
 type TerminalPreviewControl = ReturnType<typeof useTerminalPreview>;
 
@@ -39,6 +41,8 @@ export type InboxItem = {
   harness: string;
   kind: string;
   toolLabel: string | null;
+  // The last lines of the agent's terminal when the event was saved.
+  context: string | null;
   occurredAt: string;
   receivedAt: string;
   seenAt: string | null;
@@ -61,6 +65,7 @@ const FIELDS = [
   "harness",
   "kind",
   "toolLabel",
+  "context",
   "occurredAt",
   "receivedAt",
   "seenAt",
@@ -265,8 +270,33 @@ function useInboxActions() {
       ) as Promise<InboxItem>,
     onSettled: refresh,
   });
-  return { seen, unread, close };
+  // Moves an item the operator watched arrive straight to History. Taken out of
+  // the cached list first, so the badge never counts it.
+  const closeSeenInTerminal = useMutation({
+    mutationFn: (id: string) =>
+      unwrap(
+        rpc.closeAgentNotificationSeenInTerminal({
+          headers: headers(),
+          identity: id,
+          fields: [...FIELDS],
+        }),
+      ) as Promise<InboxItem>,
+    onMutate: (id) =>
+      cache.setQueryData<InboxItem[]>(attentionKey, (items) =>
+        items?.filter((item) => item.id !== id),
+      ),
+    onSettled: refresh,
+  });
+  return { seen, unread, close, closeSeenInTerminal };
 }
+
+// The item's own agent terminal is on screen in a visible tab that has the
+// keyboard, so the operator is already looking at what it asks.
+const watchingItsTerminal = (item: InboxItem) =>
+  !!item.sessionId &&
+  !document.hidden &&
+  document.hasFocus() &&
+  shownSession() === `agent:${item.sessionId}`;
 
 // Items no longer waiting on the operator, most recent first, one page at a time.
 function useHistory(offset: number) {
@@ -673,33 +703,20 @@ function HistorySection({
         )}
       </ul>
       {page && page.count > HISTORY_PAGE_SIZE && (
-        <nav className="agent-inbox-pages" aria-label="History pagination">
-          <button
-            id="agent-inbox-history-previous"
-            type="button"
-            className="secondary small"
-            aria-busy={history.isFetching}
-            disabled={offset === 0 || history.isFetching}
-            onClick={() => setOffset(Math.max(0, offset - HISTORY_PAGE_SIZE))}
-          >
-            Previous
-          </button>
-          <span aria-live="polite">
-            {history.isFetching
-              ? "Loading…"
-              : `${offset + 1}–${offset + page.results.length} of ${page.count}`}
-          </span>
-          <button
-            id="agent-inbox-history-next"
-            type="button"
-            className="secondary small"
-            aria-busy={history.isFetching}
-            disabled={!page.hasMore || history.isFetching}
-            onClick={() => setOffset(offset + HISTORY_PAGE_SIZE)}
-          >
-            Next
-          </button>
-        </nav>
+        <Pager
+          id="agent-inbox-history"
+          label="History pagination"
+          className="agent-inbox-pages"
+          page={offset / HISTORY_PAGE_SIZE}
+          pageSize={HISTORY_PAGE_SIZE}
+          shown={page.results.length}
+          total={page.count}
+          hasMore={page.hasMore}
+          busy={history.isFetching}
+          status={history.isFetching ? "Loading…" : undefined}
+          small
+          onPage={(next) => setOffset(next * HISTORY_PAGE_SIZE)}
+        />
       )}
     </section>
   );
@@ -708,6 +725,7 @@ function HistorySection({
 // Why an item is in History.
 function historyState(item: InboxItem) {
   if (item.closeReason === "superseded") return "Agent moved on";
+  if (item.closeReason === "seen_in_terminal") return "Seen in terminal";
   if (item.closeReason) return "Dismissed";
   return "Terminal closed";
 }
@@ -770,6 +788,16 @@ function InboxRow({
     sessionId: session.previewId,
     open: openTerminal,
   };
+  // What the terminal showed when this happened, which the live preview no
+  // longer does once the agent moves on.
+  const contextTarget = item.context
+    ? {
+        kind: "saved" as const,
+        sessionId: item.id,
+        output: item.context,
+        open: session.open ? openTerminal : undefined,
+      }
+    : undefined;
   const dismiss = () => {
     setError("");
     close.mutate(item.id, {
@@ -869,6 +897,22 @@ function InboxRow({
                 <span className="hero-eye size-3.5" aria-hidden="true" />
               </button>
             )}
+            {contextTarget && (
+              <button
+                id={`agent-inbox-context-${item.id}`}
+                type="button"
+                className="table-icon-button table-icon-button-small terminal-history-peek"
+                aria-label="Terminal when this happened"
+                aria-pressed={preview.showing === `saved:${item.id}`}
+                data-tooltip="Terminal when this happened"
+                {...preview.hoverProps(contextTarget)}
+                onClick={(event) =>
+                  preview.toggle(contextTarget, event.currentTarget)
+                }
+              >
+                <span className="hero-clock size-3.5" aria-hidden="true" />
+              </button>
+            )}
             {/* The main action, Open, comes last on the right. */}
             {!past && (
               <button
@@ -931,7 +975,8 @@ function InboxRow({
 
 // One nudge per item that arrives while this page is open. Items already in
 // the queue when the page loads are not replayed, and a toast going away leaves
-// its inbox item untouched.
+// its inbox item untouched. An item that arrives while its own terminal is on
+// screen and focused gets no nudge and goes straight to History.
 function InboxToasts({
   items,
   openInbox,
@@ -941,6 +986,9 @@ function InboxToasts({
 }) {
   const known = useRef<Set<string> | null>(null);
   const [toasts, setToasts] = useState<InboxItem[]>([]);
+  const { closeSeenInTerminal } = useInboxActions();
+  const closeWatched = useRef(closeSeenInTerminal.mutate);
+  closeWatched.current = closeSeenInTerminal.mutate;
   useEffect(() => {
     const ids = new Set(items.map((item) => item.id));
     closeBrowserNotices(ids);
@@ -950,9 +998,13 @@ function InboxToasts({
     }
     const arrived = items.filter((item) => !known.current!.has(item.id));
     arrived.forEach((item) => known.current!.add(item.id));
+    // No nudge for what the operator is already looking at; it goes to History.
+    const watched = arrived.filter(watchingItsTerminal);
+    watched.forEach((item) => closeWatched.current(item.id));
+    const nudges = arrived.filter((item) => !watched.includes(item));
     setToasts((current) => [
       ...current.filter((toast) => ids.has(toast.id)),
-      ...arrived,
+      ...nudges,
     ]);
   }, [items]);
   const remove = (id: string) =>

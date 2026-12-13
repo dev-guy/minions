@@ -21,12 +21,22 @@ export type Conversation = Pick<
   conversation_action: string;
 };
 
+// The conversation ran on another branch than the checkout has now. Resuming
+// still works; switching first is only a suggestion.
+export function branchSuggestion(
+  row: Conversation,
+  checkoutBranch: string | null | undefined,
+) {
+  return row.branch && checkoutBranch != null && row.branch !== checkoutBranch
+    ? `This conversation ran on ${row.branch}; the checkout is on ${checkoutBranch}. Consider switching before resuming.`
+    : undefined;
+}
+
 export type ResumeSettings = { model: string; effort: string; yolo: boolean };
 
 // Why a conversation can neither open nor resume, by its conversation_action.
 export const unavailable: Record<string, string> = {
   missing_id: "No recorded conversation ID",
-  unknown_branch: "Original branch unknown",
   checkout_removed: "Checkout removed",
   harness_unavailable: "Harness is disabled or not installed",
   unsupported: "This harness does not support resume here",
@@ -50,6 +60,7 @@ export function ResumeForm({
   pending,
   error,
   blocked,
+  branchHint,
   onCancel,
   onSubmit,
 }: {
@@ -59,6 +70,8 @@ export function ResumeForm({
   error?: string;
   // Why resuming can't start yet, shown in place of the hint.
   blocked?: string;
+  // The checkout is on another branch than the conversation was; it can still resume.
+  branchHint?: string;
   onCancel: () => void;
   onSubmit: (settings: ResumeSettings) => void;
 }) {
@@ -137,6 +150,11 @@ export function ResumeForm({
         )}
       </fieldset>
       {blocked && <p className="muted">{blocked}</p>}
+      {branchHint && (
+        <p className="muted" role="status">
+          {branchHint}
+        </p>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -222,9 +240,8 @@ export function ResumeCheckoutConversation({
   });
   const blocked = !checkout
     ? "This conversation's checkout isn't in your workspace."
-    : checkout.branch != null && conversation.branch !== checkout.branch
-      ? `Switch to ${conversation.branch} before resuming.`
-      : undefined;
+    : undefined;
+  const branchHint = checkout && branchSuggestion(conversation, checkout.branch);
   // The form's settings start from the harness's, so it waits for them.
   if (!harnesses) return <p role="status">Loading…</p>;
   return (
@@ -240,6 +257,7 @@ export function ResumeCheckoutConversation({
         pending={resume.isPending}
         error={error}
         blocked={blocked}
+        branchHint={branchHint}
         onCancel={cancel}
         onSubmit={(settings) => {
           setError("");

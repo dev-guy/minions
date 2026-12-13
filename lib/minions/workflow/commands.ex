@@ -207,15 +207,27 @@ defmodule Minions.Workflow.Commands do
       run fn _, _ -> {:ok, Minions.Workflow.RefreshSettings.current()} end
     end
 
+    # Each settings tab saves only its own intervals; omitted ones keep their values.
     action :update_refresh_settings, :map do
-      argument :git_active_seconds, :integer, allow_nil?: false
-      argument :git_idle_seconds, :integer, allow_nil?: false
-      argument :github_minutes, :integer, allow_nil?: false
-      argument :checkout_scan_minutes, :integer, allow_nil?: false
-      argument :ticket_minutes, :integer, allow_nil?: false, default: 15
-      argument :harness_usage_minutes, :integer, allow_nil?: false, default: 120
+      argument :git_active_seconds, :integer
+      argument :git_idle_seconds, :integer
+      argument :github_minutes, :integer
+      argument :checkout_scan_minutes, :integer
+      argument :ticket_minutes, :integer
+      argument :harness_usage_minutes, :integer
 
       run fn input, _ -> Minions.Workflow.RefreshSettings.save(input.arguments) end
+    end
+
+    action :inbox_settings, :map do
+      run fn _, _ -> {:ok, Minions.Workflow.InboxSettings.current()} end
+    end
+
+    action :update_inbox_settings, :map do
+      argument :purge_interval_hours, :integer, allow_nil?: false
+      argument :retention_days, :integer, allow_nil?: false
+
+      run fn input, _ -> Minions.Workflow.InboxSettings.save(input.arguments) end
     end
 
     action :agent_notification_health, :map do

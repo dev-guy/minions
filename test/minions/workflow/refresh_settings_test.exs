@@ -31,6 +31,34 @@ defmodule Minions.RefreshSettingsTest do
     assert [_] = Ash.read!(RefreshSettings)
   end
 
+  test "a partial save changes only the intervals it names" do
+    values = %{
+      git_active_seconds: 15,
+      git_idle_seconds: 90,
+      github_minutes: 3,
+      ticket_minutes: 20,
+      checkout_scan_minutes: 10,
+      harness_usage_minutes: 30
+    }
+
+    assert {:ok, ^values} = RefreshSettings.save(values)
+    assert {:ok, saved} = RefreshSettings.save(%{ticket_minutes: 45})
+    assert saved == %{values | ticket_minutes: 45}
+    assert {:ok, _} = RefreshSettings.save(%{github_minutes: 7, harness_usage_minutes: nil})
+    assert RefreshSettings.current() == %{values | ticket_minutes: 45, github_minutes: 7}
+
+    user = Ash.Seed.seed!(Minions.Accounts.User, %{email: "partial@example.test"})
+
+    assert {:ok, %{checkout_scan_minutes: 2, ticket_minutes: 45}} =
+             Commands
+             |> Ash.ActionInput.for_action(
+               :update_refresh_settings,
+               %{checkout_scan_minutes: 2},
+               actor: user
+             )
+             |> Ash.run_action()
+  end
+
   test "invalid intervals are rejected without replacing saved values" do
     saved = RefreshSettings.current()
     assert {:ok, _} = RefreshSettings.save(saved)
@@ -39,10 +67,8 @@ defmodule Minions.RefreshSettingsTest do
           git_active_seconds: 9,
           git_active_seconds: 3601,
           git_idle_seconds: 0,
-          git_idle_seconds: nil,
           ticket_minutes: 0,
           ticket_minutes: 1441,
-          ticket_minutes: nil,
           github_minutes: 0,
           github_minutes: 1441,
           checkout_scan_minutes: -1,

@@ -1,3 +1,4 @@
+import { Pager } from "./pager";
 import React, { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Run } from "./agent_actions";
@@ -6,11 +7,15 @@ import { harnessLabel, useHarnesses } from "./harnesses";
 import {
   agentAction as action,
   ResumeForm,
+  branchSuggestion,
   unavailable,
   type Conversation,
 } from "./resume_conversation";
 import { useOpenSession } from "./terminal_history_menu";
 import { workspaceSessionsKey } from "./workspace_sessions";
+
+// Sessions per page, as the server pages them.
+const CONVERSATION_PAGE_SIZE = 10;
 
 export function CheckoutConversations({
   id,
@@ -42,11 +47,11 @@ export function CheckoutConversations({
   const query = useQuery({
     queryKey: rowsKey,
     queryFn: () =>
-      action<{ rows: Conversation[]; has_more: boolean }>(
+      action<{ rows: Conversation[]; has_more: boolean; total: number }>(
         "checkout_conversations",
         {
           checkout_id: id,
-          offset: page * 10,
+          offset: page * CONVERSATION_PAGE_SIZE,
           include_stopped: includeStopped,
         },
       ),
@@ -143,6 +148,7 @@ export function CheckoutConversations({
             <ResumeForm
               id={id}
               row={resuming}
+              branchHint={branchSuggestion(resuming, branch)}
               pending={!!pending}
               error={error}
               onCancel={() => {
@@ -179,8 +185,9 @@ export function CheckoutConversations({
                 {query.data?.rows.map((row) => {
                   const live = row.conversation_action === "open";
                   const resumable = row.conversation_action === "resume";
-                  const wrongBranch =
-                    resumable && branch != null && row.branch !== branch;
+                  const branchHint = resumable
+                    ? branchSuggestion(row, branch)
+                    : undefined;
                   const label = row.agent
                     ? harnessLabel(harnesses, row.agent)
                     : "Shell";
@@ -220,7 +227,7 @@ export function CheckoutConversations({
                           <button
                             className="secondary small"
                             type="button"
-                            disabled={!!pending || !terminal || wrongBranch}
+                            disabled={!!pending || !terminal}
                             onClick={() =>
                               live
                                 ? void openConversation(row)
@@ -234,9 +241,7 @@ export function CheckoutConversations({
                                 : "Resume conversation…"}
                           </button>
                         )}
-                        {wrongBranch && (
-                          <small>Switch to {row.branch} before resuming.</small>
-                        )}
+                        {branchHint && <small>{branchHint}</small>}
                         {!live && !resumable && (
                           <small>{unavailable[row.conversation_action]}</small>
                         )}
@@ -247,25 +252,19 @@ export function CheckoutConversations({
               </ul>
               <div className="dialog-footer">
                 {(page > 0 || query.data?.has_more) && (
-                  <div className="actions checkout-conversations-pagination">
-                    <button
-                      type="button"
-                      className="secondary small"
-                      disabled={!page || !!pending}
-                      onClick={() => setPage(page - 1)}
-                    >
-                      Previous
-                    </button>
-                    <span>Page {page + 1}</span>
-                    <button
-                      type="button"
-                      className="secondary small"
-                      disabled={!query.data?.has_more || !!pending}
-                      onClick={() => setPage(page + 1)}
-                    >
-                      Next
-                    </button>
-                  </div>
+                  <Pager
+                    id="checkout-conversations"
+                    label="Session pagination"
+                    className="actions checkout-conversations-pagination"
+                    page={page}
+                    pageSize={CONVERSATION_PAGE_SIZE}
+                    shown={query.data?.rows.length ?? 0}
+                    total={query.data?.total}
+                    hasMore={!!query.data?.has_more}
+                    busy={!!pending || query.isFetching}
+                    small
+                    onPage={setPage}
+                  />
                 )}
                 <button
                   type="button"

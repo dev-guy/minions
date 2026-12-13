@@ -2,7 +2,8 @@ defmodule Minions.Agents.Notification do
   @moduledoc """
   One agent event in its owner's inbox: an approval request, a question asked
   mid-turn, or a finished turn waiting for the operator's next prompt. Ingestion stores only allowlisted
-  metadata. An item stays open until the operator closes it or a later event
+  metadata from the hook, plus the last lines of the agent's terminal when the
+  event was saved. An item stays open until the operator closes it or a later event
   from the same launch makes it stale. Seeing an item and closing it are
   separate, and neither touches the terminal or the agent's approval.
   """
@@ -89,7 +90,8 @@ defmodule Minions.Agents.Notification do
         :received_at,
         :session_id,
         :owner_id,
-        :harness
+        :harness,
+        :context
       ]
     end
 
@@ -132,10 +134,32 @@ defmodule Minions.Agents.Notification do
         end
       end
     end
+
+    # Retention, run by NotificationPurge. Not exposed to the browser.
+    destroy :purge
+
+    # The item arrived while its own terminal was on screen in a focused tab, so
+    # the operator already saw it: it goes straight to History, read.
+    update :close_seen_in_terminal do
+      require_atomic? false
+
+      change fn changeset, _ ->
+        if changeset.data.closed_at do
+          changeset
+        else
+          now = DateTime.utc_now()
+
+          changeset
+          |> Ash.Changeset.force_change_attribute(:closed_at, now)
+          |> Ash.Changeset.force_change_attribute(:close_reason, "seen_in_terminal")
+          |> Ash.Changeset.force_change_attribute(:seen_at, changeset.data.seen_at || now)
+        end
+      end
+    end
   end
 
   policies do
-    policy action([:ingest, :supersede]) do
+    policy action([:ingest, :supersede, :purge]) do
       forbid_if always()
     end
 
@@ -180,6 +204,12 @@ defmodule Minions.Agents.Notification do
       public?: true,
       constraints: [max_length: 80, match: ~r/^[A-Za-z0-9._:-]+$/]
 
+    # The last non-blank lines of the agent's terminal, read when the event was
+    # saved. Nil when the terminal couldn't be read.
+    attribute :context, :string,
+      public?: true,
+      constraints: [max_length: 6_000, trim?: false, allow_empty?: true]
+
     attribute :occurred_at, :utc_datetime_usec, allow_nil?: false, public?: true
     attribute :received_at, :utc_datetime_usec, allow_nil?: false, public?: true
     attribute :seen_at, :utc_datetime_usec, public?: true
@@ -187,7 +217,7 @@ defmodule Minions.Agents.Notification do
 
     attribute :close_reason, :string,
       public?: true,
-      constraints: [match: ~r/^(handled|dismissed|superseded)$/]
+      constraints: [match: ~r/^(handled|dismissed|superseded|seen_in_terminal)$/]
   end
 
   relationships do
