@@ -163,15 +163,16 @@ function closeBrowserNotices(keep: Set<string>) {
     }
 }
 
-function NotificationOptIn({ id }: { id: string }) {
-  const { permission, request } = useNotificationPermission();
-  if (permission === "unsupported") return null;
-  if (permission === "granted")
-    return (
-      <p id={id} className="agent-inbox-notify">
-        Browser notifications are on when minions isn't in front.
-      </p>
-    );
+function NotificationOptIn({
+  id,
+  permission,
+  request,
+}: {
+  id: string;
+  permission: Permission;
+  request: () => Promise<void>;
+}) {
+  if (permission === "unsupported" || permission === "granted") return null;
   if (permission === "denied")
     return (
       <p id={id} className="agent-inbox-notify">
@@ -544,6 +545,7 @@ function InboxDialog({
   const conversations = useConversations(attention);
   // The ended conversation whose run settings are being chosen.
   const [resuming, setResuming] = useState<ItemConversation>();
+  const notify = useNotificationPermission();
   useEffect(() => {
     const current = dialog.current;
     if (!current?.open) current?.show();
@@ -583,7 +585,9 @@ function InboxDialog({
       {/* Hidden, not unmounted, so History keeps its page while settings show. */}
       <div hidden={!!resuming}>
         <HealthNote health={health} />
-        {health?.enabled && <NotificationOptIn id="agent-inbox-notify" />}
+        {health?.enabled && (
+          <NotificationOptIn id="agent-inbox-notify" {...notify} />
+        )}
         {loadError && (
           <p role="alert" className="error">
             {loadError}
@@ -625,9 +629,13 @@ function InboxDialog({
         <p className="agent-inbox-footnote">
           Opening an item marks it read; it stays in Needs attention until you
           dismiss it or the agent moves on. Each session keeps only its newest
-          item. Dismissing sends nothing; approve or deny in the terminal.
-          Resume reopens a conversation whose terminal has ended.
+          item. Resume reopens a conversation whose terminal has ended.
         </p>
+        {health?.enabled && notify.permission === "granted" && (
+          <p id="agent-inbox-notify-on" className="agent-inbox-footnote">
+            Browser notifications are on when minions isn't in front.
+          </p>
+        )}
       </div>
       {preview.element}
     </dialog>
