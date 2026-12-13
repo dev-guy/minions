@@ -156,7 +156,7 @@ defmodule Minions.Agents.ActionsTest do
 
     params = %{"checkout_id" => checkout_id}
 
-    assert {:ok, %{rows: rows, has_more: true}} =
+    assert {:ok, %{rows: rows, has_more: true, total: 12}} =
              Actions.run("checkout_conversations", params, ctx.owner)
 
     assert Enum.map(rows, & &1.name) == Enum.map(11..2//-1, &"Session #{&1}")
@@ -167,7 +167,7 @@ defmodule Minions.Agents.ActionsTest do
 
     assert original == ctx.session.id
 
-    assert {:ok, %{rows: [%{name: "Session 12", status: "stopped"} | _]}} =
+    assert {:ok, %{rows: [%{name: "Session 12", status: "stopped"} | _], total: 13}} =
              Actions.run(
                "checkout_conversations",
                Map.put(params, "include_stopped", true),

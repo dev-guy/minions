@@ -1,3 +1,4 @@
+import { Pager } from "./pager";
 import {
   WorkspaceChoiceFilter,
   WorkspaceFilterClear,
@@ -73,7 +74,8 @@ import {
 import { ReminderAlerts, RemindersButton } from "./reminders";
 import { AgentInbox } from "./agent_inbox";
 import { TerminalSettings } from "./terminal_settings";
-import { RefreshSettings, useRefreshSettings } from "./refresh_settings";
+import { RefreshIntervals, useRefreshSettings } from "./refresh_settings";
+import { InboxSettings } from "./inbox_settings";
 import { AgentProfileSettings } from "./agent_profiles";
 import { HarnessSettings } from "./harness_settings";
 import { ReviewCheckAgent } from "./review_check_agent";
@@ -136,6 +138,7 @@ import {
   type WorkItem,
   type ReviewSubject,
   reviewSubject,
+  TICKET_PAGE_SIZE,
 } from "./api";
 
 // Longer ticket names in the tickets table end in an ellipsis.
@@ -2206,6 +2209,8 @@ function usePanelCap(
     return () => {
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
+      // Otherwise the cap stays drawn over whatever the next view shows.
+      delete bar.dataset.capped;
     };
   }, [ref, active, shown]);
 }
@@ -2290,7 +2295,7 @@ function CheckoutJumpBar({
 const settingsTabs = [
   { id: "guide", label: "User guide" },
   { id: "roots", label: "Directories" },
-  { id: "linear", label: "Linear" },
+  { id: "tickets", label: "Tickets" },
   { id: "git", label: "GitHub" },
   { id: "terminal", label: "Terminal" },
   { id: "tmux", label: "tmux" },
@@ -2299,7 +2304,7 @@ const settingsTabs = [
   { id: "skills", label: "Skills" },
   { id: "models", label: "Models" },
   { id: "prompt", label: "Prompts" },
-  { id: "refresh", label: "Refresh" },
+  { id: "inbox", label: "Inbox" },
 ] as const;
 type SettingsTab = (typeof settingsTabs)[number]["id"];
 const SETTINGS_TAB_IDS = settingsTabs.map((tab) => tab.id);
@@ -2424,8 +2429,13 @@ function App() {
   const settingsBar = useRef<HTMLDivElement>(null);
   usePanelCap(settingsBar, view === "settings", settingsTab);
   // Pull Requests and Workspace have no tab bar: their panels scroll up under
-  // the app header, so the header draws the cap.
-  usePanelCap(topbarRef, view === "work" || view === "pullRequests", view);
+  // the app header, so the header draws the cap. An open session covers the
+  // view, so the cap would land on the session's header.
+  usePanelCap(
+    topbarRef,
+    !sessionOpen && (view === "work" || view === "pullRequests"),
+    view,
+  );
   const checkoutTabs = [
     { id: "checkouts", label: "Checkouts" },
     { id: "removed", label: "Removed Checkouts" },
@@ -3005,7 +3015,9 @@ function App() {
       offset > 0 &&
       offset >= count
     ) {
-      setOffset(Math.max(0, Math.ceil(count / 25) - 1) * 25);
+      setOffset(
+        Math.max(0, Math.ceil(count / TICKET_PAGE_SIZE) - 1) * TICKET_PAGE_SIZE,
+      );
     }
   }, [query.data?.ticketPage.count, query.isPlaceholderData, offset]);
   const descriptionTicket = d?.tickets.find(
@@ -7288,7 +7300,7 @@ function App() {
                               <button
                                 className="secondary"
                                 onClick={() => {
-                                  setSettingsTab("linear");
+                                  setSettingsTab("tickets");
                                 }}
                               >
                                 Set up Linear →
@@ -7296,34 +7308,22 @@ function App() {
                             )}
                         </div>
                       )}
-                      <nav
+                      <Pager
+                        id="tickets"
+                        label="Ticket pagination"
                         className="actions table-pager"
-                        aria-label="Ticket pagination"
-                      >
-                        <button
-                          className="secondary"
-                          aria-busy={query.isFetching}
-                          disabled={offset === 0 || query.isFetching}
-                          onClick={() => setOffset(Math.max(0, offset - 25))}
-                        >
-                          Previous
-                        </button>
-                        <span aria-live="polite">
-                          {query.isFetching
-                            ? "Loading tickets…"
-                            : d.ticketPage.count
-                              ? `${offset + 1}–${offset + filtered.length} of ${d.ticketPage.count}`
-                              : "0 tickets"}
-                        </span>
-                        <button
-                          className="secondary"
-                          aria-busy={query.isFetching}
-                          disabled={!d.ticketPage.hasMore || query.isFetching}
-                          onClick={() => setOffset(offset + 25)}
-                        >
-                          Next
-                        </button>
-                      </nav>
+                        page={offset / TICKET_PAGE_SIZE}
+                        pageSize={TICKET_PAGE_SIZE}
+                        shown={filtered.length}
+                        total={d.ticketPage.count ?? undefined}
+                        hasMore={d.ticketPage.hasMore}
+                        busy={query.isFetching}
+                        status={
+                          query.isFetching ? "Loading tickets…" : undefined
+                        }
+                        empty="0 tickets"
+                        onPage={(next) => setOffset(next * TICKET_PAGE_SIZE)}
+                      />
                     </section>
                   </div>
                 </>
@@ -7509,85 +7509,104 @@ function App() {
                       </button>
                     ))}
                   </div>
-                  <section
-                    className="panel settings-panel"
+                  <div
+                    className="settings-panel"
                     id="settings-roots-panel"
                     role="tabpanel"
                     aria-labelledby="settings-roots-tab"
                     hidden={settingsTab !== "roots"}
                   >
-                    <div className="toolbar">
-                      <div className="stack-tight">
-                        <h2>Directories</h2>
-                        <p className="scan-roots-description muted">
-                          Directories are scanned for git repositories
-                        </p>
-                      </div>
-                      <div className="actions">
-                        <button
-                          className="secondary"
-                          aria-busy={busy}
-                          disabled={busy}
-                          onClick={() =>
-                            run(
-                              () => unwrap(rpc.rescan({ headers: headers() })),
-                              "Checkout sync complete",
-                            )
-                          }
-                        >
-                          ↻ Start scan
-                        </button>
-                        <button className="secondary" onClick={addRoot}>
-                          + Add directory
-                        </button>
-                      </div>
-                    </div>
-                    {d.roots.length ? (
-                      d.roots.map((r) => (
-                        <div className="root-row" key={r.id}>
-                          <div>
-                            <span className="checkout-copy-value">
-                              <code>{r.path}</code>
-                              <CopyIconButton
-                                text={r.path}
-                                label={`Copy path ${r.path}`}
-                                tooltip="Copy path"
-                              />
-                            </span>
-                            <small>{r.error || date(r.scannedAt)}</small>
-                          </div>
-                          <div className="actions">
-                            <button
-                              className="quiet"
-                              onClick={() =>
-                                setDialog({
-                                  title: "Remove scan root",
-                                  description: `${r.path}. Historical checkouts and reservations are retained.`,
-                                  submit: "Remove root",
-                                  onSubmit: () =>
-                                    unwrap(
-                                      rpc.removeScanRoot({
-                                        headers: headers(),
-                                        input: { id: r.id },
-                                      }),
-                                    ),
-                                })
-                              }
-                            >
-                              Remove
-                            </button>
-                          </div>
+                    <section className="panel">
+                      <div className="toolbar">
+                        <div className="stack-tight">
+                          <h2>Directories</h2>
+                          <p className="scan-roots-description muted">
+                            Directories are scanned for git repositories
+                          </p>
                         </div>
-                      ))
-                    ) : (
-                      <div className="empty">
-                        <p>
-                          Add a parent folder containing your GitHub
-                          repositories.
-                        </p>
+                        <div className="actions">
+                          <button
+                            className="secondary"
+                            aria-busy={busy}
+                            disabled={busy}
+                            onClick={() =>
+                              run(
+                                () =>
+                                  unwrap(rpc.rescan({ headers: headers() })),
+                                "Checkout sync complete",
+                              )
+                            }
+                          >
+                            ↻ Start scan
+                          </button>
+                          <button className="secondary" onClick={addRoot}>
+                            + Add directory
+                          </button>
+                        </div>
                       </div>
-                    )}
-                  </section>
+                      {d.roots.length ? (
+                        d.roots.map((r) => (
+                          <div className="root-row" key={r.id}>
+                            <div>
+                              <span className="checkout-copy-value">
+                                <code>{r.path}</code>
+                                <CopyIconButton
+                                  text={r.path}
+                                  label={`Copy path ${r.path}`}
+                                  tooltip="Copy path"
+                                />
+                              </span>
+                              <small>{r.error || date(r.scannedAt)}</small>
+                            </div>
+                            <div className="actions">
+                              <button
+                                className="quiet"
+                                onClick={() =>
+                                  setDialog({
+                                    title: "Remove scan root",
+                                    description: `${r.path}. Historical checkouts and reservations are retained.`,
+                                    submit: "Remove root",
+                                    onSubmit: () =>
+                                      unwrap(
+                                        rpc.removeScanRoot({
+                                          headers: headers(),
+                                          input: { id: r.id },
+                                        }),
+                                      ),
+                                  })
+                                }
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="empty">
+                          <p>
+                            Add a parent folder containing your GitHub
+                            repositories.
+                          </p>
+                        </div>
+                      )}
+                    </section>
+                    <RefreshIntervals
+                      id="checkout-refresh"
+                      title="Checkout refresh"
+                      fields={[
+                        "git_active_seconds",
+                        "git_idle_seconds",
+                        "checkout_scan_minutes",
+                      ]}
+                    >
+                      Applies to everyone using this application. Git state
+                      refreshes while Workspace or Checkouts is visible and
+                      pauses when the browser tab is in the background. Full
+                      scans of these directories run in the background while
+                      someone is signed in and use a new interval within a
+                      minute.
+                    </RefreshIntervals>
+                  </div>
                   <div
                     id="settings-guide-panel"
                     className="settings-panel"
@@ -7633,6 +7652,17 @@ function App() {
                     tabIndex={0}
                   >
                     <HarnessSettings />
+                    <RefreshIntervals
+                      id="harness-usage-refresh"
+                      title="Usage checks"
+                      fields={["harness_usage_minutes"]}
+                    >
+                      Applies to everyone using this application. Each check
+                      starts every enabled harness briefly to read its usage
+                      command, such as <code>/usage</code>, and shows the result
+                      in its Usage box above. Checks run while someone is signed
+                      in.
+                    </RefreshIntervals>
                   </div>
                   <div
                     id="settings-models-panel"
@@ -7683,18 +7713,18 @@ function App() {
                     />
                   </div>
                   <div
-                    id="settings-refresh-panel"
+                    id="settings-inbox-panel"
                     className="settings-panel"
                     role="tabpanel"
-                    aria-labelledby="settings-refresh-tab"
-                    hidden={settingsTab !== "refresh"}
+                    aria-labelledby="settings-inbox-tab"
+                    hidden={settingsTab !== "inbox"}
                     tabIndex={0}
                   >
-                    <RefreshSettings />
+                    <InboxSettings />
                   </div>
                   {(
                     [
-                      ["linear", "linear"],
+                      ["tickets", "linear"],
                       ["git", "github"],
                     ] as const
                   ).map(([tab, name]) => (
@@ -7871,6 +7901,31 @@ function App() {
                           </section>
                         )}
                       </div>
+                      {tab === "tickets" ? (
+                        <RefreshIntervals
+                          id="ticket-refresh"
+                          title="Tracked ticket refresh"
+                          fields={["ticket_minutes"]}
+                        >
+                          Applies to everyone using this application and to
+                          every connected ticket system. Each tracked ticket
+                          refreshes its title, description, status, assignee and
+                          cycle until it is completed or canceled. Refreshes run
+                          in the background while someone is signed in and use a
+                          new interval within a minute.
+                        </RefreshIntervals>
+                      ) : (
+                        <RefreshIntervals
+                          id="github-refresh"
+                          title="GitHub refresh"
+                          fields={["github_minutes"]}
+                        >
+                          Applies to everyone using this application. Pull
+                          request, review and merge checks run in the background
+                          while someone is signed in and use a new interval
+                          within a minute.
+                        </RefreshIntervals>
+                      )}
                     </div>
                   ))}
                 </div>

@@ -1,3 +1,4 @@
+import { Pager } from "./pager";
 import { useSessionSnapshot, workspaceSessionsKey } from "./workspace_sessions";
 import { agentSessionName } from "./workspace_session_switcher";
 import { harnessLabel, useHarnesses } from "./harnesses";
@@ -34,6 +35,9 @@ import {
   toggleCheckoutSort,
   type ColumnSort,
 } from "./checkout_sort";
+
+// Closed launches per page, as the server pages them.
+const CLOSED_PAGE_SIZE = 25;
 
 type TmuxSession = {
   key: string;
@@ -1013,37 +1017,24 @@ export function TmuxSessions() {
       )}
       {showingClosed &&
         (closedPage > 0 || closedQuery.data?.next_cursor != null) && (
-          <div
-            id="tmux-sessions-closed-pagination"
+          <Pager
+            id="tmux-sessions-closed"
+            label="Closed session pagination"
             className="actions checkout-conversations-pagination"
-          >
-            <button
-              id="tmux-sessions-closed-previous"
-              type="button"
-              className="secondary small"
-              disabled={!closedPage || closedQuery.isFetching}
-              onClick={() => setClosedCursors(closedCursors.slice(0, -1))}
-            >
-              Previous
-            </button>
-            <span>Page {closedPage + 1}</span>
-            <button
-              id="tmux-sessions-closed-next"
-              type="button"
-              className="secondary small"
-              disabled={
-                closedQuery.data?.next_cursor == null || closedQuery.isFetching
-              }
-              onClick={() =>
-                setClosedCursors([
-                  ...closedCursors,
-                  closedQuery.data!.next_cursor!,
-                ])
-              }
-            >
-              Next
-            </button>
-          </div>
+            page={closedPage}
+            pageSize={CLOSED_PAGE_SIZE}
+            shown={closedQuery.data?.sessions.length ?? 0}
+            hasMore={closedQuery.data?.next_cursor != null}
+            busy={closedQuery.isFetching}
+            small
+            onPage={(next) =>
+              setClosedCursors(
+                next < closedPage
+                  ? closedCursors.slice(0, next + 1)
+                  : [...closedCursors, closedQuery.data!.next_cursor!],
+              )
+            }
+          />
         )}
       <div className="tmux-sessions-footer">
         {cleanupResult !== null && (

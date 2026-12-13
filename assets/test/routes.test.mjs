@@ -14,12 +14,12 @@ import {
 const settingsTabs = [
   "roots",
   "guide",
-  "linear",
+  "tickets",
   "git",
   "terminal",
   "session",
   "prompt",
-  "refresh",
+  "inbox",
 ];
 const parse = (path) => parseRoute(path, settingsTabs);
 
@@ -43,7 +43,7 @@ test("each page and tab reads back from the path it writes", () => {
     { view: "pullRequests" },
     { view: "pullRequests", checkoutId: "d1" },
     { view: "tmux" },
-    { view: "settings", tab: "linear" },
+    { view: "settings", tab: "tickets" },
     { view: "settings", tab: "git" },
     { view: "settings", tab: "session" },
     { view: "guide" },
@@ -66,7 +66,7 @@ test("settings tabs use their labels in the path", () => {
     view: "settings",
     tab: "prompt",
   });
-  assert.equal(routePath({ view: "settings", tab: "linear" }), "/settings");
+  assert.equal(routePath({ view: "settings", tab: "tickets" }), "/settings");
 });
 
 test("unknown paths and tabs fall back to a page that exists", () => {
@@ -74,7 +74,7 @@ test("unknown paths and tabs fall back to a page that exists", () => {
   assert.deepEqual(parse("/nowhere"), { view: "documents" });
   assert.deepEqual(parse("/settings/nope"), {
     view: "settings",
-    tab: "linear",
+    tab: "tickets",
   });
 });
 
@@ -143,6 +143,8 @@ test("plan paths name the plan", () => {
 
 test("paths from before Checkouts and Settings → Directories map to their path", () => {
   assert.equal(legacyPath("/directories/roots"), "/settings/directories");
+  assert.equal(legacyPath("/settings/linear"), "/settings");
+  assert.equal(legacyPath("/settings/refresh"), "/settings");
   assert.equal(
     legacyPath("/settings/root-directories"),
     "/settings/directories",

@@ -109,14 +109,16 @@ defmodule Minions.Agents.Actions do
       |> Enum.filter(&Runtime.alive?(&1.tmux_name))
       |> Enum.map(&{&1.inserted_at, &1.id, {:shell, &1}})
 
+    all = agents ++ shells
+
     entries =
-      (agents ++ shells)
+      all
       |> Enum.sort_by(fn {at, id, _} -> {DateTime.to_unix(at, :microsecond), id} end, :desc)
       |> Enum.drop(offset)
       |> Enum.take(11)
 
     rows = for {_, _, entry} <- Enum.take(entries, 10), do: conversation_row(checkout, entry)
-    %{rows: rows, has_more: length(entries) > 10}
+    %{rows: rows, has_more: length(entries) > 10, total: length(all)}
   end
 
   # The inbox's lookup: each session's conversation as its newest launch, which

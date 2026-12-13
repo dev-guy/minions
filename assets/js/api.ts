@@ -208,6 +208,9 @@ export async function loadWorkspace() {
     ]);
   return { checkouts, items, reservations, prs, recommendations, prReports };
 }
+// Tracked tickets per page.
+export const TICKET_PAGE_SIZE = 25;
+
 type TicketListOptions = {
   identifier?: string;
   linearStatus?: string;
@@ -243,7 +246,7 @@ export async function loadTicketPage(
         "syncedAt",
       ],
       input: { search, ...ticketOptions },
-      page: { limit: 25, offset, count: true },
+      page: { limit: TICKET_PAGE_SIZE, offset, count: true },
     }),
   );
   const [statuses, cycles, all] = await Promise.all([

@@ -37,6 +37,9 @@
   - [What it covers](#what-it-covers)
   - [Turning it off](#turning-it-off)
   - [How events travel](#how-events-travel)
+  - [Purging old items](#purging-old-items)
+- [Paging through tables](#paging-through-tables)
+- [Refresh intervals](#refresh-intervals)
 - [Typical workflow](#typical-workflow)
 - [Usage tips](#usage-tips)
 - [Architecture](#architecture)
@@ -275,7 +278,7 @@ what it's running.
    leaving those off, so nobody can create their own account.
 
 6. **Connect your tools.**
-   - **Settings → Linear:** connect with a personal API key or OAuth, and use
+   - **Settings → Tickets:** connect with a personal API key or OAuth, and use
      **Workspace** to set your Linear workspace for ticket links. See
      [Linear](#linear).
    - **Settings → GitHub:** run **Check connection & sync**. minions uses your
@@ -298,7 +301,7 @@ Linear account, in one of two ways.
 
 **Personal API key (simplest).** In Linear, open **Settings → Security &
 access**, create a personal API key with **Read** permission, then in minions
-choose **Settings → Linear → Use personal API key** and paste it. The key is
+choose **Settings → Tickets → Use personal API key** and paste it. The key is
 saved, encrypted, for your user only.
 
 **OAuth.** An administrator registers an OAuth application once, and then each
@@ -309,7 +312,7 @@ user connects with a click:
 2. Set its callback URL to `http://localhost:4000/integrations/linear/callback`.
    If you run minions on another port or scheme, change the URL to match; **OAuth app settings**
    in minions shows the exact URL.
-3. In minions, choose **Settings → Linear → OAuth app settings** and enter the
+3. In minions, choose **Settings → Tickets → OAuth app settings** and enter the
    application's client ID and client secret. Only administrators see this
    button. The values are stored encrypted and shared by every user of this
    installation.
@@ -324,7 +327,7 @@ secret itself.
 their own links. To also link ticket IDs that minions hasn't fetched, such as
 `ENG-123` typed into a document, set your workspace:
 
-1. Choose **Settings → Linear → Workspace**.
+1. Choose **Settings → Tickets → Workspace**.
 2. Enter the workspace's slug, the `acme` in `https://linear.app/acme`. You can
    also paste any Linear URL from the workspace, and minions keeps just the slug.
 3. Choose **Save workspace**.
@@ -341,7 +344,7 @@ the teams you choose, by ticket prefix (the `ENG` in `ENG-123`).
 secret are encrypted with `.local/vault.key`. Back it up; without it, saved
 Linear credentials can't be read and every user has to reconnect.
 
-![Settings → Linear: connection method, workspace for ticket links, and OAuth settings](images/settings-linear.webp)
+![Settings → Tickets: Linear's connection method, workspace for ticket links, and OAuth settings](images/settings-linear.webp)
 
 ## Skills
 
@@ -386,8 +389,8 @@ session. A check takes about ten seconds per harness and uses no tokens.
   whose `/usage` is a menu and which shows its limits under `/status`. If a
   CLI moves its limits to another command, change it there.
 - **Checks run every two hours** for each enabled, installed harness, while
-  someone is using minions. Change the interval under **Harness usage
-  (minutes)** in **Settings → Refresh**; it can be 5 minutes to a day. Each
+  someone is using minions. Change the interval under **Usage checks** in
+  **Settings → Harnesses**; it can be 5 minutes to a day. Each
   check starts every enabled harness, which is why the interval is longer than
   the others.
 - **Check now** on a row reads that harness's usage right away, even when it
@@ -772,7 +775,7 @@ marks it read, but it keeps waiting until you dismiss it or the agent moves on.
   because you sent it a new prompt. Otherwise choose **Dismiss**.
 - **History** lists items that no longer need you, most recent first, ten at
   a time, tagged **Dismissed**, **Agent moved on** or **Terminal closed**; use
-  **Previous** and **Next** to page.
+  **Previous** and **Next** to page, or type a page number and press **Go**.
 - An item whose terminal has ended shows **Resume…** when its Codex, Claude or
   Antigravity conversation can be resumed. It asks for the model, reasoning
   effort and YOLO mode, as [Browse checkout sessions](#browse-checkout-sessions)
@@ -962,6 +965,41 @@ event survives a restart and appears once. Files it can't read are moved to a
 `quarantine` directory, kept for at most seven days and 200 files. A full spool
 (1,000 waiting files) makes the helper skip new events rather than slow the
 agent down; the inbox reports it.
+
+### Purging old items
+
+minions deletes inbox items whose event happened longer ago than **Keep items
+for (days)** in **Settings → Inbox**: 60 days unless you change it, and up to
+ten years. The purge covers open items and History alike, for every user, and
+runs every **Run the purge every (hours)**, 24 unless you change it, even while
+nobody is signed in. A new setting takes effect within a minute; the section
+shows when the last purge ran.
+
+## Paging through tables
+
+Tables that page their rows (tracked tickets, the inbox's History, a
+document's versions and a checkout's sessions) show **Previous**, the rows on
+screen out of the total, and **Next**. Once there is more than one page, a
+**Page** field sits beside the count: type a page number and press **Enter**
+or **Go**. A number past either end goes to the first or last page. Closed
+sessions in **Sessions** page with **Previous** and **Next** only, since minions
+finds them by scanning launches and can't count them ahead of time.
+
+## Refresh intervals
+
+Each refresh interval is set in the settings tab of what it refreshes, and
+applies to everyone using the installation:
+
+- **Settings → Directories → Checkout refresh:** Git state while sessions are
+  active and while idle, and full checkout scans.
+- **Settings → Tickets → Tracked ticket refresh:** incomplete tracked tickets,
+  whichever ticket system they come from.
+- **Settings → GitHub → GitHub refresh:** pull request, review and merge checks.
+- **Settings → Harnesses → Usage checks:** each harness's usage.
+
+Background refreshes run only while someone has used minions in the last five
+minutes, and Git state polling pauses while the browser tab is in the
+background. Saving one tab's intervals leaves the others as they were.
 
 ## Typical workflow
 

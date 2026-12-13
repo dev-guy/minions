@@ -136,6 +136,8 @@ defmodule Minions.Workflow do
       rpc_action :update_pr_assessment_prompt, :update_pr_assessment_prompt
       rpc_action :refresh_settings, :refresh_settings
       rpc_action :update_refresh_settings, :update_refresh_settings
+      rpc_action :inbox_settings, :inbox_settings
+      rpc_action :update_inbox_settings, :update_inbox_settings
       rpc_action :tmux_settings, :tmux_settings
       rpc_action :session_settings, :session_settings
       rpc_action :update_session_settings, :update_session_settings
@@ -197,6 +199,7 @@ defmodule Minions.Workflow do
   resources do
     resource Minions.Workflow.PromptSettings
     resource Minions.Workflow.RefreshSettings
+    resource Minions.Workflow.InboxSettings
     resource Minions.Workflow.TmuxSettings
     resource Minions.Workflow.SessionSettings
     resource Minions.Agents.ShellSession

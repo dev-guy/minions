@@ -83,8 +83,14 @@ defmodule Minions.Workflow.RefreshSettings do
     end
   end
 
+  # Saves the given intervals and leaves the rest as they are, so each
+  # settings tab can save its own without overwriting another's.
   def save(values) do
-    with {:ok, settings} <- Ash.create(__MODULE__, values, action: :save) do
+    values =
+      for {key, value} <- values, key in @fields, not is_nil(value), into: %{}, do: {key, value}
+
+    with {:ok, settings} <-
+           Ash.create(__MODULE__, values, action: :save, upsert_fields: Map.keys(values)) do
       {:ok, Map.take(settings, @fields)}
     end
   end

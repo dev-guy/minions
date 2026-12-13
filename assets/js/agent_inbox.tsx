@@ -1,3 +1,4 @@
+import { Pager } from "./pager";
 import React, { useEffect, useRef, useState } from "react";
 import {
   keepPreviousData,
@@ -702,33 +703,20 @@ function HistorySection({
         )}
       </ul>
       {page && page.count > HISTORY_PAGE_SIZE && (
-        <nav className="agent-inbox-pages" aria-label="History pagination">
-          <button
-            id="agent-inbox-history-previous"
-            type="button"
-            className="secondary small"
-            aria-busy={history.isFetching}
-            disabled={offset === 0 || history.isFetching}
-            onClick={() => setOffset(Math.max(0, offset - HISTORY_PAGE_SIZE))}
-          >
-            Previous
-          </button>
-          <span aria-live="polite">
-            {history.isFetching
-              ? "Loading…"
-              : `${offset + 1}–${offset + page.results.length} of ${page.count}`}
-          </span>
-          <button
-            id="agent-inbox-history-next"
-            type="button"
-            className="secondary small"
-            aria-busy={history.isFetching}
-            disabled={!page.hasMore || history.isFetching}
-            onClick={() => setOffset(offset + HISTORY_PAGE_SIZE)}
-          >
-            Next
-          </button>
-        </nav>
+        <Pager
+          id="agent-inbox-history"
+          label="History pagination"
+          className="agent-inbox-pages"
+          page={offset / HISTORY_PAGE_SIZE}
+          pageSize={HISTORY_PAGE_SIZE}
+          shown={page.results.length}
+          total={page.count}
+          hasMore={page.hasMore}
+          busy={history.isFetching}
+          status={history.isFetching ? "Loading…" : undefined}
+          small
+          onPage={(next) => setOffset(next * HISTORY_PAGE_SIZE)}
+        />
       )}
     </section>
   );

@@ -7779,3 +7779,30 @@ dialog label:has(#reserve-ticket-search) {
   left: auto;
   right: 0;
 }
+
+/* The shared pager: the rows shown, then a field to go straight to a page. */
+.pager-position {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  min-width: 0;
+}
+.pager-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.app-shell .pager-jump input,
+dialog .pager-jump input {
+  width: 4.5em;
+  padding: 3px 6px;
+  text-align: right;
+  transition: border-color 0.15s ease;
+}
+.app-shell .pager-jump input:hover,
+dialog .pager-jump input:hover {
+  border-color: #8fb4de;
+}

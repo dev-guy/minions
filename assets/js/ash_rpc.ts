@@ -2732,6 +2732,64 @@ export async function validateGithubAccounts(
 }
 
 
+export type InferInboxSettingsResult = Record<string, any>;
+
+export type InboxSettingsResult = | { success: true; data: InferInboxSettingsResult; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Execute generic action on Commands
+ *
+ * @ashActionType :action
+ */
+export async function inboxSettings(
+  config: {
+  tenant?: string;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<InboxSettingsResult> {
+  const payload = {
+    action: "inbox_settings",
+    ...(config.tenant !== undefined && { tenant: config.tenant })
+  };
+
+  return executeActionRpcRequest<InboxSettingsResult>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Execute generic action on Commands
+ *
+ * @ashActionType :action
+ * @validation true
+ */
+export async function validateInboxSettings(
+  config: {
+  tenant?: string;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "inbox_settings",
+    ...(config.tenant !== undefined && { tenant: config.tenant })
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
 export type LinearSearchOptionsInput = {
   teamPrefixes?: Array<string> | null;
   kind: string;
@@ -5480,6 +5538,73 @@ export async function validateUpdateIdleTimeout(
 }
 
 
+export type UpdateInboxSettingsInput = {
+  purgeIntervalHours: number;
+  retentionDays: number;
+};
+
+export type InferUpdateInboxSettingsResult = Record<string, any>;
+
+export type UpdateInboxSettingsResult = | { success: true; data: InferUpdateInboxSettingsResult; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Execute generic action on Commands
+ *
+ * @ashActionType :action
+ */
+export async function updateInboxSettings(
+  config: {
+  tenant?: string;
+  input: UpdateInboxSettingsInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<UpdateInboxSettingsResult> {
+  const payload = {
+    action: "update_inbox_settings",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
+  };
+
+  return executeActionRpcRequest<UpdateInboxSettingsResult>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Execute generic action on Commands
+ *
+ * @ashActionType :action
+ * @validation true
+ */
+export async function validateUpdateInboxSettings(
+  config: {
+  tenant?: string;
+  input: UpdateInboxSettingsInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "update_inbox_settings",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
 export type UpdatePrAssessmentPromptInput = {
   prompt: string;
 };
@@ -5613,12 +5738,12 @@ export async function validateUpdatePromptSettings(
 
 
 export type UpdateRefreshSettingsInput = {
-  gitActiveSeconds: number;
-  gitIdleSeconds: number;
-  githubMinutes: number;
-  checkoutScanMinutes: number;
-  ticketMinutes?: number;
-  harnessUsageMinutes?: number;
+  gitActiveSeconds?: number | null;
+  gitIdleSeconds?: number | null;
+  githubMinutes?: number | null;
+  checkoutScanMinutes?: number | null;
+  ticketMinutes?: number | null;
+  harnessUsageMinutes?: number | null;
 };
 
 export type InferUpdateRefreshSettingsResult = Record<string, any>;
@@ -5636,7 +5761,7 @@ export type UpdateRefreshSettingsResult = | { success: true; data: InferUpdateRe
 export async function updateRefreshSettings(
   config: {
   tenant?: string;
-  input: UpdateRefreshSettingsInput;
+  input?: UpdateRefreshSettingsInput;
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -5664,7 +5789,7 @@ export async function updateRefreshSettings(
 export async function validateUpdateRefreshSettings(
   config: {
   tenant?: string;
-  input: UpdateRefreshSettingsInput;
+  input?: UpdateRefreshSettingsInput;
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;

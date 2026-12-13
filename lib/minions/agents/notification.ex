@@ -135,6 +135,9 @@ defmodule Minions.Agents.Notification do
       end
     end
 
+    # Retention, run by NotificationPurge. Not exposed to the browser.
+    destroy :purge
+
     # The item arrived while its own terminal was on screen in a focused tab, so
     # the operator already saw it: it goes straight to History, read.
     update :close_seen_in_terminal do
@@ -156,7 +159,7 @@ defmodule Minions.Agents.Notification do
   end
 
   policies do
-    policy action([:ingest, :supersede]) do
+    policy action([:ingest, :supersede, :purge]) do
       forbid_if always()
     end
 

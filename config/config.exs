@@ -200,7 +200,8 @@ config :minions, Oban,
     checkout_scans: 1,
     harness_usage: 1,
     sync: 1,
-    review_checks: 1
+    review_checks: 1,
+    maintenance: 1
   ],
   plugins: [
     {Oban.Plugins.Pruner, max_age: 86_400},
@@ -209,7 +210,8 @@ config :minions, Oban,
     {Oban.Plugins.Cron,
      crontab: [
        {"* * * * *", Minions.Integrations.RefreshScheduler},
-       {"*/15 * * * *", Minions.Integrations.ReviewRecheckWorker}
+       {"*/15 * * * *", Minions.Integrations.ReviewRecheckWorker},
+       {"* * * * *", Minions.Agents.NotificationPurge}
      ]}
   ]
 
