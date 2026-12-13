@@ -253,6 +253,15 @@ async function createRevision(
   )) as Revision;
 }
 
+// The editor's text with each embed, such as an image or a line, as a
+// space, so match positions are document positions. Quill's getText()
+// leaves embeds out, which shifts every position after one.
+const editorText = (quill: Quill) =>
+  quill
+    .getContents()
+    .ops.map((op) => (typeof op.insert === "string" ? op.insert : " "))
+    .join("");
+
 // Links ticket IDs like CORE-1234 to Linear, and unlinks IDs edited since.
 // Skips the ID the cursor touches, so typing one isn't interrupted.
 // Returns whether anything changed.
@@ -269,7 +278,8 @@ function linkTickets(quill: Quill, caret: number | null = null) {
     if (
       typeof link === "string" &&
       link.startsWith(prefix) &&
-      /^[A-Z]{2,}-/.test(text) &&
+      // An ID, or a piece of one: digits left over from an edited ID.
+      /[A-Z]{2,}-\d|^[\s\d-]+$/.test(text) &&
       text !== decodeURIComponent(link.slice(prefix.length)) &&
       !touches(index, index + text.length)
     ) {
@@ -278,7 +288,7 @@ function linkTickets(quill: Quill, caret: number | null = null) {
     }
     index += text.length;
   }
-  const text = quill.getText();
+  const text = editorText(quill);
   // IDs inside a web address, like a Linear URL's, stay part of its link.
   const urls = [...text.matchAll(URL_PATTERN)].map(
     (url) => [url.index, url.index + url[0].length] as const,
@@ -303,7 +313,7 @@ function linkTickets(quill: Quill, caret: number | null = null) {
 // isn't interrupted. Returns whether anything changed.
 function linkUrls(quill: Quill, caret: number | null = null) {
   let changed = false;
-  for (const match of quill.getText().matchAll(URL_PATTERN)) {
+  for (const match of editorText(quill).matchAll(URL_PATTERN)) {
     const end = match.index + match[0].length;
     if (caret != null && caret >= match.index && caret <= end) continue;
     if (quill.getFormat(match.index, match[0].length).link) continue;
@@ -1930,6 +1940,8 @@ function RichText({
     };
     const quill = new Quill(container, {
       theme: "snow",
+      // Keeps the link tooltip inside the editor instead of off its left edge.
+      bounds: container,
       modules: {
         toolbar: editable ? TOOLBAR : false,
         uploader: { mimetypes: IMAGE_TYPES, handler: insertImages },

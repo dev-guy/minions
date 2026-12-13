@@ -3669,6 +3669,10 @@ html:has(.agent-overlay) {
   outline-offset: 3px;
   border-radius: 10px;
 }
+/* Quill's link tooltip, above the lines below it and the controls nearby. */
+.document-editor-host .ql-snow .ql-tooltip {
+  z-index: 950;
+}
 .document-link-tooltip {
   position: fixed;
   z-index: 950;
