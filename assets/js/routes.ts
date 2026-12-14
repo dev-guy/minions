@@ -129,20 +129,35 @@ export function documentPath({
   ].join("");
 }
 
-// An open session's path: /sessions/harness/<id> or /sessions/shell/<id>.
+// An open session's path: /sessions/harness/<id> or /sessions/shell/<id>,
+// then /settings or /help for those views of the session.
 // /sessions/agent/<id> is the harness path's earlier name.
-export type SessionLocation = { kind: "agent" | "shell"; sessionId: string };
+export type SessionView = "settings" | "help";
+export type SessionLocation = {
+  kind: "agent" | "shell";
+  sessionId: string;
+  view?: SessionView;
+};
 
 export function parseSessionPath(path: string): SessionLocation | null {
-  const [first, kind, id] = path.split("/").filter(Boolean).map(decodeSegment);
+  const [first, kind, id, view] = path
+    .split("/")
+    .filter(Boolean)
+    .map(decodeSegment);
   if (first !== "sessions" || !id) return null;
-  if (kind === "harness" || kind === "agent")
-    return { kind: "agent", sessionId: id };
-  return kind === "shell" ? { kind, sessionId: id } : null;
+  const location: SessionLocation | null =
+    kind === "harness" || kind === "agent"
+      ? { kind: "agent" as const, sessionId: id }
+      : kind === "shell"
+        ? { kind: "shell", sessionId: id }
+        : null;
+  return location && (view === "settings" || view === "help")
+    ? { ...location, view }
+    : location;
 }
 
-export const sessionPath = ({ kind, sessionId }: SessionLocation) =>
-  `/sessions/${kind === "agent" ? "harness" : kind}/${segment(sessionId)}`;
+export const sessionPath = ({ kind, sessionId, view }: SessionLocation) =>
+  `/sessions/${kind === "agent" ? "harness" : kind}/${segment(sessionId)}${view ? `/${view}` : ""}`;
 
 // Asks the page to show a short notice, e.g. that a linked session has ended.
 export const SHOW_NOTICE = "minions:show-notice";

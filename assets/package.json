@@ -4,6 +4,7 @@
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/addon-unicode11": "^0.10.0-beta.334",
     "@xterm/addon-web-links": "^0.12.0",
+    "@xterm/addon-webgl": "^0.20.0-beta.333",
     "@xterm/xterm": "6.1.0-beta.340",
     "date-fns": "^4.4.0",
     "phoenix": "file:../deps/phoenix",

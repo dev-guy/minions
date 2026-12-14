@@ -3,6 +3,7 @@ import type { Channel } from "phoenix";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
+import { loadWebglRenderer } from "./terminal_webgl";
 import { handleTerminalKey } from "./terminal_keyboard";
 import {
   terminalFontFamily,
@@ -60,6 +61,7 @@ export function ViewOnlyTerminal({
     });
     terminalRef.current = terminal;
     terminal.open(container.current!);
+    loadWebglRenderer(terminal);
     const fit = new FitAddon();
     terminal.loadAddon(fit);
     fitRef.current = fit;

@@ -14,9 +14,12 @@ export function registerSessionPanel(close: () => void) {
   return () => {
     panels.delete(id);
     notify();
-    // With the last panel closed, the path returns to the page beneath it.
-    if (panels.size === 0 && parseSessionPath(window.location.pathname))
-      navigate(returnPath ?? "/sessions", { replace: true });
+    // With the last panel closed, the path returns to the page beneath it. A
+    // panel that remounts at once, as StrictMode does, keeps the path.
+    queueMicrotask(() => {
+      if (panels.size === 0 && parseSessionPath(window.location.pathname))
+        navigate(returnPath ?? "/sessions", { replace: true });
+    });
   };
 }
 
@@ -46,9 +49,11 @@ export function showingSession(key: string | null) {
   // entry; switching between sessions replaces it.
   const [kind, sessionId] = key?.split(/:(.*)/) ?? [];
   if ((kind === "agent" || kind === "shell") && sessionId) {
-    const onSession = !!parseSessionPath(window.location.pathname);
-    if (!onSession) returnPath = window.location.pathname;
-    navigate(sessionPath({ kind, sessionId }), { replace: onSession });
+    const linked = parseSessionPath(window.location.pathname);
+    if (!linked) returnPath = window.location.pathname;
+    // A path already naming this session keeps its Settings or Help view.
+    if (linked?.kind !== kind || linked.sessionId !== sessionId)
+      navigate(sessionPath({ kind, sessionId }), { replace: !!linked });
   }
   return () => {
     if (shown === key) shown = null;

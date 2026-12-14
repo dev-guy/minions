@@ -55,15 +55,6 @@ export function WorkspaceContextHeader({
             <span className="muted">No ticket</span>
           )}
         </IconLabeled>
-        {checkout?.repositoryId && (
-          <IconLabeled kind="branch">
-            <BranchName
-              branch={checkout.branch}
-              repositoryId={checkout.repositoryId}
-              checkoutId={refreshable ? checkout.id : undefined}
-            />
-          </IconLabeled>
-        )}
         <span className="workspace-context-pr">
           {prUrl ? (
             <PullRequestLink
@@ -89,6 +80,15 @@ export function WorkspaceContextHeader({
             </span>
           )}
         </span>
+        {checkout?.repositoryId && (
+          <IconLabeled kind="branch">
+            <BranchName
+              branch={checkout.branch}
+              repositoryId={checkout.repositoryId}
+              checkoutId={refreshable ? checkout.id : undefined}
+            />
+          </IconLabeled>
+        )}
         {trailing}
       </div>
       {checkout && showPath && (

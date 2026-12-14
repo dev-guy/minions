@@ -117,6 +117,23 @@ test("session paths name the kind and id", () => {
   assert.deepEqual(parse("/sessions/harness/a1"), { view: "tmux" });
 });
 
+test("session paths name the Settings and Help views", () => {
+  for (const view of ["settings", "help"]) {
+    const path = sessionPath({ kind: "agent", sessionId: "a1", view });
+    assert.equal(path, `/sessions/harness/a1/${view}`);
+    assert.deepEqual(parseSessionPath(path), {
+      kind: "agent",
+      sessionId: "a1",
+      view,
+    });
+  }
+  assert.deepEqual(parseSessionPath("/sessions/shell/s1/other"), {
+    kind: "shell",
+    sessionId: "s1",
+  });
+  assert.deepEqual(parse("/sessions/shell/s1/help"), { view: "tmux" });
+});
+
 test("links from before paths map to their path", () => {
   assert.equal(legacyHashPath("#workspace"), "/workspace");
   assert.equal(
