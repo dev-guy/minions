@@ -15,6 +15,45 @@ export const terminalFontFamily = (family: string) =>
     ? '"SFMono-Regular", Menlo, monospace'
     : `"${family}", monospace`;
 
+// The font sizes the user's saved terminal settings accept.
+export const minSavedFontSize = 10;
+export const maxSavedFontSize = 32;
+
+export async function saveTerminalSettings(preferences: TerminalPreferences) {
+  return (await unwrap(
+    rpc.updateTerminalSettings({
+      headers: headers(),
+      input: {
+        terminalFontFamily: preferences.font_family,
+        terminalFontSize: preferences.font_size,
+      },
+    }),
+  )) as TerminalPreferences;
+}
+
+// The font family choices, keeping the current one when it is not built in.
+export function terminalFontFamilies(current: string) {
+  return Array.from(
+    new Set([
+      "MesloLGS NF",
+      "system",
+      "Menlo",
+      "Monaco",
+      "Consolas",
+      "Courier New",
+      "JetBrainsMono Nerd Font",
+      "FiraCode Nerd Font",
+      current,
+    ]),
+  );
+}
+export const terminalFontFamilyLabel = (family: string) =>
+  family === "MesloLGS NF"
+    ? "MesloLGS NF (default)"
+    : family === "system"
+      ? "System monospace"
+      : family;
+
 export function useTerminalSettings() {
   return useQuery({
     queryKey: ["terminal-settings"],
@@ -92,15 +131,10 @@ export function TerminalSettings({
             setSaving(true);
             setNotice("");
             try {
-              const saved = await unwrap(
-                rpc.updateTerminalSettings({
-                  headers: headers(),
-                  input: {
-                    terminalFontFamily: String(values.get("fontFamily")),
-                    terminalFontSize: Number(values.get("fontSize")),
-                  },
-                }),
-              );
+              const saved = await saveTerminalSettings({
+                font_family: String(values.get("fontFamily")),
+                font_size: Number(values.get("fontSize")),
+              });
               cache.setQueryData(["terminal-settings"], saved);
               onSaved?.();
               setNotice("Terminal settings saved");
@@ -123,25 +157,9 @@ export function TerminalSettings({
               defaultValue={settings.data.font_family}
               disabled={saving}
             >
-              {Array.from(
-                new Set([
-                  "MesloLGS NF",
-                  "system",
-                  "Menlo",
-                  "Monaco",
-                  "Consolas",
-                  "Courier New",
-                  "JetBrainsMono Nerd Font",
-                  "FiraCode Nerd Font",
-                  settings.data.font_family,
-                ]),
-              ).map((family) => (
+              {terminalFontFamilies(settings.data.font_family).map((family) => (
                 <option key={family} value={family}>
-                  {family === "MesloLGS NF"
-                    ? "MesloLGS NF (default)"
-                    : family === "system"
-                      ? "System monospace"
-                      : family}
+                  {terminalFontFamilyLabel(family)}
                 </option>
               ))}
             </select>
@@ -152,8 +170,8 @@ export function TerminalSettings({
               id={`${idPrefix}-font-size`}
               name="fontSize"
               type="number"
-              min={10}
-              max={32}
+              min={minSavedFontSize}
+              max={maxSavedFontSize}
               step={1}
               required
               defaultValue={settings.data.font_size}

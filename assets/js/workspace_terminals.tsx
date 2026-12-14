@@ -25,6 +25,12 @@ import { type Dashboard } from "./api";
 import { EmbeddedTerminal } from "./embedded_terminal";
 import { WorkItemStatusSelect } from "./work_item_status";
 import { registerSessionPanel, showingSession } from "./session_panel";
+import {
+  navigate,
+  parseSessionPath,
+  sessionPath,
+  useLocationPath,
+} from "./routes";
 import { IconButton } from "./icon_button";
 import {
   setSessionFullScreen,
@@ -87,7 +93,9 @@ export function WorkspaceTerminals({
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [view, setView] = useState<TerminalView>("terminal");
+  // Before the path names a session, the view is kept here.
+  const [localView, setLocalView] = useState<TerminalView>("terminal");
+  const here = useLocationPath();
   const fullScreen = useSessionFullScreen();
   const [terminalPreview, setTerminalPreview] =
     useState<TerminalPreferences | null>(null);
@@ -107,7 +115,7 @@ export function WorkspaceTerminals({
   const dialog = useRef<HTMLDivElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const selectSession = (key: string) => {
-    setView("terminal");
+    showTerminal();
     setTerminalPreview(null);
     if (key.startsWith("agent:")) setSelectedAgent(key.slice(6));
     else {
@@ -230,6 +238,30 @@ export function WorkspaceTerminals({
     : activeSession
       ? `shell:${activeSession.session_id}`
       : null;
+  // The Session, Settings and Help views are paths, so Back returns to the
+  // view before.
+  const linked = parseSessionPath(here.path);
+  const onPath =
+    linked && currentSessionKey === `${linked.kind}:${linked.sessionId}`
+      ? linked
+      : null;
+  const view: TerminalView = onPath ? (onPath.view ?? "terminal") : localView;
+  const setView = (next: TerminalView) => {
+    if (!onPath) return setLocalView(next);
+    if (next !== view)
+      navigate(
+        sessionPath({
+          ...onPath,
+          view: next === "terminal" ? undefined : next,
+        }),
+      );
+  };
+  // Leaving a session for another shows its terminal without a history entry.
+  function showTerminal() {
+    setLocalView("terminal");
+    if (onPath?.view)
+      navigate(sessionPath({ ...onPath, view: undefined }), { replace: true });
+  }
   useEffect(() => {
     if (visible && currentSessionKey) return showingSession(currentSessionKey);
   }, [visible, currentSessionKey]);
@@ -469,7 +501,7 @@ export function WorkspaceTerminals({
                           );
                           if (next.kind === "shell")
                             setSelected(next.sessionId);
-                          setView("terminal");
+                          showTerminal();
                           setTerminalPreview(null);
                         }}
                         fontPreferences={terminalPreview ?? undefined}

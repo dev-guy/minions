@@ -7,6 +7,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebLinksAddon } from "@xterm/addon-web-links";
+import { loadWebglRenderer } from "./terminal_webgl";
 import {
   handleTerminalKey,
   isCopyShortcut,
@@ -21,11 +22,19 @@ import { rpc, headers, unwrap } from "./api";
 import { jumpButtonPositions } from "./jump_button";
 import {
   defaultTerminalPreferences,
+  maxSavedFontSize,
+  minSavedFontSize,
+  saveTerminalSettings,
+  terminalFontFamilies,
   terminalFontFamily,
+  terminalFontFamilyLabel,
   type TerminalPreferences,
   useTerminalSettings,
 } from "./terminal_settings";
 import { defaultHistoryLimit, useTmuxSettings } from "./tmux_settings";
+
+const minFontSize = 8;
+const maxFontSize = 40;
 
 function openTerminalLink(event: MouseEvent, uri: string) {
   if (event.metaKey || event.ctrlKey) {
@@ -45,7 +54,10 @@ function TerminalToolbarIcon({
     | "text"
     | "control"
     | "clear"
-    | "refresh";
+    | "refresh"
+    | "fontDown"
+    | "fontUp"
+    | "fontSave";
   busy?: boolean;
 }) {
   const paths = {
@@ -58,6 +70,10 @@ function TerminalToolbarIcon({
       "M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm2 4h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8",
     clear: "M3 6h18M3 12h9M3 18h6m6-5 6 6m0-6-6 6",
     refresh: "M20 7v5h-5M4 17v-5h5M6 6a8 8 0 0 1 14 6M4 12a8 8 0 0 0 14 6",
+    fontDown: "M2 19 7.5 5 13 19M4.5 14h6M16 12h6",
+    fontUp: "M2 19 7.5 5 13 19M4.5 14h6M16 12h6M19 9v6",
+    fontSave:
+      "M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 0v5h8V3M7 21v-7h10v7",
   };
   return (
     <svg
@@ -76,6 +92,10 @@ function TerminalToolbarIcon({
     </svg>
   );
 }
+
+type FontOverride = { size?: number; family?: string };
+// Each terminal's temporary font, by session, for as long as the page is open.
+const fontOverrides = new Map<string, FontOverride>();
 
 export function EmbeddedTerminal({
   sessionId,
@@ -147,7 +167,39 @@ export function EmbeddedTerminal({
   const resizeRef = useRef<(() => void) | null>(null);
   const savedPreferences =
     useTerminalSettings().data || defaultTerminalPreferences;
-  const preferences = fontPreferences || savedPreferences;
+  const basePreferences = fontPreferences || savedPreferences;
+  // Temporary font for this terminal only, until saved; unset follows the
+  // settings. Absolute, so saving another terminal's font leaves this one as is.
+  // Kept per session in memory, because switching tabs reuses this component.
+  const [, setFontOverridesVersion] = useState(0);
+  const sessionFontOverride = fontOverrides.get(sessionId);
+  const fontOverride = sessionFontOverride?.size ?? null;
+  const familyOverride = sessionFontOverride?.family ?? null;
+  const updateFontOverride = (id: string, override: FontOverride | null) => {
+    if (override) fontOverrides.set(id, override);
+    else fontOverrides.delete(id);
+    setFontOverridesVersion((version) => version + 1);
+  };
+  const setFontOverride = (size: number) =>
+    updateFontOverride(sessionId, { ...sessionFontOverride, size });
+  const setFamilyOverride = (family: string) =>
+    updateFontOverride(sessionId, { ...sessionFontOverride, family });
+  const [savingFont, setSavingFont] = useState(false);
+  const fontFamily = familyOverride ?? basePreferences.font_family;
+  const fontSize = Math.min(
+    maxFontSize,
+    Math.max(minFontSize, fontOverride ?? basePreferences.font_size),
+  );
+  const fontSizeSavable =
+    fontSize >= minSavedFontSize && fontSize <= maxSavedFontSize;
+  const preferences =
+    fontSize === basePreferences.font_size &&
+    fontFamily === basePreferences.font_family
+      ? basePreferences
+      : { font_family: fontFamily, font_size: fontSize };
+  const fontChanged =
+    fontSize !== savedPreferences.font_size ||
+    fontFamily !== savedPreferences.font_family;
   const scrollback =
     useTmuxSettings().data?.history_limit ?? defaultHistoryLimit;
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -396,6 +448,7 @@ export function EmbeddedTerminal({
     terminal.loadAddon(new Unicode11Addon());
     terminal.unicode.activeVersion = "11";
     terminal.open(container.current!);
+    loadWebglRenderer(terminal);
     const detachDragSelection = attachTerminalDragSelection(
       terminal,
       () => {
@@ -833,6 +886,81 @@ export function EmbeddedTerminal({
             >
               <TerminalToolbarIcon name="clear" busy={clearingHistory} />
             </button>
+            <button
+              id={`font-smaller-${sessionId}`}
+              type="button"
+              className="secondary terminal-icon-button"
+              title={`Smaller text (${fontSize - 1}px, this terminal only until saved)`}
+              aria-label="Smaller text"
+              disabled={fontSize <= minFontSize}
+              onClick={() => setFontOverride(fontSize - 1)}
+            >
+              <TerminalToolbarIcon name="fontDown" />
+            </button>
+            <button
+              id={`font-larger-${sessionId}`}
+              type="button"
+              className="secondary terminal-icon-button"
+              title={`Larger text (${fontSize + 1}px, this terminal only until saved)`}
+              aria-label="Larger text"
+              disabled={fontSize >= maxFontSize}
+              onClick={() => setFontOverride(fontSize + 1)}
+            >
+              <TerminalToolbarIcon name="fontUp" />
+            </button>
+            <select
+              id={`font-family-${sessionId}`}
+              className="terminal-font-select"
+              title="Font family (this terminal only until saved)"
+              aria-label="Font family"
+              value={fontFamily}
+              onChange={(event) => setFamilyOverride(event.target.value)}
+            >
+              {terminalFontFamilies(fontFamily).map((family) => (
+                <option key={family} value={family}>
+                  {terminalFontFamilyLabel(family)}
+                </option>
+              ))}
+            </select>
+            {!fontPreferences && fontChanged && (
+              <button
+                id={`font-save-${sessionId}`}
+                type="button"
+                className="secondary terminal-icon-button"
+                title={
+                  fontSizeSavable
+                    ? `Save ${terminalFontFamilyLabel(fontFamily)} ${fontSize}px as your terminal font`
+                    : `Saved font sizes are ${minSavedFontSize}–${maxSavedFontSize}px`
+                }
+                aria-label="Save font to terminal settings"
+                aria-busy={savingFont}
+                disabled={!fontSizeSavable || savingFont}
+                onClick={async () => {
+                  const savingSessionId = sessionId;
+                  setSavingFont(true);
+                  try {
+                    const saved = await saveTerminalSettings({
+                      font_family: fontFamily,
+                      font_size: fontSize,
+                    });
+                    cache.setQueryData(["terminal-settings"], saved);
+                    updateFontOverride(savingSessionId, null);
+                    setError("");
+                    setCopyStatus("Saved terminal font");
+                  } catch (saveError) {
+                    setError(
+                      saveError instanceof Error
+                        ? saveError.message
+                        : "Could not save the font",
+                    );
+                  } finally {
+                    setSavingFont(false);
+                  }
+                }}
+              >
+                <TerminalToolbarIcon name="fontSave" busy={savingFont} />
+              </button>
+            )}
           </div>
           <div className="agent-terminal-status">
             {copyStatus && <span role="status">{copyStatus}</span>}

@@ -521,14 +521,6 @@ export function TerminalHistoryMenu({ id }: { id: string }) {
                       )}
                     </IconLabeled>
                   </div>
-                  {dir?.repositoryId && (
-                    <IconLabeled kind="branch">
-                      <BranchName
-                        branch={dir.branch}
-                        repositoryId={dir.repositoryId}
-                      />
-                    </IconLabeled>
-                  )}
                   {comment && (
                     <CommentPeek
                       comment={comment}
@@ -543,6 +535,14 @@ export function TerminalHistoryMenu({ id }: { id: string }) {
                         #{pr.number}
                       </PullRequestLink>
                     </div>
+                  )}
+                  {dir?.repositoryId && (
+                    <IconLabeled kind="branch">
+                      <BranchName
+                        branch={dir.branch}
+                        repositoryId={dir.repositoryId}
+                      />
+                    </IconLabeled>
                   )}
                 </div>
                 {visits.map((entry) => {
