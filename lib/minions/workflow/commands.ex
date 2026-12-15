@@ -157,6 +157,12 @@ defmodule Minions.Workflow.Commands do
       argument :terminal_font_family, :string, allow_nil?: false
       argument :terminal_font_size, :integer, allow_nil?: false
 
+      argument :terminal_cursor_style, :atom,
+        allow_nil?: false,
+        constraints: [one_of: [:block, :underline, :bar]]
+
+      argument :terminal_cursor_blink, :boolean, allow_nil?: false
+
       run fn input, context ->
         with {:ok, user} <-
                Ash.update(context.actor, input.arguments,
@@ -166,7 +172,9 @@ defmodule Minions.Workflow.Commands do
           {:ok,
            %{
              font_family: user.terminal_font_family,
-             font_size: user.terminal_font_size
+             font_size: user.terminal_font_size,
+             cursor_style: user.terminal_cursor_style,
+             cursor_blink: user.terminal_cursor_blink
            }}
         end
       end

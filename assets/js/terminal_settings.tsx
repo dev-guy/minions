@@ -2,13 +2,18 @@ import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { headers, rpc, unwrap } from "./api";
 
+export type TerminalCursorStyle = "block" | "underline" | "bar";
 export type TerminalPreferences = {
   font_family: string;
   font_size: number;
+  cursor_style: TerminalCursorStyle;
+  cursor_blink: boolean;
 };
 export const defaultTerminalPreferences: TerminalPreferences = {
   font_family: "MesloLGS NF",
   font_size: 13,
+  cursor_style: "underline",
+  cursor_blink: true,
 };
 export const terminalFontFamily = (family: string) =>
   family === "system"
@@ -26,6 +31,8 @@ export async function saveTerminalSettings(preferences: TerminalPreferences) {
       input: {
         terminalFontFamily: preferences.font_family,
         terminalFontSize: preferences.font_size,
+        terminalCursorStyle: preferences.cursor_style,
+        terminalCursorBlink: preferences.cursor_blink,
       },
     }),
   )) as TerminalPreferences;
@@ -53,6 +60,16 @@ export const terminalFontFamilyLabel = (family: string) =>
     : family === "system"
       ? "System monospace"
       : family;
+
+const formPreferences = (form: HTMLFormElement): TerminalPreferences => {
+  const values = new FormData(form);
+  return {
+    font_family: String(values.get("fontFamily")),
+    font_size: Number(values.get("fontSize")),
+    cursor_style: String(values.get("cursorStyle")) as TerminalCursorStyle,
+    cursor_blink: values.get("cursorBlink") === "on",
+  };
+};
 
 export function useTerminalSettings() {
   return useQuery({
@@ -110,31 +127,24 @@ export function TerminalSettings({
         <form
           id={`${idPrefix}-settings-form`}
           className={compact ? "terminal-appearance-form" : "agent-form"}
-          key={`${settings.data.font_family}-${settings.data.font_size}`}
+          key={`${settings.data.font_family}-${settings.data.font_size}-${settings.data.cursor_style}-${settings.data.cursor_blink}`}
           onReset={() => {
             onPreview?.(null);
             setNotice("Saved terminal settings restored");
           }}
           onChange={(event) => {
-            const values = new FormData(event.currentTarget);
             if (event.currentTarget.checkValidity()) {
-              onPreview?.({
-                font_family: String(values.get("fontFamily")),
-                font_size: Number(values.get("fontSize")),
-              });
+              onPreview?.(formPreferences(event.currentTarget));
             }
             setNotice("");
           }}
           onSubmit={async (event) => {
             event.preventDefault();
-            const values = new FormData(event.currentTarget);
+            const preferences = formPreferences(event.currentTarget);
             setSaving(true);
             setNotice("");
             try {
-              const saved = await saveTerminalSettings({
-                font_family: String(values.get("fontFamily")),
-                font_size: Number(values.get("fontSize")),
-              });
+              const saved = await saveTerminalSettings(preferences);
               cache.setQueryData(["terminal-settings"], saved);
               onSaved?.();
               setNotice("Terminal settings saved");
@@ -177,6 +187,32 @@ export function TerminalSettings({
               defaultValue={settings.data.font_size}
               disabled={saving}
             />
+          </label>
+          <label htmlFor={`${idPrefix}-cursor-style`}>
+            Cursor
+            <select
+              id={`${idPrefix}-cursor-style`}
+              name="cursorStyle"
+              defaultValue={settings.data.cursor_style}
+              disabled={saving}
+            >
+              <option value="underline">Underline (default)</option>
+              <option value="block">Block</option>
+              <option value="bar">Bar</option>
+            </select>
+          </label>
+          <label
+            htmlFor={`${idPrefix}-cursor-blink`}
+            className="terminal-cursor-blink"
+          >
+            <input
+              id={`${idPrefix}-cursor-blink`}
+              name="cursorBlink"
+              type="checkbox"
+              defaultChecked={settings.data.cursor_blink}
+              disabled={saving}
+            />
+            Blinking cursor
           </label>
           <div className="terminal-settings-actions">
             <button

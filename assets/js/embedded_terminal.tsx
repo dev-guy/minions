@@ -201,7 +201,7 @@ export function EmbeddedTerminal({
     fontSize === basePreferences.font_size &&
     fontFamily === basePreferences.font_family
       ? basePreferences
-      : { font_family: fontFamily, font_size: fontSize };
+      : { ...basePreferences, font_family: fontFamily, font_size: fontSize };
   const fontChanged =
     fontSize !== savedPreferences.font_size ||
     fontFamily !== savedPreferences.font_family;
@@ -356,7 +356,9 @@ export function EmbeddedTerminal({
     const terminal = new Terminal({
       // Needed for terminal.unicode below.
       allowProposedApi: true,
-      cursorBlink: true,
+      cursorBlink: defaultTerminalPreferences.cursor_blink,
+      cursorStyle: defaultTerminalPreferences.cursor_style,
+      cursorInactiveStyle: defaultTerminalPreferences.cursor_style,
       disableStdin: true,
       fontFamily: terminalFontFamily(defaultTerminalPreferences.font_family),
       fontSize: defaultTerminalPreferences.font_size,
@@ -369,6 +371,11 @@ export function EmbeddedTerminal({
       theme: {
         background: "#111827",
         foreground: "#e5e7eb",
+        // Match tmux's copy-mode mode-style (Runtime.attach_argv) so tmux and
+        // xterm selections look the same.
+        selectionBackground: "#264f78",
+        selectionForeground: "#e5e7eb",
+        selectionInactiveBackground: "#264f78",
         scrollbarSliderBackground: "#64748b80",
         scrollbarSliderHoverBackground: "#94a3b8b3",
         scrollbarSliderActiveBackground: "#cbd5e1cc",
@@ -743,6 +750,14 @@ export function EmbeddedTerminal({
       cancelled = true;
     };
   }, [sessionId, preferences.font_family, preferences.font_size]);
+  useEffect(() => {
+    const terminal = terminalRef.current;
+    if (!terminal) return;
+    terminal.options.cursorStyle = preferences.cursor_style;
+    // Unfocused, xterm otherwise draws a hollow box over the character.
+    terminal.options.cursorInactiveStyle = preferences.cursor_style;
+    terminal.options.cursorBlink = preferences.cursor_blink;
+  }, [sessionId, preferences.cursor_style, preferences.cursor_blink]);
   return (
     <>
       {sessionTabs}
@@ -957,6 +972,7 @@ export function EmbeddedTerminal({
                   setSavingFont(true);
                   try {
                     const saved = await saveTerminalSettings({
+                      ...savedPreferences,
                       font_family: fontFamily,
                       font_size: fontSize,
                     });

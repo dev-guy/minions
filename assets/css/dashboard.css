@@ -2829,6 +2829,20 @@ html:has(.agent-overlay) {
   border-radius: 8px;
   padding: 10px 12px;
 }
+.terminal-appearance-form label.terminal-cursor-blink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: end;
+  min-height: 42px;
+  cursor: pointer;
+}
+.terminal-appearance-form .terminal-cursor-blink input {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  accent-color: #264f80;
+}
 .terminal-appearance-form small {
   color: #61717d;
   font-size: 12px;

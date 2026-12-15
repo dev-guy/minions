@@ -6003,6 +6003,8 @@ export async function validateUpdateSessionSettings(
 export type UpdateTerminalSettingsInput = {
   terminalFontFamily: string;
   terminalFontSize: number;
+  terminalCursorStyle: "bar" | "block" | "underline";
+  terminalCursorBlink: boolean;
 };
 
 export type InferUpdateTerminalSettingsResult = Record<string, any>;
