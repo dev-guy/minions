@@ -3,7 +3,9 @@ defmodule Minions.Agents.Runtime do
   alias Minions.LocalGit.Command
   import Minions.Workflow.Store, only: [fail: 2]
 
-  def socket,
+  def socket, do: Application.get_env(:minions, :tmux_socket) || default_socket()
+
+  defp default_socket,
     do:
       "minions-" <>
         String.slice(:crypto.hash(:sha256, File.cwd!()) |> Base.encode16(case: :lower), 0, 12)

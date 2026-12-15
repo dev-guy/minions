@@ -202,7 +202,7 @@ what it's running.
 | Git and the GitHub CLI (`gh`), signed in | Discovers checkouts and reads pull requests |
 | tmux | Hosts agent sessions and browser terminals |
 | Claude Code, Codex or the Antigravity CLI (`agy`), signed in | The agents minions launches; one is enough |
-| `make`, a C++17 compiler, and a `SHELL` environment variable | Compile the terminal helper (`erlexec`) during `mix setup` |
+| `make`, a C++17 compiler, and a `SHELL` environment variable | Compile the terminal helper (`erlexec`) during `mix setup`; set `REBUILD_ERLEXEC=1` so it is compiled rather than downloaded (see the [README](../README.md#run-locally)) |
 | A Linear account | Ticket search; a personal API key or an OAuth app |
 
 ## Getting started
@@ -410,8 +410,11 @@ this machine; the browser only attaches to it.
 
 **Its own tmux server.** minions runs a separate tmux server for each
 installation, on a socket named `minions-` plus a short hash of the install
-folder. Your own tmux sessions and `~/.tmux.conf` aren't touched: minions starts
-its server without any config file and sets only the options it needs.
+folder. To keep the same server after moving or re-cloning minions, set
+`MINIONS_TMUX_SOCKET` to that name before starting it, for example
+`MINIONS_TMUX_SOCKET=minions-1a2b3c4d5e6f`. Your own tmux sessions and
+`~/.tmux.conf` aren't touched: minions starts its server without any config file
+and sets only the options it needs.
 
 **One session per agent run or terminal.** Starting a skill, a plain agent
 session, or **+ New terminal** creates a tmux session in that checkout's

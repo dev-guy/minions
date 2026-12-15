@@ -34,6 +34,20 @@ if config_env() != :test do
   config :minions, :agent_notifications,
     enabled: System.get_env("MINIONS_AGENT_NOTIFICATIONS") != "false",
     root: System.get_env("MINIONS_AGENT_NOTIFICATIONS_DIR")
+
+  # MINIONS_TMUX_SOCKET names the tmux server, which otherwise derives from this
+  # folder's path, so sessions survive moving or re-cloning the app. The name also
+  # becomes a directory under ~/.local/state, so it must be a single path segment.
+  case System.get_env("MINIONS_TMUX_SOCKET") do
+    socket when socket in [nil, ""] ->
+      :ok
+
+    socket ->
+      if socket in [".", ".."] or not Regex.match?(~r/\A[A-Za-z0-9._-]+\z/, socket),
+        do: raise("MINIONS_TMUX_SOCKET may contain only letters, digits, '.', '_' and '-'")
+
+      config :minions, :tmux_socket, socket
+  end
 end
 
 if config_env() == :dev do
