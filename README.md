@@ -20,6 +20,22 @@ tmux, and at least one of Claude Code, Codex CLI or the Antigravity CLI
 (`agy`). `mix setup` also compiles a terminal helper, which needs `make`, a
 C++17 compiler and a `SHELL` environment variable.
 
+Export `REBUILD_ERLEXEC=1` in your shell profile before the first build.
+Without it, the erlexec dependency downloads its terminal helper from
+erlexec's latest GitHub release instead of compiling the version in
+`mix.lock`. That helper can speak a different protocol, which crashes every
+browser terminal with `invalid external representation of a term`. The
+download can happen whenever erlexec compiles, including `mix test`, and the
+dev and test builds share the helper. To repair a checkout that already
+downloaded it:
+
+```sh
+rm deps/erlexec/priv/exec-port
+REBUILD_ERLEXEC=1 mix deps.compile erlexec --force
+```
+
+Then restart the server.
+
 1. Create a PostgreSQL login that owns the `minions_dev` and `minions_test`
    databases and must authenticate with a password (`scram-sha-256` in
    `pg_hba.conf`). minions connects to `localhost:5499`.
@@ -33,7 +49,7 @@ C++17 compiler and a `SHELL` environment variable.
 3. Install, create the administrator, and start the server:
 
    ```sh
-   mix setup
+   REBUILD_ERLEXEC=1 mix setup
    mix run priv/repo/seeds.exs   # prints the admin password once; save it
    mix phx.server
    ```
@@ -57,6 +73,7 @@ a new installation has none.
 | `TOKEN_SIGNING_SECRET` | Generated in `.local/token_signing_secret`; signs sign-in tokens |
 | `MINIONS_AGENT_NOTIFICATIONS` | Set to `false` to turn the [inbox](docs/user-guide.md#inbox) off for sessions started afterwards; any other value, or none, leaves it on |
 | `MINIONS_AGENT_NOTIFICATIONS_DIR` | Moves the inbox's private spool and hook helper; keep it outside every repository |
+| `MINIONS_TMUX_SOCKET` | Names minions' [tmux server](docs/user-guide.md#how-minions-uses-tmux) instead of deriving it from the install folder; set it to the old name to keep sessions after moving the folder |
 | `MINIONS_VAULT_KEY` | Base64 32-byte key, generated in `.local/vault.key`; encrypts saved Linear credentials |
 
 Keep `.local/` private (Git ignores it) and back up `vault.key` separately from

@@ -3,7 +3,28 @@ defmodule Minions.Agents.Runtime do
   alias Minions.LocalGit.Command
   import Minions.Workflow.Store, only: [fail: 2]
 
-  def socket,
+  def socket, do: Application.get_env(:minions, :tmux_socket) || default_socket()
+
+  @doc """
+  The tmux server name from MINIONS_TMUX_SOCKET, or nil when it is unset or empty. The
+  name also becomes a directory under ~/.local/state, so it must be one path segment.
+  """
+  def configured_socket(value) when value in [nil, ""], do: nil
+
+  def configured_socket(value) when value not in [".", ".."] do
+    if Regex.match?(~r/\A[A-Za-z0-9._-]+\z/, value), do: value, else: invalid_socket!()
+  end
+
+  def configured_socket(_), do: invalid_socket!()
+
+  defp invalid_socket!,
+    do:
+      raise(
+        ArgumentError,
+        "MINIONS_TMUX_SOCKET may contain only letters, digits, '.', '_' and '-'"
+      )
+
+  defp default_socket,
     do:
       "minions-" <>
         String.slice(:crypto.hash(:sha256, File.cwd!()) |> Base.encode16(case: :lower), 0, 12)
@@ -194,6 +215,68 @@ defmodule Minions.Agents.Runtime do
 
   def alive?(name) do
     match?({_, 0}, Command.run("tmux", ["-L", socket(), "has-session", "-t", name]))
+  end
+
+  @doc """
+  :alive, :gone when the application's tmux server is running without this session, or
+  :unreachable when the server is not running, as when minions is started with a different
+  MINIONS_TMUX_SOCKET or folder. Only :gone shows that the session has ended.
+  """
+  def session_state(name) do
+    case Command.run("tmux", ["-L", socket(), "has-session", "-t", name]) do
+      {_, 0} -> :alive
+      {"can't find session" <> _, _} -> :gone
+      _ -> :unreachable
+    end
+  end
+
+  @doc """
+  Whether a session started at `started_at` has ended. An unreachable server shows that
+  only when the machine has restarted since, or when the caller saw the session running
+  (`reached`), since tmux exits with its last session. Otherwise minions may be looking at
+  the wrong server, and saying so would close or interrupt sessions that are still running.
+  """
+  def ended?(name, started_at, reached \\ false) do
+    case session_state(name) do
+      :alive -> false
+      :gone -> true
+      :unreachable -> reached or booted_since?(started_at)
+    end
+  end
+
+  defp booted_since?(started_at) do
+    case booted_at() do
+      %DateTime{} = booted_at -> DateTime.compare(booted_at, started_at) == :gt
+      nil -> false
+    end
+  end
+
+  @doc "When the machine last started, or nil when it cannot be read."
+  def booted_at do
+    with :none <- :persistent_term.get({__MODULE__, :booted_at}, :none) do
+      booted_at = read_booted_at()
+      :persistent_term.put({__MODULE__, :booted_at}, booted_at)
+      booted_at
+    end
+  end
+
+  defp read_booted_at do
+    seconds =
+      case :os.type() do
+        {:unix, :darwin} ->
+          with {output, 0} <- Command.run("sysctl", ["-n", "kern.boottime"]),
+               [_, sec] <- Regex.run(~r/sec = (\d+)/, output),
+               do: String.to_integer(sec),
+               else: (_ -> nil)
+
+        _ ->
+          with {:ok, stat} <- File.read("/proc/stat"),
+               [_, sec] <- Regex.run(~r/^btime (\d+)$/m, stat),
+               do: String.to_integer(sec),
+               else: (_ -> nil)
+      end
+
+    seconds && DateTime.from_unix!(seconds)
   end
 
   @doc "The exit code of a pane's command once it has ended, or nil. A signal maps to 128 + signal."

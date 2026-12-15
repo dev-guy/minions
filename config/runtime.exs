@@ -34,6 +34,11 @@ if config_env() != :test do
   config :minions, :agent_notifications,
     enabled: System.get_env("MINIONS_AGENT_NOTIFICATIONS") != "false",
     root: System.get_env("MINIONS_AGENT_NOTIFICATIONS_DIR")
+
+  # MINIONS_TMUX_SOCKET names the tmux server, which otherwise derives from this
+  # folder's path, so sessions survive moving or re-cloning the app.
+  config :minions,
+    tmux_socket: Minions.Agents.Runtime.configured_socket(System.get_env("MINIONS_TMUX_SOCKET"))
 end
 
 if config_env() == :dev do

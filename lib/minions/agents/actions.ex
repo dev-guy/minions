@@ -1132,9 +1132,9 @@ defmodule Minions.Agents.Actions do
             })
 
           _ ->
-            if Runtime.alive?(session.tmux_name),
-              do: run,
-              else: update(run, %{status: "interrupted", finished_at: now()})
+            if Runtime.ended?(session.tmux_name, session.inserted_at),
+              do: update(run, %{status: "interrupted", finished_at: now()}),
+              else: run
         end
 
       true ->
