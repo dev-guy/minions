@@ -72,7 +72,13 @@ import {
   useLinearTicketSearch,
 } from "./linear_ticket_search";
 import { ReminderAlerts, RemindersButton } from "./reminders";
-import { AgentInbox } from "./agent_inbox";
+import { AgentInbox, useInboxAttentionSnapshot } from "./agent_inbox";
+import { WorkspaceSummaryStrip } from "./workspace_summary_strip";
+import {
+  pendingToolApprovalCheckouts,
+  workspaceSummary,
+  type SummaryCategory,
+} from "./workspace_summary";
 import { TerminalSettings } from "./terminal_settings";
 import { RefreshIntervals, useRefreshSettings } from "./refresh_settings";
 import { InboxSettings } from "./inbox_settings";
@@ -2694,6 +2700,23 @@ function App() {
     true,
     view === "work" || view === "checkouts",
   );
+  const workspaceInbox = useInboxAttentionSnapshot();
+  const [workspaceQuickFilter, setWorkspaceQuickFilter] =
+    useState<SummaryCategory | null>(null);
+  useEffect(() => {
+    setWorkspaceQuickFilter(null);
+  }, [workspaceVisit]);
+  const approvalCheckouts =
+    view === "work" &&
+    !workspaceInbox.isError &&
+    workspaceInbox.data &&
+    !sessionSnapshot.isError &&
+    sessionSnapshot.data
+      ? pendingToolApprovalCheckouts(
+          workspaceInbox.data,
+          sessionSnapshot.data.runs,
+        )
+      : undefined;
   const activeSessions = hasActiveSessions(sessionSnapshot.data);
   const refreshSettings = useRefreshSettings();
   const gitRefreshInterval = refreshSettings.data
@@ -4317,7 +4340,7 @@ function App() {
     )
       .split(",")
       .filter((status) => status in labels);
-    const checkouts = d.checkouts
+    const scopedCheckouts = d.checkouts
       .filter((dir) => checkoutName(dir).toLowerCase().includes(nameFilter))
       .filter(
         (dir) =>
@@ -4451,7 +4474,25 @@ function App() {
       .sort((a, b) =>
         compareCheckouts(valuesFor(a), valuesFor(b), activeSorts),
       );
+    // Count the same rows that the underlying filters permit. Selecting a
+    // quick filter only narrows that set; it does not change the other counts.
+    const quickFilter = view === "work" ? workspaceQuickFilter : null;
+    const summary =
+      view === "work"
+        ? workspaceSummary(
+            scopedCheckouts.map(({ id }) => ({
+              id,
+              status: itemsByCheckout.get(id)?.status,
+            })),
+            approvalCheckouts,
+          )
+        : undefined;
+    const checkouts =
+      quickFilter && summary
+        ? scopedCheckouts.filter(({ id }) => summary[quickFilter].has(id))
+        : scopedCheckouts;
     const activeFilterCount = [
+      quickFilter,
       nameFilter,
       repositoryFilter,
       ticketFilter,
@@ -4626,6 +4667,22 @@ function App() {
     };
     return (
       <section className="panel checkout-panel">
+        {summary && (
+          <WorkspaceSummaryStrip
+            counts={{
+              testing: summary.testing.size,
+              approval: approvalCheckouts ? summary.approval.size : undefined,
+              development: summary.development.size,
+            }}
+            active={quickFilter}
+            onChange={setWorkspaceQuickFilter}
+            approvalPending={
+              !workspaceInbox.isError &&
+              !sessionSnapshot.isError &&
+              (workspaceInbox.isPending || sessionSnapshot.isPending)
+            }
+          />
+        )}
         <CheckoutControls>
           {view !== "work" && (
             <div className="toolbar toolbar-start">
@@ -4817,6 +4874,7 @@ function App() {
                       setWorkspacePrStatusFilter("");
                       setWorkspaceConflictsFilter("");
                       setWorkspaceStatusFilter("");
+                      setWorkspaceQuickFilter(null);
                     }}
                   />
                 )}
@@ -5093,7 +5151,11 @@ function App() {
           </div>
         ) : checkouts.length === 0 ? (
           <div className="empty" role="status">
-            No checkouts match these filters.
+            {quickFilter === "approval" && !approvalCheckouts
+              ? "Tool approval status is unavailable."
+              : quickFilter
+                ? "No checkouts match this quick filter."
+                : "No checkouts match these filters."}
           </div>
         ) : (
           <CollectionWrapper>

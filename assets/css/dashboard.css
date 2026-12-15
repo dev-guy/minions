@@ -244,6 +244,92 @@ a:hover {
   transform-origin: 25.5px 18.5px;
   animation: brand-flip 2.2s ease-in-out;
 }
+/* The minion stretches up on tiptoe, then sinks gently back into place. */
+.brand-mark[data-animation="stretch"] .brand-window img {
+  animation: brand-stretch 1.05s ease-in-out;
+}
+@keyframes brand-stretch {
+  24% {
+    transform: scale(1.14, 0.8);
+  }
+  57% {
+    transform: scale(0.88, 1.23);
+  }
+  80% {
+    transform: scale(1.04, 0.94);
+  }
+}
+/* The box window closes from the top and bottom, then opens again. */
+.brand-mark[data-animation="shutter"] .brand-window img {
+  animation: brand-shutter 1.2s ease-in-out;
+}
+@keyframes brand-shutter {
+  0%,
+  100% {
+    clip-path: inset(9px 15.5px 11px 14.5px);
+  }
+  39%,
+  59% {
+    clip-path: inset(18.5px 15.5px 20.5px 14.5px);
+  }
+}
+/* A single, smooth shift into a cool, high-contrast X-ray silhouette. */
+.brand-mark[data-animation="x-ray"] .brand-window img {
+  animation: brand-x-ray 1.45s ease-in-out;
+}
+@keyframes brand-x-ray {
+  0%,
+  100% {
+    filter: grayscale(0) hue-rotate(0deg) invert(0) contrast(1);
+  }
+  40%,
+  64% {
+    filter: grayscale(0.18) hue-rotate(160deg) invert(0.82) contrast(1.65);
+  }
+}
+/* A ring starts over the center of the minion and fades at the box edges. */
+.brand-mark[data-animation="ripple"] .brand-window img {
+  animation: brand-ripple-light 0.96s ease-out;
+}
+.brand-mark[data-animation="ripple"] .brand-window::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #fff3ac;
+  border-radius: 50%;
+  box-shadow:
+    0 0 3px #fff3ac,
+    inset 0 0 3px #fff3ac;
+  pointer-events: none;
+  animation: brand-ripple 0.96s ease-out both;
+}
+@keyframes brand-ripple {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.06);
+  }
+  17% {
+    opacity: 0.95;
+  }
+  65% {
+    opacity: 0.48;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+@keyframes brand-ripple-light {
+  19% {
+    filter: brightness(1.22);
+  }
+  74% {
+    filter: none;
+  }
+}
 .brand-mark[data-animation="drop"] .brand-window img {
   animation: brand-drop 1.8s;
 }
@@ -548,6 +634,12 @@ a:hover {
   .brand-window img,
   .brand-puzzle span {
     animation: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-mark[data-animation="ripple"] .brand-window::after {
+    display: none;
   }
 }
 
@@ -4218,6 +4310,41 @@ html:has(.agent-overlay) {
   flex-basis: 100%;
 }
 
+.workspace-summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1rem;
+  padding: 0.65rem 0.8rem;
+  margin: 16px 24px 0;
+  background: #f2f7fd;
+  border: 1px solid #d7e5f5;
+  border-radius: 0.75rem;
+}
+.workspace-summary-strip h2 {
+  margin: 0;
+  font-size: 0.875rem;
+}
+.workspace-summary-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.workspace-summary-choice {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  min-height: 2rem;
+  text-align: left;
+}
+.workspace-summary-choice strong {
+  font-variant-numeric: tabular-nums;
+}
+.app-shell .workspace-summary-choice[aria-pressed="true"] {
+  outline: 1px solid #1767a4;
+  background: #deedff;
+}
+
 .workspace-filters {
   margin: 16px 24px 0;
   padding: 10px 12px;
@@ -5048,12 +5175,44 @@ input[id^="rename-terminal-name-"]::selection {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.session-tab-marker {
-  flex-shrink: 0;
-  width: 7px;
-  height: 7px;
+.session-tab-signal {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 8px;
+  height: 10px;
+}
+.session-tab-approval,
+.session-tab-activity {
+  display: inline-block;
+  flex: 0 0 auto;
+}
+.session-tab-approval {
+  width: 8px;
+  height: 8px;
+  border: 1px solid #713f12;
   border-radius: 50%;
-  background: #fff;
+  background: #fef08a;
+  box-shadow: 0 0 0 1px #fff;
+}
+.session-tab-activity {
+  width: 8px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  animation: session-tab-activity 480ms ease-out both;
+}
+@keyframes session-tab-activity {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.2;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .session-tab-activity {
+    animation: none;
+  }
 }
 .session-tab-actions {
   display: inline-flex;
@@ -7838,4 +7997,76 @@ dialog .pager-jump input {
 .app-shell .pager-jump input:hover,
 dialog .pager-jump input:hover {
   border-color: #8fb4de;
+}
+
+/* Brief, event-driven workflow cues. The text remains without motion. */
+.minions-inbox-pop {
+  display: inline-flex;
+  animation: minions-inbox-pop 320ms ease-out both;
+}
+.minions-plan-motion {
+  position: relative;
+}
+.minions-plan-baton {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 1;
+  width: 16px;
+  height: 5px;
+  border-radius: 999px;
+  background: #1565a9;
+  pointer-events: none;
+}
+.minions-plan-handoff {
+  margin: 0;
+  color: #43566b;
+}
+.minions-resumed {
+  display: inline-flex;
+  gap: 0.35em;
+  align-items: center;
+}
+.minions-resumed-cursor {
+  display: inline-block;
+  width: 0.4em;
+  height: 0.8em;
+  border-radius: 1px;
+  background: currentColor;
+  animation: minions-resumed-wake 480ms ease-out both;
+}
+@keyframes minions-inbox-pop {
+  from {
+    transform: translateY(3px) scale(0.86);
+  }
+  55% {
+    transform: translateY(-2px) scale(1.1);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes minions-resumed-wake {
+  from {
+    transform: scaleY(0.25);
+    opacity: 0.5;
+  }
+  45% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  67% {
+    opacity: 0.15;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .minions-inbox-pop,
+  .minions-resumed-cursor {
+    animation: none;
+  }
+  .minions-plan-baton {
+    display: none;
+  }
 }

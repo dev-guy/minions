@@ -1,4 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  repoHandoff,
+  type PlanMotionRow,
+  type RepoHandoffHistory,
+} from "./workflow_motion";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { headers, rpc, unwrap } from "./api";
 import {
@@ -975,6 +980,68 @@ export function PlansView({
   const choose = (id: string) => onRoute({ tab, planId: id });
   const plan = usePlan(selected);
   const entries: Entry[] = plan.data?.queue ?? [];
+  const queue = plan.data?.queue;
+  const queueList = useRef<HTMLOListElement>(null);
+  const previousQueue = useRef<
+    { plan: string; queue: PlanMotionRow[] } | undefined
+  >(undefined);
+  const recentHandoffs = useRef<RepoHandoffHistory>(new Map());
+  const [handoffText, setHandoffText] = useState("");
+  useEffect(() => {
+    const before = previousQueue.current;
+    if (!queue || !plan.data) return;
+    previousQueue.current = { plan: plan.data.id, queue };
+    if (before?.plan !== plan.data.id) {
+      setHandoffText("");
+      recentHandoffs.current.clear();
+    }
+    if (editing) recentHandoffs.current.clear();
+    if (
+      editing ||
+      !before ||
+      before.plan !== plan.data.id ||
+      !queueList.current
+    )
+      return;
+    const handoff = repoHandoff(before.queue, queue, recentHandoffs.current);
+    if (!handoff) return;
+    const { from, to } = handoff;
+    setHandoffText(
+      `${to.identifier ?? "Ticket"}: work moved from ${from.repository} to ${to.repository}.`,
+    );
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const source = document.getElementById(`plan-row-${from.id}`);
+    const target = document.getElementById(`plan-row-${to.id}`);
+    if (!source || !target) return;
+    const list = queueList.current;
+    const overlay = list.parentElement;
+    if (!overlay) return;
+    const container = overlay.getBoundingClientRect();
+    const a = source.getBoundingClientRect();
+    const b = target.getBoundingClientRect();
+    if (!a.height || !b.height) return;
+    const marker = document.createElement("span");
+    marker.className = "minions-plan-baton";
+    marker.setAttribute("aria-hidden", "true");
+    overlay.append(marker);
+    const translate = (rect: DOMRect) =>
+      `translate(${rect.right - container.left - 22}px, ${rect.top - container.top + 18}px) rotate(-25deg)`;
+    const motion = marker.animate(
+      [
+        { transform: translate(a), opacity: 0 },
+        { opacity: 1, offset: 0.2 },
+        { transform: translate(b), opacity: 1, offset: 0.8 },
+        { transform: translate(b), opacity: 0 },
+      ],
+      { duration: 460, easing: "ease-in-out" },
+    );
+    const remove = () => marker.remove();
+    void motion.finished.then(remove, remove);
+    return () => {
+      motion.cancel();
+      remove();
+    };
+  }, [queue, plan.data?.id, editing]);
   const unplanned = plan.data?.unplanned ?? [];
   const error = plans.error ?? plan.error;
   const finishEdit = () => {
@@ -1091,47 +1158,56 @@ export function PlansView({
           </details>
         )}
         {plan.data && (
-          <ol className="plan-entries" id="plan-rows">
-            {entries.length === 0 && (
-              <li className="muted">No tickets selected for this plan.</li>
-            )}
-            {plan.data.queue?.map((row) => (
-              <li
-                key={row.id}
-                className="plan-entry"
-                id={`plan-row-${row.id}`}
-              >
-                <div className="plan-entry-head">
-                  <TicketName entry={row} />
-                  <RepositoryName name={row.repository} />
-                  <PlanState row={row} />
-                </div>
-                {row.dependsOn.length > 0 && (
-                  <p className="muted">
-                    Prerequisites:{" "}
-                    {row.dependsOn.map((id) => label(entries, id)).join(", ")}
-                  </p>
-                )}
-                {row.workItem && (
-                  <p className="plan-work-item">
-                    <WorkItemStatusSelect
-                      workItemId={row.workItem.id}
-                      onChanged={() =>
-                        cache.invalidateQueries({ queryKey: planKey(selected) })
-                      }
-                    />
-                    {row.workItem.branch && <code>{row.workItem.branch}</code>}
-                    {row.workItem.nextStep && (
-                      <span className="muted">
-                        next: {readable(row.workItem.nextStep)}
-                      </span>
-                    )}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ol>
+          <div className="minions-plan-motion">
+            <ol className="plan-entries" id="plan-rows" ref={queueList}>
+              {entries.length === 0 && (
+                <li className="muted">No tickets selected for this plan.</li>
+              )}
+              {plan.data.queue?.map((row) => (
+                <li
+                  key={row.id}
+                  className="plan-entry"
+                  id={`plan-row-${row.id}`}
+                >
+                  <div className="plan-entry-head">
+                    <TicketName entry={row} />
+                    <RepositoryName name={row.repository} />
+                    <PlanState row={row} />
+                  </div>
+                  {row.dependsOn.length > 0 && (
+                    <p className="muted">
+                      Prerequisites:{" "}
+                      {row.dependsOn.map((id) => label(entries, id)).join(", ")}
+                    </p>
+                  )}
+                  {row.workItem && (
+                    <p className="plan-work-item">
+                      <WorkItemStatusSelect
+                        workItemId={row.workItem.id}
+                        onChanged={() =>
+                          cache.invalidateQueries({
+                            queryKey: planKey(selected),
+                          })
+                        }
+                      />
+                      {row.workItem.branch && (
+                        <code>{row.workItem.branch}</code>
+                      )}
+                      {row.workItem.nextStep && (
+                        <span className="muted">
+                          next: {readable(row.workItem.nextStep)}
+                        </span>
+                      )}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </div>
         )}
+        <p className="minions-plan-handoff" role="status">
+          {handoffText}
+        </p>
       </div>
     </section>
   );

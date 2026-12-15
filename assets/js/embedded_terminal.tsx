@@ -1,3 +1,5 @@
+import { shouldTick } from "./terminal_tab_activity";
+import { consumeResumedTerminal } from "./workflow_motion";
 import { TerminalFullscreenButton } from "./terminal_fullscreen_button";
 import { recordTerminalVisit, type TerminalVisit } from "./terminal_history";
 import { workspaceSessionsKey } from "./workspace_sessions";
@@ -102,6 +104,8 @@ export function EmbeddedTerminal({
   shell = false,
   fontPreferences,
   onClosed,
+  onActivity,
+  onEnded,
   historyContext,
   fullScreen = false,
   onToggleFullScreen,
@@ -118,6 +122,8 @@ export function EmbeddedTerminal({
   shell?: boolean;
   fontPreferences?: TerminalPreferences;
   onClosed?: () => void;
+  onActivity?: () => void;
+  onEnded?: () => void;
 }) {
   const historyContextRef = useRef(historyContext);
   historyContextRef.current = historyContext;
@@ -132,6 +138,11 @@ export function EmbeddedTerminal({
   const cache = useQueryClient();
   const onClosedRef = useRef(onClosed);
   onClosedRef.current = onClosed;
+  const activityRef = useRef(onActivity);
+  activityRef.current = onActivity;
+  const endedRef = useRef(onEnded);
+  endedRef.current = onEnded;
+  const lastActivityAt = useRef<number | undefined>(undefined);
   const container = useRef<HTMLDivElement>(null);
   const channelRef = useRef<Channel | null>(null);
   // Set from each join: whether this session's tmux client attached with appesc.
@@ -330,6 +341,7 @@ export function EmbeddedTerminal({
         (showText ? outputText : snapshot()),
     );
   };
+  const [resumed, setResumed] = useState<string>();
   const [connection, setConnection] = useState("Connecting…");
   const [mine, setMine] = useState(false);
   const [error, setError] = useState("");
@@ -563,9 +575,19 @@ export function EmbeddedTerminal({
         socket.onError(reconnectTransport);
         socket.onClose(reconnectTransport);
         const channel = socket.channel(`agent:${sessionId}`, {});
+        let live = false;
         channelRef.current = channel;
         channel.on("output", (payload) => {
+          if (disposed || socket !== transport) return;
           write(payload.data);
+          const now = performance.now();
+          if (
+            activityRef.current &&
+            shouldTick(live, payload.data, lastActivityAt.current, now)
+          ) {
+            lastActivityAt.current = now;
+            activityRef.current();
+          }
           refreshHistoryRef.current?.();
         });
         channel.on("history_cleared", () => {
@@ -594,6 +616,9 @@ export function EmbeddedTerminal({
           terminal.options.disableStdin = preparing || !payload.mine;
         });
         channel.on("ended", (payload) => {
+          if (disposed || socket !== transport) return;
+          live = false;
+          endedRef.current?.();
           setEnded(true);
           setMine(false);
           terminal.options.disableStdin = true;
@@ -608,12 +633,15 @@ export function EmbeddedTerminal({
         channel
           .join()
           .receive("ok", (payload) => {
+            if (disposed || socket !== transport) return;
             terminal.reset();
             // Replay is bounded and may omit tmux's initial screen/mouse setup.
             // Establish its alternate screen before replaying existing content.
             terminal.write("\x1b[?1049h");
             write(payload.output);
             terminal.write("\x1b[?1000h\x1b[?1002h\x1b[?1006h");
+            live = !payload.ended;
+            if (!live) endedRef.current?.();
             setEnded(payload.ended);
             applicationEscapeRef.current = payload.applicationEscape === true;
             preparing = payload.automating && !payload.inputAllowed;
@@ -624,6 +652,9 @@ export function EmbeddedTerminal({
                   ? "Preparing action…"
                   : "Connected",
             );
+            if (!shell && !payload.ended && consumeResumedTerminal(sessionId)) {
+              setResumed(sessionId);
+            }
             setError("");
             resize();
             if (!payload.ended && !payload.controlled) {
@@ -964,6 +995,14 @@ export function EmbeddedTerminal({
           </div>
           <div className="agent-terminal-status">
             {copyStatus && <span role="status">{copyStatus}</span>}
+            <span role="status">
+              {resumed === sessionId && !ended && (
+                <span className="minions-resumed">
+                  <span className="minions-resumed-cursor" aria-hidden="true" />
+                  Resumed terminal connected
+                </span>
+              )}
+            </span>
             <span role="status">
               {connection} · {mine ? "You control the terminal" : "View only"}
             </span>

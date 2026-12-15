@@ -12,6 +12,7 @@ import {
   type Conversation,
 } from "./resume_conversation";
 import { useOpenSession } from "./terminal_history_menu";
+import { expectResumedTerminal } from "./workflow_motion";
 import { workspaceSessionsKey } from "./workspace_sessions";
 
 // Sessions per page, as the server pages them.
@@ -85,6 +86,15 @@ export function CheckoutConversations({
       );
       void client.invalidateQueries({ queryKey: key });
       void client.invalidateQueries({ queryKey: workspaceSessionsKey });
+      if (
+        row.kind !== "shell" &&
+        row.conversation_action === "resume" &&
+        run.session_id !== row.session_id &&
+        !run.closed &&
+        run.status === "running"
+      ) {
+        expectResumedTerminal(run.session_id);
+      }
       terminal.open({
         kind: row.kind,
         sessionId: run.session_id,
