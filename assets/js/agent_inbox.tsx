@@ -295,7 +295,15 @@ function useInboxActions() {
       ),
     onSettled: refresh,
   });
-  return { seen, unread, close, closeSeenInTerminal };
+  // Dismisses every read item in Needs attention at once; unread ones stay.
+  const dismissRead = useMutation({
+    mutationFn: () =>
+      unwrap(
+        rpc.dismissReadAgentNotifications({ headers: headers() }),
+      ) as Promise<number>,
+    onSettled: refresh,
+  });
+  return { seen, unread, close, closeSeenInTerminal, dismissRead };
 }
 
 // The item's own agent terminal is on screen in a visible tab that has the
@@ -570,6 +578,11 @@ function InboxDialog({
   const conversations = useConversations(attention);
   // The ended conversation whose run settings are being chosen.
   const [resuming, setResuming] = useState<ItemConversation>();
+  const [confirmingDismissRead, setConfirmingDismissRead] = useState(false);
+  // Approvals stay: their agent is stopped until the operator answers.
+  const readCount = attention.filter(
+    (item) => item.seenAt && item.kind !== "approval_requested",
+  ).length;
   const notify = useNotificationPermission();
   useEffect(() => {
     const current = dialog.current;
@@ -627,6 +640,17 @@ function InboxDialog({
             <span className="agent-inbox-section-count">
               {unseenCount(attention)}
             </span>
+            {readCount > 0 && (
+              <button
+                id="agent-inbox-dismiss-read"
+                type="button"
+                className="secondary small agent-inbox-dismiss-read"
+                data-tooltip="Dismiss every read item except approval requests"
+                onClick={() => setConfirmingDismissRead(true)}
+              >
+                Dismiss all read
+              </button>
+            )}
           </h3>
           <ul id="agent-inbox-attention" className="agent-inbox-list">
             {byUnreadThenTime(attention).map((item) => (
@@ -663,6 +687,83 @@ function InboxDialog({
         )}
       </div>
       {preview.element}
+      {confirmingDismissRead && (
+        <DismissReadDialog
+          count={readCount}
+          onClose={() => setConfirmingDismissRead(false)}
+        />
+      )}
+    </dialog>
+  );
+}
+
+// Confirms dismissing every read item in Needs attention but approval requests.
+// Dismissed items move to History and can't be brought back.
+function DismissReadDialog({
+  count,
+  onClose,
+}: {
+  count: number;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const { dismissRead } = useInboxActions();
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+  const confirm = () => {
+    setError("");
+    dismissRead.mutate(undefined, {
+      onSuccess: onClose,
+      onError: (e) => setError(e.message || "Could not dismiss read items"),
+    });
+  };
+  const items = `${count} read item${count === 1 ? "" : "s"}`;
+  return (
+    <dialog
+      ref={ref}
+      id="agent-inbox-dismiss-read-dialog"
+      aria-labelledby="agent-inbox-dismiss-read-title"
+      aria-describedby="agent-inbox-dismiss-read-description"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!dismissRead.isPending) onClose();
+      }}
+    >
+      <h2 id="agent-inbox-dismiss-read-title">Dismiss all read items?</h2>
+      <p id="agent-inbox-dismiss-read-description">
+        {items} will move to History. Unread items and approval requests stay in
+        Needs attention.
+      </p>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      <div className="dialog-footer">
+        <button
+          id="agent-inbox-dismiss-read-cancel"
+          type="button"
+          className="secondary"
+          disabled={dismissRead.isPending}
+          onClick={onClose}
+        >
+          Cancel
+        </button>
+        <button
+          id="agent-inbox-dismiss-read-confirm"
+          type="button"
+          className="danger"
+          aria-busy={dismissRead.isPending}
+          disabled={dismissRead.isPending}
+          onClick={confirm}
+        >
+          {dismissRead.isPending ? "Dismissing…" : `Dismiss ${items}`}
+        </button>
+      </div>
     </dialog>
   );
 }

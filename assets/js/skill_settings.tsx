@@ -1289,7 +1289,7 @@ function SkillEditor({
             Cancel
           </button>
           <button type="submit" aria-busy={saving} disabled={saving}>
-            {saving ? "Saving…" : "Save skill"}
+            {saving ? "Saving…" : "Save"}
           </button>
         </footer>
       </form>

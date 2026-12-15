@@ -350,6 +350,9 @@ defmodule Minions.Agents.ActionsTest do
     assert run.session_id == ctx.session.id
     assert terminal.session_id == shell.id
     assert terminal.checkout_id == checkout_id
+    # No tmux session prints for these rows.
+    assert run.output_active == false
+    assert terminal.output_active == false
 
     assert {:ok, %{runs: [], terminals: [other_terminal], occupied_checkouts: [^checkout_id]}} =
              Actions.run("workspace_sessions", %{}, ctx.other)

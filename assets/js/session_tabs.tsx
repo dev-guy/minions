@@ -173,9 +173,9 @@ export function SessionTabs({
   checkoutId,
   sessions,
   selected,
-  activityKey,
   approvalSessions,
   endedSessions,
+  settlingSessions,
   onSelect,
   newSession,
   disabled = false,
@@ -183,9 +183,10 @@ export function SessionTabs({
   checkoutId: string;
   sessions: WorkspaceSession[];
   selected: string | null;
-  activityKey?: string | null;
   approvalSessions?: ReadonlySet<string>;
   endedSessions?: ReadonlySet<string>;
+  // Tabs just left, whose output flag still counts their own redraw.
+  settlingSessions?: ReadonlySet<string>;
   onSelect: (session: WorkspaceSession) => void;
   newSession?: {
     types: SessionType[];
@@ -341,7 +342,12 @@ export function SessionTabs({
               session.status === "running" &&
               !endedSessions?.has(key) &&
               approvalSessions?.has(session.sessionId);
-            const activity = activityKey === key && !endedSessions?.has(key);
+            // The selected tab's output is already on screen.
+            const activity =
+              !current &&
+              session.outputActive &&
+              !endedSessions?.has(key) &&
+              !settlingSessions?.has(key);
             const tabDescription = approval
               ? "Tool approval needed"
               : activity
@@ -484,7 +490,21 @@ export function SessionTabs({
                       {approval ? (
                         <span className="session-tab-approval" />
                       ) : activity ? (
-                        <span className="session-tab-activity" />
+                        <svg
+                          className="session-tab-activity"
+                          viewBox="0 0 16 12"
+                          aria-hidden="true"
+                          focusable="false"
+                          fill="none"
+                        >
+                          <polyline
+                            points="1,6 4,6 5.5,4 7,7 9,1 11,11 12.5,6 15,6"
+                            stroke="currentColor"
+                            strokeWidth="1.25"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
                       ) : null}
                     </span>
                     <span className="session-tab-name">{session.name}</span>

@@ -11,6 +11,8 @@ export type WorkspaceSession = {
   color?: string | null;
   ticket?: { identifier: string; url?: string | null };
   prUrl?: string | null;
+  // Printed output since about the last snapshot poll.
+  outputActive?: boolean;
 };
 
 // A plain run is named after its harness; its skill is "plain". Skill runs
@@ -41,6 +43,7 @@ export function useWorkspaceSessions(checkoutId: string) {
         color: run.color,
         ticket: run.ticket || undefined,
         prUrl: run.inputs.pr_url,
+        outputActive: run.output_active,
       })),
     ...terminals
       .filter((shell) => !shell.closed)
@@ -50,6 +53,7 @@ export function useWorkspaceSessions(checkoutId: string) {
         name: shell.name,
         status: shell.status,
         color: shell.color,
+        outputActive: shell.output_active,
       })),
   ];
   return {

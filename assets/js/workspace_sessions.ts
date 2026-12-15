@@ -11,6 +11,8 @@ export type Shell = {
   closed: boolean;
   tmux_name: string;
   tmux_socket: string;
+  // tmux saw pane output within the last few seconds.
+  output_active?: boolean;
 };
 export type WorkspaceSessions = {
   runs: Run[];

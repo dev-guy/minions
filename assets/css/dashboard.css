@@ -5178,8 +5178,8 @@ input[id^="rename-terminal-name-"]::selection {
 .session-tab-signal {
   display: inline-grid;
   place-items: center;
-  flex: 0 0 8px;
-  height: 10px;
+  flex: 0 0 16px;
+  height: 12px;
 }
 .session-tab-approval,
 .session-tab-activity {
@@ -5195,18 +5195,18 @@ input[id^="rename-terminal-name-"]::selection {
   box-shadow: 0 0 0 1px #fff;
 }
 .session-tab-activity {
-  width: 8px;
-  height: 2px;
-  border-radius: 2px;
-  background: currentColor;
-  animation: session-tab-activity 480ms ease-out both;
+  width: 16px;
+  height: 12px;
+  /* Beats while the session keeps printing, then goes when it stops. */
+  animation: session-tab-activity 1.2s ease-in-out infinite;
 }
 @keyframes session-tab-activity {
-  from {
+  0%,
+  100% {
     opacity: 1;
   }
-  to {
-    opacity: 0.2;
+  50% {
+    opacity: 0.45;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -7129,6 +7129,10 @@ dialog.agent-inbox-dialog {
   margin: 0 0 10px;
   font-size: 15px;
   font-weight: 650;
+}
+.agent-inbox-dismiss-read {
+  margin-left: auto;
+  font-weight: 500;
 }
 .agent-inbox-section-count {
   min-width: 22px;

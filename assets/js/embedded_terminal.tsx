@@ -1,4 +1,3 @@
-import { shouldTick } from "./terminal_tab_activity";
 import { consumeResumedTerminal } from "./workflow_motion";
 import { TerminalFullscreenButton } from "./terminal_fullscreen_button";
 import { recordTerminalVisit, type TerminalVisit } from "./terminal_history";
@@ -104,7 +103,6 @@ export function EmbeddedTerminal({
   shell = false,
   fontPreferences,
   onClosed,
-  onActivity,
   onEnded,
   historyContext,
   fullScreen = false,
@@ -122,7 +120,6 @@ export function EmbeddedTerminal({
   shell?: boolean;
   fontPreferences?: TerminalPreferences;
   onClosed?: () => void;
-  onActivity?: () => void;
   onEnded?: () => void;
 }) {
   const historyContextRef = useRef(historyContext);
@@ -138,11 +135,8 @@ export function EmbeddedTerminal({
   const cache = useQueryClient();
   const onClosedRef = useRef(onClosed);
   onClosedRef.current = onClosed;
-  const activityRef = useRef(onActivity);
-  activityRef.current = onActivity;
   const endedRef = useRef(onEnded);
   endedRef.current = onEnded;
-  const lastActivityAt = useRef<number | undefined>(undefined);
   const container = useRef<HTMLDivElement>(null);
   const channelRef = useRef<Channel | null>(null);
   // Set from each join: whether this session's tmux client attached with appesc.
@@ -580,14 +574,6 @@ export function EmbeddedTerminal({
         channel.on("output", (payload) => {
           if (disposed || socket !== transport) return;
           write(payload.data);
-          const now = performance.now();
-          if (
-            activityRef.current &&
-            shouldTick(live, payload.data, lastActivityAt.current, now)
-          ) {
-            lastActivityAt.current = now;
-            activityRef.current();
-          }
           refreshHistoryRef.current?.();
         });
         channel.on("history_cleared", () => {
