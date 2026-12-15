@@ -24,11 +24,25 @@ const MAX_DELAY_MS = 30_000;
 export function animateBrandMark(mark: HTMLElement): () => void {
   const moving = mark.querySelector(".brand-window img");
   let timer: number | undefined;
+  let bag: (typeof ANIMATIONS)[number][] = [];
+  const draw = () => {
+    if (bag.length === 0) {
+      bag = [...ANIMATIONS];
+      // Keep the previous round's last animation in the new bag, but not as its first draw.
+      const previous = bag.findIndex(
+        (animation) => animation === mark.dataset.lastAnimation,
+      );
+      if (previous >= 0) {
+        const index = Math.floor(Math.random() * (bag.length - 1));
+        return bag.splice(index >= previous ? index + 1 : index, 1)[0];
+      }
+    }
+    return bag.splice(Math.floor(Math.random() * bag.length), 1)[0];
+  };
   const play = () => {
     // The CSS turns the animations off then, so animationend would never clear data-animation.
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const choices = ANIMATIONS.filter((a) => a !== mark.dataset.lastAnimation);
-    const animation = choices[Math.floor(Math.random() * choices.length)];
+    const animation = draw();
     mark.dataset.animation = mark.dataset.lastAnimation = animation;
   };
   const schedule = () => {
