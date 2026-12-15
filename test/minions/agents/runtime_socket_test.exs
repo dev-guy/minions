@@ -13,14 +13,11 @@ defmodule Minions.Agents.RuntimeSocketTest do
     end)
   end
 
-  test "defaults to a name derived from the working directory" do
-    Application.delete_env(:minions, :tmux_socket)
+  test "defaults to a stable name derived from the install folder" do
+    Application.put_env(:minions, :tmux_socket, nil)
 
-    expected =
-      "minions-" <>
-        String.slice(Base.encode16(:crypto.hash(:sha256, File.cwd!()), case: :lower), 0, 12)
-
-    assert Runtime.socket() == expected
+    assert Runtime.socket() =~ ~r/\Aminions-[0-9a-f]{12}\z/
+    assert Runtime.socket() == Runtime.socket()
   end
 
   test "uses the configured name when set" do
@@ -28,5 +25,53 @@ defmodule Minions.Agents.RuntimeSocketTest do
 
     assert Runtime.socket() == "minions-72a5e8eaf7ce"
     assert Runtime.attach_command("s") == "tmux -L minions-72a5e8eaf7ce attach-session -t s"
+  end
+
+  test "an unset or empty MINIONS_TMUX_SOCKET configures no name" do
+    assert Runtime.configured_socket(nil) == nil
+    assert Runtime.configured_socket("") == nil
+  end
+
+  test "a single path segment is accepted" do
+    assert Runtime.configured_socket("minions-72a5e8eaf7ce") == "minions-72a5e8eaf7ce"
+    assert Runtime.configured_socket("my.server_1") == "my.server_1"
+  end
+
+  @tag skip: is_nil(System.find_executable("tmux"))
+  test "session_state tells a missing session from an unreachable server" do
+    socket = "minions-state-test-#{System.unique_integer([:positive])}"
+    Application.put_env(:minions, :tmux_socket, socket)
+    assert Runtime.session_state("probe") == :unreachable
+
+    {_, 0} =
+      System.cmd("tmux", ["-L", socket, "-f", "/dev/null", "new-session", "-d", "-s", "probe"])
+
+    on_exit(fn -> System.cmd("tmux", ["-L", socket, "kill-server"], stderr_to_stdout: true) end)
+
+    assert Runtime.session_state("probe") == :alive
+    assert Runtime.session_state("missing") == :gone
+  end
+
+  @tag skip: is_nil(System.find_executable("tmux"))
+  test "with no server answering, only a restart or a reached session counts as ended" do
+    Application.put_env(
+      :minions,
+      :tmux_socket,
+      "minions-unreachable-#{System.unique_integer([:positive])}"
+    )
+
+    assert %DateTime{} = booted_at = Runtime.booted_at()
+    before_boot = DateTime.add(booted_at, -60)
+
+    # A wrong socket must not end a session started since the machine booted.
+    refute Runtime.ended?("probe", DateTime.utc_now())
+    assert Runtime.ended?("probe", DateTime.utc_now(), true)
+    assert Runtime.ended?("probe", before_boot)
+  end
+
+  test "a name that is not a single path segment is rejected" do
+    for value <- [".", "..", "../evil", "a/b", "has space", "tab\tname", "é"] do
+      assert_raise ArgumentError, fn -> Runtime.configured_socket(value) end
+    end
   end
 end

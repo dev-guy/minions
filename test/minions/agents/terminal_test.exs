@@ -380,6 +380,55 @@ defmodule Minions.Agents.TerminalTest do
     assert Ash.get!(Minions.Agents.ActionRun, run.id).status == "exited"
   end
 
+  test "a terminal that never reached its tmux session leaves the record open", ctx do
+    owner = Ash.Seed.seed!(Minions.Accounts.User, %{email: "terminal-unreached@example.test"})
+    checkout = Ash.Seed.seed!(Minions.Workflow.Checkout, %{path: ctx.root, kind: "clone"})
+
+    session =
+      Ash.Seed.seed!(Minions.Agents.Session, %{
+        owner_id: owner.id,
+        checkout_id: checkout.id,
+        tmux_name: ctx.session.tmux_name
+      })
+
+    Ash.Seed.seed!(Minions.Agents.ActionRun, %{
+      session_id: session.id,
+      skill: "my-skills:bot-review",
+      agent: "codex",
+      status: "running",
+      model: "test-model",
+      effort: "medium",
+      inputs: %{}
+    })
+
+    socket = Runtime.socket()
+
+    # As when minions starts with the wrong socket name: its tmux client finds no server.
+    Application.put_env(
+      :minions,
+      :tmux_socket,
+      "minions-unreachable-#{System.unique_integer([:positive])}"
+    )
+
+    on_exit(fn -> Application.delete_env(:minions, :tmux_socket) end)
+    terminal = start_supervised!(Supervisor.child_spec({Terminal, session}, id: :unreached))
+    Terminal.subscribe(terminal)
+    assert_receive :terminal_ended, 5000
+    refute Ash.get!(Minions.Agents.Session, session.id).closed_at
+
+    # The session was never touched, and a terminal on the right server still ends it.
+    stop_supervised!(:unreached)
+    Application.put_env(:minions, :tmux_socket, socket)
+    assert Runtime.alive?(ctx.session.tmux_name)
+    terminal = start_supervised!(Supervisor.child_spec({Terminal, session}, id: :reached))
+    Terminal.subscribe(terminal)
+    assert :ok = Terminal.control(terminal)
+    assert_output("TEST_AGENT_READY", "", ctx.session.tmux_name)
+    Runtime.stop(ctx.session.tmux_name)
+    assert_receive :terminal_closed, 5000
+    assert Ash.get!(Minions.Agents.Session, session.id).closed_at
+  end
+
   test "a Codex killed by a signal reports 128 plus the signal number", ctx do
     terminal = start_supervised!({Terminal, ctx.session})
     Terminal.subscribe(terminal)

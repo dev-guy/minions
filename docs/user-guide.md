@@ -412,9 +412,12 @@ this machine; the browser only attaches to it.
 installation, on a socket named `minions-` plus a short hash of the install
 folder. To keep the same server after moving or re-cloning minions, set
 `MINIONS_TMUX_SOCKET` to that name before starting it, for example
-`MINIONS_TMUX_SOCKET=minions-1a2b3c4d5e6f`. Your own tmux sessions and
-`~/.tmux.conf` aren't touched: minions starts its server without any config file
-and sets only the options it needs.
+`MINIONS_TMUX_SOCKET=minions-1a2b3c4d5e6f`. If minions finds no server at that
+name, it shows the sessions as ended but leaves them open, so restarting with
+the right name brings them back. They are closed only after the machine
+restarts, or when you select **Remove stopped sessions** on the Sessions page.
+Your own tmux sessions and `~/.tmux.conf` aren't touched: minions starts its
+server without any config file and sets only the options it needs.
 
 **One session per agent run or terminal.** Starting a skill, a plain agent
 session, or **+ New terminal** creates a tmux session in that checkout's

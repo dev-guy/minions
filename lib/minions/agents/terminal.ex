@@ -78,6 +78,8 @@ defmodule Minions.Agents.Terminal do
        buffer: "",
        # Agent sessions wait in Runtime's start gate until the first controlled resize.
        start_gated: not match?(%ShellSession{}, session),
+       # Whether this terminal found the session on the application's tmux server.
+       reached: Runtime.session_state(session.tmux_name) == :alive,
        ended: false,
        exit_check: false,
        redraw_timer: nil,
@@ -315,23 +317,23 @@ defmodule Minions.Agents.Terminal do
     {:noreply, state}
   end
 
+  # A terminal that never reached its session, as when minions starts with the wrong
+  # MINIONS_TMUX_SOCKET or folder, leaves the record open for the right server.
   def handle_info({:EXIT, client, _}, %{client: client} = state) do
-    case state.session do
-      %ShellSession{} = session ->
-        if Runtime.alive?(session.tmux_name) do
-          broadcast(state, :terminal_ended)
-        else
-          Ash.update!(session, %{closed_at: session.closed_at || Minions.Workflow.Store.now()})
-          broadcast(state, :terminal_closed)
-        end
+    %{tmux_name: name, inserted_at: started_at} = state.session
 
-      session ->
-        if Runtime.alive?(session.tmux_name) do
-          broadcast(state, :terminal_ended)
-        else
+    if Runtime.ended?(name, started_at, Map.get(state, :reached, false)) do
+      case state.session do
+        %ShellSession{} = session ->
+          Ash.update!(session, %{closed_at: session.closed_at || Minions.Workflow.Store.now()})
+
+        session ->
           Minions.Agents.Actions.mark_gone!(session.id)
-          broadcast(state, :terminal_closed)
-        end
+      end
+
+      broadcast(state, :terminal_closed)
+    else
+      broadcast(state, :terminal_ended)
     end
 
     state =
