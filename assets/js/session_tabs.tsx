@@ -173,6 +173,9 @@ export function SessionTabs({
   checkoutId,
   sessions,
   selected,
+  activityKey,
+  approvalSessions,
+  endedSessions,
   onSelect,
   newSession,
   disabled = false,
@@ -180,6 +183,9 @@ export function SessionTabs({
   checkoutId: string;
   sessions: WorkspaceSession[];
   selected: string | null;
+  activityKey?: string | null;
+  approvalSessions?: ReadonlySet<string>;
+  endedSessions?: ReadonlySet<string>;
   onSelect: (session: WorkspaceSession) => void;
   newSession?: {
     types: SessionType[];
@@ -330,6 +336,17 @@ export function SessionTabs({
           {tabs.map((session, index) => {
             const key = sessionKey(session);
             const current = key === activeKey;
+            const approval =
+              session.kind === "agent" &&
+              session.status === "running" &&
+              !endedSessions?.has(key) &&
+              approvalSessions?.has(session.sessionId);
+            const activity = activityKey === key && !endedSessions?.has(key);
+            const tabDescription = approval
+              ? "Tool approval needed"
+              : activity
+                ? "Recent output"
+                : undefined;
             return (
               <div
                 key={key}
@@ -413,7 +430,14 @@ export function SessionTabs({
                     className="session-tab-label"
                     aria-selected={current}
                     tabIndex={current ? 0 : -1}
-                    title={`${session.name} · ${session.status}`}
+                    title={[session.name, session.status, tabDescription]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    aria-label={
+                      tabDescription
+                        ? `${session.name}, ${tabDescription}`
+                        : undefined
+                    }
                     disabled={disabled}
                     onClick={() => onSelect(session)}
                     aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
@@ -456,9 +480,13 @@ export function SessionTabs({
                       );
                     }}
                   >
-                    {current && (
-                      <span className="session-tab-marker" aria-hidden="true" />
-                    )}
+                    <span className="session-tab-signal" aria-hidden="true">
+                      {approval ? (
+                        <span className="session-tab-approval" />
+                      ) : activity ? (
+                        <span className="session-tab-activity" />
+                      ) : null}
+                    </span>
                     <span className="session-tab-name">{session.name}</span>
                   </button>
                 )}

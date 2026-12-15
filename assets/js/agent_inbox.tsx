@@ -26,6 +26,7 @@ import { useTopBarPopup, useTopBarPopupOpened } from "./top_bar_popups";
 import { SHOW_CHECKOUT_ROW } from "./checkout_path";
 import { useTerminalPreview } from "./terminal_preview";
 import { shownSession } from "./session_panel";
+import { newlyArrived } from "./workflow_motion";
 
 type TerminalPreviewControl = ReturnType<typeof useTerminalPreview>;
 
@@ -208,7 +209,7 @@ function useHealth() {
 }
 
 // Open items stay readable after the feature is turned off; only live polling stops.
-function useInbox(live: boolean) {
+function useInbox(live: boolean, enabled = true) {
   const interval = live ? LIVE_POLL_MS : 60_000;
   return useQuery({
     queryKey: attentionKey,
@@ -219,9 +220,15 @@ function useInbox(live: boolean) {
           fields: [...FIELDS],
         }),
       ) as Promise<InboxItem[]>,
-    refetchInterval: interval,
+    enabled,
+    refetchInterval: enabled ? interval : false,
     staleTime: 0,
   });
+}
+
+// Terminal tabs subscribe to the top bar's existing inbox cache; they do not poll.
+export function useInboxAttentionSnapshot() {
+  return useInbox(false, false);
 }
 
 const unseenCount = (items: InboxItem[]) =>
@@ -439,6 +446,18 @@ export function AgentInbox() {
   const enabled = health.data?.enabled ?? false;
   const attention = useInbox(enabled);
   const [open, setOpen] = useState(false);
+  const observed = useRef<Set<string> | undefined>(undefined);
+  const [nudge, setNudge] = useState(0);
+  useEffect(() => {
+    const { known, arrived } = newlyArrived(observed.current, attention.data);
+    observed.current = known;
+    if (
+      enabled &&
+      arrived.some((item) => !item.seenAt && !watchingItsTerminal(item))
+    ) {
+      setNudge((count) => count + 1);
+    }
+  }, [attention.data, enabled]);
   useTopBarPopup(
     "agent-inbox",
     open,
@@ -471,7 +490,13 @@ export function AgentInbox() {
         title="Inbox"
         onClick={() => setOpen((wasOpen) => !wasOpen)}
       >
-        <InboxIcon />
+        <span
+          key={nudge}
+          className={nudge ? "minions-inbox-pop" : undefined}
+          aria-hidden="true"
+        >
+          <InboxIcon />
+        </span>
         {unseen > 0 && (
           <span
             id="agent-inbox-count"
@@ -984,7 +1009,7 @@ function InboxRow({
 // One nudge per item that arrives while this page is open. Items already in
 // the queue when the page loads are not replayed, and a toast going away leaves
 // its inbox item untouched. An item that arrives while its own terminal is on
-// screen and focused gets no nudge and goes straight to History.
+// screen and focused gets no nudge; approvals are read but stay open.
 function InboxToasts({
   items,
   openInbox,
@@ -994,9 +1019,11 @@ function InboxToasts({
 }) {
   const known = useRef<Set<string> | null>(null);
   const [toasts, setToasts] = useState<InboxItem[]>([]);
-  const { closeSeenInTerminal } = useInboxActions();
+  const { closeSeenInTerminal, seen } = useInboxActions();
   const closeWatched = useRef(closeSeenInTerminal.mutate);
   closeWatched.current = closeSeenInTerminal.mutate;
+  const readWatched = useRef(seen.mutate);
+  readWatched.current = seen.mutate;
   useEffect(() => {
     const ids = new Set(items.map((item) => item.id));
     closeBrowserNotices(ids);
@@ -1006,9 +1033,13 @@ function InboxToasts({
     }
     const arrived = items.filter((item) => !known.current!.has(item.id));
     arrived.forEach((item) => known.current!.add(item.id));
-    // No nudge for what the operator is already looking at; it goes to History.
+    // Don't nudge the foreground terminal. A pending approval stays open
+    // even if the operator has already seen it.
     const watched = arrived.filter(watchingItsTerminal);
-    watched.forEach((item) => closeWatched.current(item.id));
+    watched.forEach((item) => {
+      if (item.kind === "approval_requested") readWatched.current(item.id);
+      else closeWatched.current(item.id);
+    });
     const nudges = arrived.filter((item) => !watched.includes(item));
     setToasts((current) => [
       ...current.filter((toast) => ids.has(toast.id)),

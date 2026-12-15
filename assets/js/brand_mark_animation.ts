@@ -8,13 +8,17 @@ const ANIMATIONS = [
   "puzzle",
   "drop",
   "transporter",
+  "stretch",
+  "shutter",
+  "x-ray",
+  "ripple",
 ] as const;
 const MIN_DELAY_MS = 8_000;
 const MAX_DELAY_MS = 30_000;
 
 // Now and then, and whenever it is clicked, makes a .brand-mark's minion duck, wobble, hop, sidestep,
-// spin, flip, drop from the sky, beam out and back in a transporter shimmer or shuffle like a
-// sliding-tile puzzle inside its box, by setting data-animation until the moving copy's animation ends.
+// spin, flip, drop, beam away, shuffle like a sliding-tile puzzle, stretch, hide behind a shutter,
+// show an X-ray silhouette, or send out a ripple. data-animation clears when the moving copy stops.
 // A click on the minion plays an animation instead of following the surrounding link.
 // Returns a cleanup function.
 export function animateBrandMark(mark: HTMLElement): () => void {

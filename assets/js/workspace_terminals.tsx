@@ -1,3 +1,6 @@
+import { activityTickDuration } from "./terminal_tab_activity";
+import { approvalSessionIds } from "./workspace_summary";
+import { useInboxAttentionSnapshot } from "./agent_inbox";
 import { SessionHistoryButtons } from "./terminal_history_menu";
 import { CheckoutConversations } from "./checkout_conversations";
 import { useOpenShell } from "./new_workspace_terminal";
@@ -87,6 +90,33 @@ export function WorkspaceTerminals({
     initialSession?.kind === "agent" ? initialSession.sessionId : null,
   );
   const sessions = workspaceSessions.query;
+  const attention = useInboxAttentionSnapshot();
+  const approvals = approvalSessionIds(attention.data ?? []);
+  const [endedSessions, setEndedSessions] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [activityKey, setActivityKey] = useState<string | null>(null);
+  const activityTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  useEffect(() => () => clearTimeout(activityTimer.current), []);
+
+  function noteOutput(key: string) {
+    clearTimeout(activityTimer.current);
+    setActivityKey(key);
+    activityTimer.current = setTimeout(
+      () => setActivityKey(null),
+      activityTickDuration,
+    );
+  }
+
+  function noteEnded(key: string) {
+    setEndedSessions((previous) =>
+      previous.has(key) ? previous : new Set([...previous, key]),
+    );
+    setActivityKey((previous) => (previous === key ? null : previous));
+  }
+
   const [browsing, setBrowsing] = useState(!!initialSession);
   const [selected, setSelected] = useState<string | null>(
     initialSession?.kind === "shell" ? initialSession.sessionId : null,
@@ -275,6 +305,9 @@ export function WorkspaceTerminals({
       checkoutId={checkout.id}
       sessions={workspaceSessions.sessions}
       selected={currentSessionKey}
+      activityKey={activityKey}
+      approvalSessions={approvals}
+      endedSessions={endedSessions}
       onSelect={(session) => selectSession(sessionKey(session))}
       disabled={busy}
       newSession={{
@@ -466,6 +499,12 @@ export function WorkspaceTerminals({
                         key={activeSession.session_id}
                         sessionId={activeSession.session_id}
                         sessionTabs={sessionTabs}
+                        onActivity={() =>
+                          currentSessionKey && noteOutput(currentSessionKey)
+                        }
+                        onEnded={() =>
+                          currentSessionKey && noteEnded(currentSessionKey)
+                        }
                         fullScreen={fullScreen}
                         onToggleFullScreen={() =>
                           setSessionFullScreen(!fullScreen)
