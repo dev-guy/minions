@@ -556,6 +556,64 @@ export async function validateCloseAgentNotificationSeenInTerminal(
 }
 
 
+export type InferDismissReadAgentNotificationsResult = number;
+
+export type DismissReadAgentNotificationsResult = | { success: true; data: InferDismissReadAgentNotificationsResult; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Execute generic action on Notification
+ *
+ * @ashActionType :action
+ */
+export async function dismissReadAgentNotifications(
+  config: {
+  tenant?: string;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<DismissReadAgentNotificationsResult> {
+  const payload = {
+    action: "dismiss_read_agent_notifications",
+    ...(config.tenant !== undefined && { tenant: config.tenant })
+  };
+
+  return executeActionRpcRequest<DismissReadAgentNotificationsResult>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Execute generic action on Notification
+ *
+ * @ashActionType :action
+ * @validation true
+ */
+export async function validateDismissReadAgentNotifications(
+  config: {
+  tenant?: string;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "dismiss_read_agent_notifications",
+    ...(config.tenant !== undefined && { tenant: config.tenant })
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
 export type ListAgentNotificationHistoryFields = UnifiedFieldSelection<AgentNotificationResourceSchema>[];
 
 

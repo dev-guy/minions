@@ -108,6 +108,7 @@ defmodule Minions.Workflow do
       rpc_action :mark_agent_notification_unread, :mark_unread
       rpc_action :close_agent_notification, :close
       rpc_action :close_agent_notification_seen_in_terminal, :close_seen_in_terminal
+      rpc_action :dismiss_read_agent_notifications, :dismiss_read
     end
 
     resource Minions.Workflow.Reminder do

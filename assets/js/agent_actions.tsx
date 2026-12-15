@@ -75,6 +75,8 @@ export type Run = {
   inserted_at: string;
   attach_command: string;
   tmux_name: string;
+  // tmux saw pane output within the last few seconds.
+  output_active?: boolean;
   tmux_socket: string;
   inputs: {
     additional_prompt?: string;

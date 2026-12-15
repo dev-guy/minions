@@ -69,6 +69,27 @@ defmodule Minions.Agents.RuntimeSocketTest do
     assert Runtime.ended?("probe", before_boot)
   end
 
+  test "recent output counts a session when any of its windows printed within the window" do
+    output = "quiet\t100\nbusy\t95\nbusy\t194\nedge\t190\nbad\tx\nnone\n"
+
+    assert Runtime.recent_output(output, 196, 6) == MapSet.new(["busy", "edge"])
+    assert Runtime.recent_output("", 196, 6) == MapSet.new()
+  end
+
+  @tag skip: is_nil(System.find_executable("tmux"))
+  test "recent output reads window activity from the server" do
+    socket = "minions-activity-test-#{System.unique_integer([:positive])}"
+    Application.put_env(:minions, :tmux_socket, socket)
+    assert Runtime.recent_output(6) == MapSet.new()
+
+    {_, 0} =
+      System.cmd("tmux", ["-L", socket, "-f", "/dev/null", "new-session", "-d", "-s", "probe"])
+
+    on_exit(fn -> System.cmd("tmux", ["-L", socket, "kill-server"], stderr_to_stdout: true) end)
+
+    assert MapSet.member?(Runtime.recent_output(6), "probe")
+  end
+
   test "a name that is not a single path segment is rejected" do
     for value <- [".", "..", "../evil", "a/b", "has space", "tab\tname", "é"] do
       assert_raise ArgumentError, fn -> Runtime.configured_socket(value) end

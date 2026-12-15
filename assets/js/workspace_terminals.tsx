@@ -1,4 +1,3 @@
-import { activityTickDuration } from "./terminal_tab_activity";
 import { approvalSessionIds } from "./workspace_summary";
 import { useInboxAttentionSnapshot } from "./agent_inbox";
 import { SessionHistoryButtons } from "./terminal_history_menu";
@@ -8,6 +7,8 @@ import { AgentDialog, AgentSessionActions } from "./agent_actions";
 import { useSkillDefinitions, type ActionKind } from "./skills";
 import { harnessLabel, useHarnesses } from "./harnesses";
 import { useWorkspaceSessions, sessionKey } from "./workspace_session_switcher";
+import { useRecentlyLeft } from "./recently_left";
+import { useSessionSnapshot } from "./workspace_sessions";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SessionTabs } from "./session_tabs";
@@ -86,6 +87,9 @@ export function WorkspaceTerminals({
   const skills = useSkillDefinitions();
   const harnesses = useHarnesses();
   const workspaceSessions = useWorkspaceSessions(checkout.id);
+  // The tabs' output flags come from the snapshot, so it keeps polling while
+  // they show, on pages whose App poll is off.
+  useSessionSnapshot(true);
   const [selectedAgent, setSelectedAgent] = useState<string | null>(
     initialSession?.kind === "agent" ? initialSession.sessionId : null,
   );
@@ -95,26 +99,10 @@ export function WorkspaceTerminals({
   const [endedSessions, setEndedSessions] = useState<Set<string>>(
     () => new Set(),
   );
-  const [activityKey, setActivityKey] = useState<string | null>(null);
-  const activityTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined,
-  );
-  useEffect(() => () => clearTimeout(activityTimer.current), []);
-
-  function noteOutput(key: string) {
-    clearTimeout(activityTimer.current);
-    setActivityKey(key);
-    activityTimer.current = setTimeout(
-      () => setActivityKey(null),
-      activityTickDuration,
-    );
-  }
-
   function noteEnded(key: string) {
     setEndedSessions((previous) =>
       previous.has(key) ? previous : new Set([...previous, key]),
     );
-    setActivityKey((previous) => (previous === key ? null : previous));
   }
 
   const [browsing, setBrowsing] = useState(!!initialSession);
@@ -295,6 +283,7 @@ export function WorkspaceTerminals({
   useEffect(() => {
     if (visible && currentSessionKey) return showingSession(currentSessionKey);
   }, [visible, currentSessionKey]);
+  const settlingSessions = useRecentlyLeft(currentSessionKey);
   // The terminal box's top border takes the selected tab's color.
   const activeSessionColor = workspaceSessions.sessions.find(
     (session) => sessionKey(session) === currentSessionKey,
@@ -305,9 +294,9 @@ export function WorkspaceTerminals({
       checkoutId={checkout.id}
       sessions={workspaceSessions.sessions}
       selected={currentSessionKey}
-      activityKey={activityKey}
       approvalSessions={approvals}
       endedSessions={endedSessions}
+      settlingSessions={settlingSessions}
       onSelect={(session) => selectSession(sessionKey(session))}
       disabled={busy}
       newSession={{
@@ -499,9 +488,6 @@ export function WorkspaceTerminals({
                         key={activeSession.session_id}
                         sessionId={activeSession.session_id}
                         sessionTabs={sessionTabs}
-                        onActivity={() =>
-                          currentSessionKey && noteOutput(currentSessionKey)
-                        }
                         onEnded={() =>
                           currentSessionKey && noteEnded(currentSessionKey)
                         }

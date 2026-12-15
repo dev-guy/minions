@@ -135,6 +135,33 @@ defmodule Minions.Agents.Notification do
       end
     end
 
+    # Dismisses every read item in the actor's Needs attention except approval
+    # requests, whose agent is still stopped until the operator answers it.
+    # Unread items stay too. Returns how many it dismissed.
+    action :dismiss_read, :integer do
+      run fn _input, context ->
+        require Ash.Query
+
+        __MODULE__
+        |> Ash.Query.for_read(:needs_attention, %{}, actor: context.actor)
+        |> Ash.Query.filter(
+          owner_id == ^context.actor.id and not is_nil(seen_at) and
+            kind != "approval_requested"
+        )
+        |> Ash.bulk_update(:close, %{},
+          actor: context.actor,
+          strategy: [:stream],
+          allow_stream_with: :full_read,
+          return_records?: true,
+          return_errors?: true
+        )
+        |> case do
+          %Ash.BulkResult{status: :success, records: records} -> {:ok, length(records)}
+          %Ash.BulkResult{errors: errors} -> {:error, errors}
+        end
+      end
+    end
+
     # Retention, run by NotificationPurge. Not exposed to the browser.
     destroy :purge
 
@@ -161,6 +188,10 @@ defmodule Minions.Agents.Notification do
   policies do
     policy action([:ingest, :supersede, :purge]) do
       forbid_if always()
+    end
+
+    policy action(:dismiss_read) do
+      authorize_if actor_present()
     end
 
     policy action_type([:read, :update]) do

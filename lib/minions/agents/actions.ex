@@ -186,8 +186,21 @@ defmodule Minions.Agents.Actions do
 
   defp execute("close_stale_sessions", _, _), do: Minions.Agents.TmuxSessions.close_stale()
 
+  # The page polls this every few seconds while sessions run, so a session that
+  # printed within one poll and a second of tmux's clock counts as active.
+  @output_active_seconds 6
+
   defp execute("workspace_sessions", _, actor) do
-    Map.put(execute("list", %{}, actor), :terminals, Shells.list(actor.id))
+    active = Runtime.recent_output(@output_active_seconds)
+    mark = &Map.put(&1, :output_active, MapSet.member?(active, &1.tmux_name))
+
+    snapshot = Map.put(execute("list", %{}, actor), :terminals, Shells.list(actor.id))
+
+    %{
+      snapshot
+      | runs: Enum.map(snapshot.runs, mark),
+        terminals: Enum.map(snapshot.terminals, mark)
+    }
   end
 
   defp execute("update_session", %{"session_id" => id, "kind" => kind} = params, actor)

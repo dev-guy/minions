@@ -213,6 +213,32 @@ defmodule Minions.Agents.Runtime do
       else: value
   end
 
+  @doc """
+  The names of sessions whose panes printed output in the last `seconds`. tmux bumps a
+  window's activity time on pane output; a session's own activity time moves only on
+  client input, so it can't be used here. Empty when the server can't be read.
+  """
+  def recent_output(seconds) do
+    case Command.run(
+           "tmux",
+           ["-L", socket(), "list-windows", "-a", "-F", "\#{session_name}\t\#{window_activity}"],
+           timeout: 2000
+         ) do
+      {output, 0} -> recent_output(output, System.os_time(:second), seconds)
+      _ -> MapSet.new()
+    end
+  end
+
+  @doc false
+  def recent_output(output, now, seconds) do
+    for line <- String.split(output, "\n", trim: true),
+        [name, at] <- [String.split(line, "\t", parts: 2)],
+        {at, ""} <- [Integer.parse(at)],
+        now - at <= seconds,
+        into: MapSet.new(),
+        do: name
+  end
+
   def alive?(name) do
     match?({_, 0}, Command.run("tmux", ["-L", socket(), "has-session", "-t", name]))
   end

@@ -764,6 +764,41 @@ defmodule Minions.Agents.NotificationsTest do
                Ash.update(ctx.row, %{}, action: :mark_unread, actor: ctx.other)
     end
 
+    test "dismiss read closes the owner's read items but leaves unread ones and approvals",
+         ctx do
+      at = DateTime.to_iso8601(ctx.row.occurred_at)
+
+      [read_question, unread_question] =
+        for _ <- 1..2 do
+          event = envelope(ctx.codex, %{"kind" => "question_asked", "occurred_at" => at})
+          {:ok, :inserted} = Notifications.ingest(event)
+          Enum.find(rows(), &(&1.event_id == event["event_id"]))
+        end
+
+      read_approval = Ash.update!(ctx.row, %{}, action: :mark_seen, actor: ctx.owner)
+      Ash.update!(read_question, %{}, action: :mark_seen, actor: ctx.owner)
+
+      dismiss = fn actor ->
+        Notification
+        |> Ash.ActionInput.for_action(:dismiss_read, %{}, actor: actor)
+        |> Ash.run_action()
+      end
+
+      assert {:ok, 0} = dismiss.(ctx.other)
+      assert {:ok, 1} = dismiss.(ctx.owner)
+
+      open = Ash.read!(Notification, action: :needs_attention, actor: ctx.owner)
+
+      assert Enum.sort(Enum.map(open, & &1.id)) ==
+               Enum.sort([read_approval.id, unread_question.id])
+
+      assert [%{id: closed_id, close_reason: "dismissed"}] =
+               Ash.read!(Notification, action: :history, actor: ctx.owner)
+
+      assert closed_id == read_question.id
+      assert {:ok, 0} = dismiss.(ctx.owner)
+    end
+
     test "an open item can be marked unread; a closed one cannot", ctx do
       seen = Ash.update!(ctx.row, %{}, action: :mark_seen, actor: ctx.owner)
       unread = Ash.update!(seen, %{}, action: :mark_unread, actor: ctx.owner)
