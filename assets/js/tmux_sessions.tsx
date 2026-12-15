@@ -900,7 +900,7 @@ export function TmuxSessions() {
                           <span className="muted">
                             {session.app_session
                               ? "Unnamed"
-                              : "Not from the application"}
+                              : "Not created by minions"}
                           </span>
                         )}
                       </td>

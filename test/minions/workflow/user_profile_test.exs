@@ -54,11 +54,48 @@ defmodule Minions.UserProfileTest do
     end
   end
 
-  defp save_terminal_settings(actor, family, size) do
+  test "terminal cursor style and blink persist and reject unknown styles" do
+    user = Ash.Seed.seed!(Minions.Accounts.User, %{email: "terminal-cursor@example.test"})
+
+    assert user.terminal_cursor_style == :underline
+    assert user.terminal_cursor_blink
+
+    assert {:ok, %{cursor_style: :block, cursor_blink: false}} =
+             save_terminal_settings(user, "Menlo", 13, %{
+               terminal_cursor_style: "block",
+               terminal_cursor_blink: false
+             })
+
+    saved = Ash.get!(Minions.Accounts.User, user.id, authorize?: false)
+
+    assert {:ok, %{terminal_settings: %{cursor_style: :block, cursor_blink: false}}} =
+             Minions.Workflow.Actions.run(:user_session, %{}, saved)
+
+    assert {:ok, %{cursor_style: :bar}} =
+             save_terminal_settings(user, "Menlo", 13, %{terminal_cursor_style: "bar"})
+
+    for style <- ["beam", "", nil] do
+      assert {:error, _} =
+               save_terminal_settings(user, "Menlo", 13, %{terminal_cursor_style: style})
+    end
+
+    assert Ash.get!(Minions.Accounts.User, user.id, authorize?: false).terminal_cursor_style ==
+             :bar
+  end
+
+  defp save_terminal_settings(actor, family, size, cursor \\ %{}) do
     Minions.Workflow.Commands
     |> Ash.ActionInput.for_action(
       :update_terminal_settings,
-      %{terminal_font_family: family, terminal_font_size: size},
+      Map.merge(
+        %{
+          terminal_font_family: family,
+          terminal_font_size: size,
+          terminal_cursor_style: :underline,
+          terminal_cursor_blink: true
+        },
+        cursor
+      ),
       actor: actor
     )
     |> Ash.run_action()

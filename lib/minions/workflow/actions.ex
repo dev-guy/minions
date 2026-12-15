@@ -105,7 +105,9 @@ defmodule Minions.Workflow.Actions do
       Minions.Integrations.Linear.session(actor)
       |> Map.put(:terminal_settings, %{
         font_family: actor.terminal_font_family,
-        font_size: actor.terminal_font_size
+        font_size: actor.terminal_font_size,
+        cursor_style: actor.terminal_cursor_style,
+        cursor_blink: actor.terminal_cursor_blink
       })
     end)
   end

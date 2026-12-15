@@ -3,6 +3,8 @@ defmodule Minions.Agents.TerminalTest do
   alias Minions.Agents.{Runtime, Terminal}
 
   @moduletag skip: is_nil(System.find_executable("tmux"))
+  # tmux mode-style fg=#e5e7eb,bg=#264f78 (Runtime.attach_argv).
+  @selection_highlight "\e[38;2;229;231;235m\e[48;2;38;79;120m"
 
   setup do
     root = Path.join(System.tmp_dir!(), "minions-terminal-#{Ash.UUID.generate()}")
@@ -105,7 +107,7 @@ defmodule Minions.Agents.TerminalTest do
     assert_output("WRAPPED_")
     click = "\e[<0;3;3M\e[<0;3;3m"
     assert :ok = Terminal.input(terminal, click <> click)
-    assert_output("\e[30m\e[43m")
+    assert_output(@selection_highlight)
 
     {selection, 0} =
       Minions.LocalGit.Command.run(
@@ -200,7 +202,7 @@ defmodule Minions.Agents.TerminalTest do
              )
 
     assert :ok = Terminal.input(terminal, "\e[<0;2;5M\e[<32;2;28M")
-    assert_output("\e[30m\e[43m")
+    assert_output(@selection_highlight)
     assert :ok = Terminal.input(terminal, "\e[<0;2;28m")
     assert_output("\e[28;2H")
 

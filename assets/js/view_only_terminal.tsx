@@ -54,6 +54,11 @@ export function ViewOnlyTerminal({
       theme: {
         background: "#111827",
         foreground: "#e5e7eb",
+        // Match tmux's copy-mode mode-style (Runtime.attach_argv) so tmux and
+        // xterm selections look the same.
+        selectionBackground: "#264f78",
+        selectionForeground: "#e5e7eb",
+        selectionInactiveBackground: "#264f78",
         scrollbarSliderBackground: "#64748b80",
         scrollbarSliderHoverBackground: "#94a3b8b3",
         scrollbarSliderActiveBackground: "#cbd5e1cc",

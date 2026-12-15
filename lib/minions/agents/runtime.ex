@@ -551,7 +551,10 @@ defmodule Minions.Agents.Runtime do
       for {option, value} <- [
             {"pane-scrollbars", if(scrollbars?, do: "on", else: "off")},
             {"pane-scrollbars-position", "right"},
-            {"pane-scrollbars-style", "fg=#94a3b8,bg=#1e293b,width=1,pad=0"}
+            {"pane-scrollbars-style", "fg=#94a3b8,bg=#1e293b,width=1,pad=0"},
+            # tmux draws the copy-mode selection; its default bg=yellow is
+            # xterm.js's mustard ANSI yellow.
+            {"mode-style", "fg=#e5e7eb,bg=#264f78"}
           ],
           arg <- ["set-option", "-q", "-w", "-t", name, option, value, ";"],
           do: arg

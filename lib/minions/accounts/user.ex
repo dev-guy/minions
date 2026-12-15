@@ -46,7 +46,12 @@ defmodule Minions.Accounts.User do
     end
 
     update :update_terminal_settings do
-      accept [:terminal_font_family, :terminal_font_size]
+      accept [
+        :terminal_font_family,
+        :terminal_font_size,
+        :terminal_cursor_style,
+        :terminal_cursor_blink
+      ]
     end
 
     update :update_fullscreen do
@@ -127,6 +132,13 @@ defmodule Minions.Accounts.User do
       allow_nil?: false,
       default: 13,
       constraints: [min: 10, max: 32]
+
+    attribute :terminal_cursor_style, :atom,
+      allow_nil?: false,
+      default: :underline,
+      constraints: [one_of: [:block, :underline, :bar]]
+
+    attribute :terminal_cursor_blink, :boolean, allow_nil?: false, default: true
 
     # Whether each agent runs fullscreen instead of inline, where its output stays in
     # tmux history.
