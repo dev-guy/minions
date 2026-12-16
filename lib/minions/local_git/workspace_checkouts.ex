@@ -1,6 +1,7 @@
 defmodule Minions.LocalGit.WorkspaceCheckouts do
   @moduledoc "Browses and prepares ticket checkouts beneath enabled scan roots."
   import Minions.Workflow.Store
+  require Ash.Query
   alias Minions.LocalGit.{Command, Discovery, Paths}
   alias Minions.Workflow.{Repository, Reservation, Checkout}
 
@@ -29,11 +30,15 @@ defmodule Minions.LocalGit.WorkspaceCheckouts do
         match?({:ok, %{type: :directory}}, File.lstat(Path.join(path, name)))
       end)
       |> Enum.sort_by(&String.downcase/1)
-      |> Enum.map(&%{id: Path.join(path, &1), name: &1})
+      |> Enum.map(fn name ->
+        child = Path.join(path, name)
+        %{id: child, name: name, git_checkout: git_marker?(child)}
+      end)
 
     %{
       path: path,
       children: children,
+      inside_git_checkout: inside_git_checkout?(path),
       kind:
         cond do
           info -> "checkout"
@@ -79,8 +84,11 @@ defmodule Minions.LocalGit.WorkspaceCheckouts do
   def clone_into(parent, name, repository_id) do
     parent = directory!(parent)
 
-    if Command.git(parent, ["rev-parse", "--is-inside-work-tree"]) == {"true", 0},
+    if inside_git_checkout?(parent),
       do: fail("inside_checkout", "Choose a folder that isn't inside a Git checkout.")
+
+    if reserved_directory?(parent),
+      do: fail("checkout_reserved", "Choose a folder that is not reserved.")
 
     if is_nil(repository_id), do: fail("repository_required", "Choose a repository to clone.")
 
@@ -211,6 +219,26 @@ defmodule Minions.LocalGit.WorkspaceCheckouts do
       end)
 
     checkout
+  end
+
+  defp git_marker?(path) do
+    match?({:ok, _}, File.lstat(Path.join(path, ".git")))
+  end
+
+  defp inside_git_checkout?(path) do
+    git_marker?(path) ||
+      Command.git(path, ["rev-parse", "--is-inside-work-tree"]) == {"true", 0}
+  end
+
+  # True when `path` or one of its ancestors is reserved.
+  defp reserved_directory?(path) do
+    Reservation
+    |> Ash.Query.filter(is_nil(released_at))
+    |> Ash.Query.load(:checkout)
+    |> Ash.read!()
+    |> Enum.any?(fn %{checkout: %{path: reserved}} ->
+      path == reserved or String.starts_with?(path, reserved <> "/")
+    end)
   end
 
   defp directory!(path) do

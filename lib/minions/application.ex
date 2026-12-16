@@ -22,6 +22,7 @@ defmodule Minions.Application do
       {Registry, keys: :unique, name: Minions.AgentRegistry},
       {DynamicSupervisor, strategy: :one_for_one, name: Minions.AgentSupervisor},
       Minions.Agents.NotificationDrainer,
+      Minions.TerminalDrops,
       MinionsWeb.Endpoint,
       {AshAuthentication.Supervisor, [otp_app: :minions]}
     ]

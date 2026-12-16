@@ -139,6 +139,67 @@ defmodule Minions.WorkspaceCheckoutsTest do
     refute File.exists?(Path.join([repo, "nested", "clone"]))
   end
 
+  test "clone browsing detects Git markers even without a supported remote", %{root: root} do
+    repo = Path.join(root, "repo")
+    nested = Path.join(repo, "nested")
+    fake_worktree = Path.join(root, "worktree")
+    File.mkdir_p!(nested)
+    File.mkdir!(fake_worktree)
+    File.write!(Path.join(fake_worktree, ".git"), "gitdir: /does/not/exist")
+    {_, 0} = Command.run("git", ["init", "-q", repo])
+
+    assert %{inside_git_checkout: false, children: [first, second]} =
+             WorkspaceCheckouts.browse(root)
+
+    assert %{id: ^repo, git_checkout: true} = first
+    assert %{id: ^fake_worktree, git_checkout: true} = second
+    assert %{inside_git_checkout: true} = WorkspaceCheckouts.browse(nested)
+
+    assert_raise Minions.Workflow.Error, ~r/inside a Git checkout/, fn ->
+      WorkspaceCheckouts.clone_into(fake_worktree, "new-folder", nil)
+    end
+
+    refute File.exists?(Path.join(fake_worktree, "new-folder"))
+  end
+
+  test "a reserved plain directory and its subfolders cannot be clone parents", context do
+    path = Path.join(context.root, "reserved")
+    nested = Path.join(path, "nested")
+    File.mkdir!(path)
+    directory = WorkspaceCheckouts.add(path)
+
+    repository =
+      Store.create(Repository, %{
+        name: "example/picker",
+        remote: "https://github.com/example/picker.git"
+      })
+
+    work_item =
+      Store.create(WorkItem, %{ticket_id: context.ticket.id, repository_id: repository.id})
+
+    Store.create(Reservation, %{work_item_id: work_item.id, checkout_id: directory.id})
+
+    assert {:error, %{code: "checkout_reserved"}} =
+             Actions.run(
+               :clone_workspace_checkout,
+               %{parent: path, name: "clone", repository_id: repository.id},
+               context.actor
+             )
+
+    assert File.ls!(path) == []
+
+    File.mkdir!(nested)
+
+    assert {:error, %{code: "checkout_reserved"}} =
+             Actions.run(
+               :clone_workspace_checkout,
+               %{parent: nested, name: "clone", repository_id: repository.id},
+               context.actor
+             )
+
+    assert File.ls!(nested) == []
+  end
+
   test "root boundaries reject traversal, symlink escapes and disabled roots", %{root: root} do
     File.ln_s!(Path.dirname(root), Path.join(root, "escape"))
 

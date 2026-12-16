@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useState } from "react";
+import { fuzzyMatch, fuzzyRank } from "./fuzzy_match";
 
 export type WorkspaceFilterProps = {
   field: string;
@@ -189,6 +190,218 @@ export function WorkspaceSelectFilter({
           onClear={() => onChange("")}
           idPrefix={idPrefix}
         />
+      </div>
+    </div>
+  );
+}
+
+// A labelled dropdown of checkboxes; none checked shows everything. The
+// selection keeps the options' order so it doesn't depend on clicks.
+export function WorkspaceMultiSelectFilter({
+  field,
+  label,
+  value,
+  onChange,
+  options,
+  idPrefix = "workspace",
+}: {
+  field: string;
+  label: string;
+  value: string[];
+  onChange: (value: string[]) => void;
+  options: { value: string; label: string }[];
+  idPrefix?: string;
+}) {
+  const id = `${idPrefix}-${field}`;
+  const summary =
+    value.length === 0
+      ? "Any"
+      : value.length === 1
+        ? (options.find((option) => option.value === value[0])?.label ??
+          value[0])
+        : `${value.length} selected`;
+  return (
+    <div className="workspace-filter-field">
+      <span className="workspace-filter-label" id={`${id}-label`}>
+        {label}
+      </span>
+      <div className="workspace-filter-control">
+        <details
+          id={`${id}-filter`}
+          className="ticket-search-filter workspace-status-filter"
+        >
+          <summary
+            id={`${id}-filter-toggle`}
+            aria-labelledby={`${id}-label ${id}-filter-toggle`}
+          >
+            <span className={value.length ? undefined : "muted"}>
+              {summary}
+            </span>
+          </summary>
+          <div className="ticket-search-filter-menu">
+            <div
+              className="ticket-search-filter-options"
+              role="group"
+              aria-labelledby={`${id}-label`}
+            >
+              {options.map((option) => (
+                <label key={option.value}>
+                  <input
+                    id={`${id}-${option.value.replace(/[^A-Za-z0-9_-]/g, "-")}`}
+                    type="checkbox"
+                    checked={value.includes(option.value)}
+                    onChange={(event) =>
+                      onChange(
+                        options
+                          .map((o) => o.value)
+                          .filter((o) =>
+                            o === option.value
+                              ? event.target.checked
+                              : value.includes(o),
+                          ),
+                      )
+                    }
+                  />
+                  <span>{option.label}</span>
+                </label>
+              ))}
+            </div>
+            <button
+              id={`clear-${id}-filter`}
+              type="button"
+              className="quiet small"
+              disabled={!value.length}
+              onClick={() => onChange([])}
+            >
+              Clear {label.toLowerCase()}
+            </button>
+          </div>
+        </details>
+      </div>
+    </div>
+  );
+}
+
+// Shows `text` with the characters matching `query` emphasized.
+function Highlighted({ text, query }: { text: string; query: string }) {
+  const indexes = new Set(fuzzyMatch(text, query) ?? []);
+  return (
+    <>
+      {[...text].map((char, index) =>
+        indexes.has(index) ? <mark key={index}>{char}</mark> : char,
+      )}
+    </>
+  );
+}
+
+// A text filter that suggests known names. Typing narrows the suggestions
+// fuzzily (characters in order); the typed text filters too.
+export function WorkspaceComboboxFilter({
+  field,
+  label,
+  value,
+  onChange,
+  options,
+  idPrefix = "workspace",
+}: WorkspaceFilterProps & { options: string[]; idPrefix?: string }) {
+  const id = `${idPrefix}-${field}-filter`;
+  const listId = `${id}-options`;
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const matches = fuzzyRank([...new Set(options)], value);
+  const expanded = open && matches.length > 0;
+  const choose = (option: string) => {
+    onChange(option);
+    setOpen(false);
+    setActive(-1);
+  };
+  const move = (step: number) => {
+    setOpen(true);
+    setActive((current) => {
+      const next = (current + step + matches.length + 1) % (matches.length + 1);
+      // The extra slot past the last option returns focus to the typed text.
+      const index = next === matches.length ? -1 : next;
+      if (index >= 0)
+        document
+          .getElementById(`${listId}-${index}`)
+          ?.scrollIntoView({ block: "nearest" });
+      return index;
+    });
+  };
+  return (
+    <div className="workspace-filter-field">
+      <label className="workspace-filter-label" htmlFor={id}>
+        {label}
+      </label>
+      <div className="workspace-filter-control">
+        <input
+          id={id}
+          type="search"
+          role="combobox"
+          autoComplete="off"
+          aria-autocomplete="list"
+          aria-expanded={expanded}
+          aria-controls={listId}
+          aria-activedescendant={
+            expanded && active >= 0 ? `${listId}-${active}` : undefined
+          }
+          value={value}
+          onChange={(event) => {
+            onChange(event.target.value);
+            setOpen(true);
+            setActive(-1);
+          }}
+          onFocus={() => setOpen(true)}
+          onClick={() => setOpen(true)}
+          onBlur={() => {
+            setOpen(false);
+            setActive(-1);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              move(event.key === "ArrowDown" ? 1 : -1);
+            } else if (event.key === "Enter" && expanded && active >= 0) {
+              event.preventDefault();
+              choose(matches[active]);
+            } else if (event.key === "Escape" && expanded) {
+              // The first Escape closes the list; the next clears the text.
+              event.preventDefault();
+              setOpen(false);
+              setActive(-1);
+            }
+          }}
+        />
+        <WorkspaceFilterClear
+          field={field}
+          label={label.toLowerCase()}
+          value={value}
+          onClear={() => onChange("")}
+          idPrefix={idPrefix}
+        />
+        {expanded && (
+          <ul
+            id={listId}
+            role="listbox"
+            aria-label={`${label} suggestions`}
+            className="workspace-combobox-options"
+          >
+            {matches.map((option, index) => (
+              <li
+                key={option}
+                id={`${listId}-${index}`}
+                role="option"
+                aria-selected={index === active}
+                // Keeps focus in the input so blur doesn't close the list first.
+                onMouseDown={(event) => event.preventDefault()}
+                onMouseMove={() => setActive(index)}
+                onClick={() => choose(option)}
+              >
+                <Highlighted text={option} query={value} />
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );

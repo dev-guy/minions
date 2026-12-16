@@ -87,6 +87,11 @@ checkout for a ticket fetches `main`, fast-forwards it, and switches to a new
 branch named after the ticket. It won't prepare a checkout that has
 uncommitted changes.
 
+When you [drop a file from Finder on a terminal](#how-minions-uses-tmux),
+minions saves a copy in a private `minions-drops` folder in the system's
+temporary folder, and deletes copies older than a day. Those are the only files
+it deletes.
+
 Outside your checkouts, minions changes one thing, and only when you ask.
 **Connect to the inbox** on Antigravity's row in **Settings → Harnesses**
 adds a `minions-inbox` entry to `~/.gemini/config/hooks.json`, because
@@ -171,7 +176,7 @@ checks, approvals and PR assessment on one card.
 
 ![A Workspace card: ticket, workflow status, repository, branch, pull request, checks, approvals and PR assessment](images/workspace-cards.webp)
 
-**Tickets** shows the tickets you track, with counts at the top. The eye icon in
+**Tickets → Tracked** shows the tickets you track, with counts at the top. The eye icon in
 the Description column opens the ticket description.
 
 ![The Tickets page: tracked tickets with their status, assignee and checkout](images/tickets.webp)
@@ -503,6 +508,21 @@ handles the click: programs that use the mouse get it, otherwise tmux opens its
 pane menu (hold the button, move to an item, release). Alt+right-click always
 opens the menu. It offers split, zoom, float, copy line and more; **Kill** and
 **Respawn** act immediately, without asking.
+
+**Dropping files** on a terminal you control pastes their paths at the prompt,
+quoted for the shell, instead of the browser opening them. A dashed outline
+shows where to drop.
+
+- From an app that shares file locations, such as VS Code's file explorer, you
+  get each file's real path.
+- From Finder, browsers hide where the file lives, so minions saves a copy and
+  pastes the copy's path. The status bar says so. This suits screenshots and
+  logs for the agent to read; to point the agent at a file in your project,
+  select it in Finder and press ⌥⌘C to copy its real path, then paste that.
+  Copies older than a day are deleted, checked when minions starts and every
+  hour.
+- A folder dropped from Finder can't be copied, so nothing is pasted; use ⌥⌘C.
+- On a view-only terminal, take control first.
 
 ## GitHub identities
 
@@ -1038,7 +1058,13 @@ background. Saving one tab's intervals leaves the others as they were.
 ## Typical workflow
 
 1. Find a ticket under **Tickets** and choose **Track ticket**.
-2. Reserve a free checkout for it, then prepare its branch.
+2. Choose **Choose a repository or checkout** on its row. Pick the repository,
+   then reserve one of its free checkouts or clone it into a new folder. To
+   clone, pick a parent folder and name the new folder; folders inside Git
+   checkouts and reserved folders aren't offered as parents. If you haven't
+   added a directory or minions hasn't found a repository yet, the dialog
+   offers **Add directory** and **Scan directories**. Then prepare the
+   checkout's branch.
 3. From the checkout's **New session** menu, start one of your
    [skills](#skills) or a plain agent session.
 4. Watch and steer the agent in the browser terminal. Take control when you
@@ -1052,6 +1078,14 @@ background. Saving one tab's intervals leaves the others as they were.
 
 - **Filters are remembered** in your browser. If a list looks short, look for
   the "N filters" chip and click its ⓧ to clear them.
+- **Some filters take several values.** Repository (on Workspace, Checkouts
+  and Pull Requests), Workflow status, and Cycle on **Tickets → Tracked** open
+  a list of checkboxes; check several to see rows matching any of them. Cycle
+  includes **No cycle**.
+- **The Checkout filter suggests names.** Type a few letters in order to narrow
+  it: `cpm` finds `ciitizen-patient-manager`. Use the arrow keys and **Enter**,
+  or click, to pick one; picking a name shows only that checkout. **Esc** closes
+  the list, and pressing it again clears the text.
 - **Skills are configurable.** In **Settings → Skills** each skill gets a
   command, launch-form fields, an arguments template and sample prompts. On the
   launch form, **Add** copies a sample prompt into Additional instructions.
@@ -1302,6 +1336,10 @@ documents and sample prompts.
   answered. See [Approving the hooks](#approving-the-hooks).
 - **Sessions end on restart.** Restarting the machine kills tmux, so running
   agent sessions are marked interrupted and must be started again.
+- **Files dropped from Finder become copies.** The terminal gets the path of a
+  copy in the temporary folder, not the original, and a file over about 8 MB
+  is refused. Folders can't be dropped from Finder. See
+  [How minions uses tmux](#how-minions-uses-tmux).
 - **The encryption key is not recoverable.** Losing `.local/vault.key` makes
   saved Jira and Linear credentials unreadable. Each user has to reconnect.
 

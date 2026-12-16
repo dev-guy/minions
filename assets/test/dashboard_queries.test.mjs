@@ -128,13 +128,13 @@ test("ticket filters and sorting have independent cache entries and reach the se
   for (const ticketOptions of [
     {
       linearStatus: "Todo",
-      cycle: "Cycle 15",
+      cycles: ["Cycle 15"],
       archived: false,
       sort: ["assignee"],
     },
     {
       linearStatus: "Done",
-      cycle: "__none__",
+      cycles: ["__none__", "Release"],
       archived: true,
       sort: ["-cycle", "identifier"],
     },

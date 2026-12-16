@@ -172,15 +172,17 @@ defmodule Minions.TicketPaginationTest do
       })
     end
 
-    assert %{count: 31} = page(%{cycle: ""}, 0)
-    assert %{count: 29, more?: true} = page(%{cycle: "Cycle 15"}, 0)
-    assert %{results: remaining} = page(%{cycle: "Cycle 15"}, 25)
+    assert %{count: 31} = page(%{cycles: []}, 0)
+    assert %{count: 29, more?: true} = page(%{cycles: ["Cycle 15"]}, 0)
+    assert %{results: remaining} = page(%{cycles: ["Cycle 15"]}, 25)
     assert length(remaining) == 4
-    assert %{count: 1} = page(%{cycle: "Release", archived: true, linear_status: "Todo"}, 0)
-    assert %{count: 0} = page(%{cycle: "Release", archived: false}, 0)
-    assert %{count: 1, results: [without_cycle]} = page(%{cycle: "__none__"}, 0)
+    assert %{count: 1} = page(%{cycles: ["Release"], archived: true, linear_status: "Todo"}, 0)
+    assert %{count: 0} = page(%{cycles: ["Release"], archived: false}, 0)
+    assert %{count: 1, results: [without_cycle]} = page(%{cycles: ["__none__"]}, 0)
     assert is_nil(without_cycle.cycle)
-    assert %{count: 0} = page(%{cycle: "Unknown cycle"}, 0)
+    assert %{count: 0} = page(%{cycles: ["Unknown cycle"]}, 0)
+    assert %{count: 30} = page(%{cycles: ["Cycle 15", "Release"]}, 0)
+    assert %{count: 2} = page(%{cycles: ["Release", "__none__"]}, 0)
     options = Ticket |> Ash.Query.for_read(:cycle_options) |> Ash.read!()
     assert Enum.map(options, & &1.cycle) == ["Cycle 15", "Release", nil]
 

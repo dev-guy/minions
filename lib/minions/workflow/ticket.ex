@@ -50,7 +50,8 @@ defmodule Minions.Workflow.Ticket do
       argument :identifier, :string, default: ""
       argument :workflow_status, :string, default: ""
 
-      argument :cycle, :string, default: ""
+      # Matches any listed cycle; "__none__" matches tickets without one.
+      argument :cycles, {:array, :string}, default: [], constraints: [max_length: 50]
       argument :linear_status, :string, default: ""
       argument :archived, :boolean, allow_nil?: true
       # True keeps tickets with an active reservation; false keeps those without.
@@ -136,10 +137,10 @@ defmodule Minions.Workflow.Ticket do
         archived = Ash.Query.get_argument(query, :archived)
 
         query =
-          case Ash.Query.get_argument(query, :cycle) || "" do
-            "" -> query
-            "__none__" -> Ash.Query.filter(query, is_nil(cycle))
-            value -> Ash.Query.filter(query, cycle == ^value)
+          case Enum.split_with(Ash.Query.get_argument(query, :cycles) || [], &(&1 == "__none__")) do
+            {[], []} -> query
+            {[], cycles} -> Ash.Query.filter(query, cycle in ^cycles)
+            {_, cycles} -> Ash.Query.filter(query, is_nil(cycle) or cycle in ^cycles)
           end
 
         query =
