@@ -56,6 +56,8 @@ defmodule Minions.Workflow.Document do
 
     update :change_type do
       accept [:type]
+      # The function change registers a post-commit broadcast.
+      require_atomic? false
 
       change fn changeset, _context ->
         broadcast_after_commit(changeset, "changed", &%{documentId: &1.id})

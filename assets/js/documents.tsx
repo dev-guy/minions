@@ -20,8 +20,9 @@ import { BlockEmbed } from "quill/blots/block";
 import { addDays, parse } from "date-fns";
 import { formatDate, formatDateTime } from "./dates";
 import { headers, rpc, unwrap } from "./api";
-import { ticketUrlPrefix } from "./linear_workspace";
-import { ticketUrl } from "./ticket_link";
+import { ticketUrlPrefix, ticketSystems } from "./linear_workspace";
+import { legacyLinearTicketIdentifier } from "./ticket_reference";
+import { documentLinkChanges, linkPastedUrls } from "./document_ticket_links";
 import { JumpToFilters } from "./jump_to_filters";
 import { FilterCountChip } from "./filter_count_chip";
 import { RowCount } from "./row_count";
@@ -90,6 +91,7 @@ const FORMATS = [
   "strike",
   "list",
   "blockquote",
+  "code",
   "code-block",
   "link",
   "image",
@@ -205,10 +207,6 @@ const AUTOSAVE_DELAY = 1_000;
 const AUTOSAVE_MAX_WAIT = 3_000;
 // Saves after a version is this old start a new version instead of updating it.
 const VERSION_INTERVAL = 30_000;
-const TICKET = /\b[A-Z]{2,}-\d+\b/g;
-// Web addresses in plain text; trailing punctuation stays outside the link.
-const URL_PATTERN = /\bhttps?:\/\/[^\s<>"]*[^\s<>"'.,;:!?)\]}]/g;
-
 const today = () => formatDate(new Date());
 const timestamp = (iso: string) => formatDateTime(iso);
 const sameDraft = (a: Draft, b: Draft) =>
@@ -254,118 +252,27 @@ async function createRevision(
   )) as Revision;
 }
 
-// The editor's text with each embed, such as an image or a line, as a
-// space, so match positions are document positions. Quill's getText()
-// leaves embeds out, which shifts every position after one.
-const editorText = (quill: Quill) =>
-  quill
-    .getContents()
-    .ops.map((op) => (typeof op.insert === "string" ? op.insert : " "))
-    .join("");
-
-// Links ticket IDs like CORE-1234 to Linear, and unlinks IDs edited since.
-// Skips the ID the cursor touches, so typing one isn't interrupted.
-// Returns whether anything changed.
-function linkTickets(quill: Quill, caret: number | null = null) {
-  const prefix = ticketUrlPrefix();
-  if (!prefix) return false;
-  const touches = (start: number, end: number) =>
-    caret != null && caret >= start && caret <= end;
-  let changed = false;
-  let index = 0;
-  for (const op of quill.getContents().ops) {
-    const text = typeof op.insert === "string" ? op.insert : " ";
-    const link = op.attributes?.link;
-    if (
-      typeof link === "string" &&
-      link.startsWith(prefix) &&
-      // An ID, or a piece of one: digits left over from an edited ID.
-      /[A-Z]{2,}-\d|^[\s\d-]+$/.test(text) &&
-      text !== decodeURIComponent(link.slice(prefix.length)) &&
-      !touches(index, index + text.length)
-    ) {
-      quill.formatText(index, text.length, "link", false, "silent");
-      changed = true;
-    }
-    index += text.length;
-  }
-  const text = editorText(quill);
-  // IDs inside a web address, like a Linear URL's, stay part of its link.
-  const urls = [...text.matchAll(URL_PATTERN)].map(
-    (url) => [url.index, url.index + url[0].length] as const,
-  );
-  for (const match of text.matchAll(TICKET)) {
-    const url = ticketUrl({ identifier: match[0] });
-    const end = match.index + match[0].length;
-    if (urls.some(([start, stop]) => match.index >= start && end <= stop))
-      continue;
-    if (
-      quill.getFormat(match.index, match[0].length).link !== url &&
-      !touches(match.index, end)
-    ) {
-      quill.formatText(match.index, match[0].length, "link", url, "silent");
-      changed = true;
-    }
-  }
-  return changed;
-}
-
-// Links bare web addresses, skipping the one the cursor touches so typing one
-// isn't interrupted. Returns whether anything changed.
-function linkUrls(quill: Quill, caret: number | null = null) {
-  let changed = false;
-  for (const match of editorText(quill).matchAll(URL_PATTERN)) {
-    const end = match.index + match[0].length;
-    if (caret != null && caret >= match.index && caret <= end) continue;
-    if (quill.getFormat(match.index, match[0].length).link) continue;
-    quill.formatText(match.index, match[0].length, "link", match[0], "silent");
-    changed = true;
-  }
-  return changed;
-}
-
-// Links the web addresses in pasted plain text.
-function linkPastedUrls(_node: Node, delta: Delta) {
-  const linked = new Delta();
-  for (const op of delta.ops) {
-    if (typeof op.insert !== "string" || op.attributes?.link) {
-      linked.push(op);
-      continue;
-    }
-    let last = 0;
-    for (const match of op.insert.matchAll(URL_PATTERN)) {
-      if (match.index > last)
-        linked.insert(op.insert.slice(last, match.index), op.attributes);
-      linked.insert(match[0], { ...op.attributes, link: match[0] });
-      last = match.index + match[0].length;
-    }
-    if (last < op.insert.length)
-      linked.insert(op.insert.slice(last), op.attributes);
-  }
-  return linked;
-}
-
 // Ticket links in the editor, with the identifier each points to.
 function ticketAnchors(root: HTMLElement) {
   const prefix = ticketUrlPrefix();
   if (!prefix) return [];
-  return [
-    ...root.querySelectorAll<HTMLAnchorElement>(`a[href^="${prefix}"]`),
-  ].map(
-    (anchor) =>
-      [
-        anchor,
-        // Linear URLs may add a title slug, query or fragment after the ID.
-        decodeURIComponent(
-          anchor.getAttribute("href")!.slice(prefix.length).split(/[/?#]/)[0],
-        ),
-      ] as const,
+  return [...root.querySelectorAll<HTMLAnchorElement>("a[href]")].flatMap(
+    (anchor) => {
+      const identifier = legacyLinearTicketIdentifier(
+        anchor.getAttribute("href")!,
+        prefix,
+      );
+      return identifier ? [[anchor, identifier] as const] : [];
+    },
   );
 }
 
 // Labels each ticket link "ID: Title" for the hover tooltip.
-function showTicketTitles(root: HTMLElement, titles: Record<string, string>) {
-  for (const [anchor, identifier] of ticketAnchors(root)) {
+function showTicketTitles(
+  anchors: ReturnType<typeof ticketAnchors>,
+  titles: Record<string, string>,
+) {
+  for (const [anchor, identifier] of anchors) {
     const title = titles[identifier];
     const label = title && `${identifier}: ${title}`;
     if (label && anchor.dataset.tooltip !== label) {
@@ -1956,7 +1863,7 @@ function RichText({
 
   useEffect(() => {
     if (editor.current && titles.data)
-      showTicketTitles(editor.current.root, titles.data);
+      showTicketTitles(ticketAnchors(editor.current.root), titles.data);
   }, [titles.data]);
 
   useEffect(() => {
@@ -2043,7 +1950,6 @@ function RichText({
     quill.root.setAttribute("aria-multiline", "true");
     quill.root.setAttribute("aria-label", label);
     if (!editable) quill.root.setAttribute("aria-readonly", "true");
-    quill.clipboard.addMatcher(Node.TEXT_NODE, linkPastedUrls);
     // One notice per paste, however many images it left out.
     let leftOut = 0;
     quill.clipboard.addMatcher("IMG", (_node, delta) =>
@@ -2055,17 +1961,36 @@ function RichText({
           });
       }),
     );
+    // Plain text bypasses Quill's HTML matchers. Convert first so we also
+    // preserve image filtering, existing anchors and the active formatting.
+    const convert = quill.clipboard.convert.bind(quill.clipboard);
+    quill.clipboard.convert = (value, formats) => {
+      const pasted = convert(value, formats);
+      return new Delta(linkPastedUrls(pasted.ops));
+    };
+    const applyLinks = (caret?: number | null) => {
+      const changes = documentLinkChanges(
+        quill.getContents(),
+        ticketUrlPrefix(),
+        caret,
+        ticketSystems(),
+      );
+      if (!changes.length) return false;
+      quill.updateContents(new Delta(changes), "silent");
+      return true;
+    };
     quill.setContents(initial as Parameters<Quill["setContents"]>[0], "silent");
-    linkTickets(quill);
+    applyLinks();
     // Asks for the titles of any new ticket IDs and PRs and labels the links.
     const syncTickets = () => {
-      const ids = [...new Set(ticketAnchors(quill.root).map(([, id]) => id))]
+      const anchors = ticketAnchors(quill.root);
+      const ids = [...new Set(anchors.map(([, id]) => id))]
         .sort()
         .slice(0, 100);
       setTicketIds((current) =>
         current.join() === ids.join() ? current : ids,
       );
-      showTicketTitles(quill.root, titlesRef.current);
+      showTicketTitles(anchors, titlesRef.current);
       const urls = [
         ...new Set(pullRequestAnchors(quill.root).map(([, url]) => url)),
       ]
@@ -2085,9 +2010,7 @@ function RichText({
       window.clearTimeout(linkTimer);
       linkTimer = window.setTimeout(() => {
         const caret = quill.getSelection()?.index ?? null;
-        const linkedUrls = linkUrls(quill, caret);
-        if (linkTickets(quill, caret) || linkedUrls)
-          changeHandler.current?.(snapshot());
+        if (applyLinks(caret)) changeHandler.current?.(snapshot());
         syncTickets();
       });
     };

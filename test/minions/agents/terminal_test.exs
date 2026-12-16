@@ -61,7 +61,7 @@ defmodule Minions.Agents.TerminalTest do
     System.put_env("CODEX_MINIONS_TEST_IDENTITY", "dashboard")
     Application.put_env(:minions, :agent_executables, %{"codex" => binary})
     id = Ash.UUID.generate()
-    session = %{id: id, tmux_name: "test-agent-#{id}"}
+    session = %{id: id, tmux_name: "test-agent-#{id}", inserted_at: DateTime.utc_now()}
 
     run = %{
       agent: "codex",

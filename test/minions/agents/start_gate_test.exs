@@ -22,7 +22,7 @@ defmodule Minions.Agents.StartGateTest do
     Application.put_env(:minions, :agent_executables, %{"codex" => binary})
     Application.put_env(:minions, :agent_start_timeout_ms, 30_000)
     id = Ash.UUID.generate()
-    session = %{id: id, tmux_name: "test-agent-#{id}"}
+    session = %{id: id, tmux_name: "test-agent-#{id}", inserted_at: DateTime.utc_now()}
 
     on_exit(fn ->
       Runtime.stop(session.tmux_name)

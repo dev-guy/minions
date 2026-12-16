@@ -2,7 +2,7 @@ defmodule Minions.Integrations.Linear do
   require Ash.Query
   require Logger
   import Minions.Workflow.Store
-  alias Minions.Workflow.{Credential, Ticket, Integration, LinearConnection}
+  alias Minions.Workflow.{Credential, Ticket, Integration, LinearConnection, TicketSystem}
 
   def configure(client_id, client_secret) do
     if String.trim(client_id) == "" or String.trim(client_secret) == "",
@@ -24,10 +24,7 @@ defmodule Minions.Integrations.Linear do
 
   @doc "The saved Linear workspace slug, or nil."
   def workspace do
-    case find(Integration, name: "linear") do
-      %{workspace: workspace} -> workspace
-      nil -> nil
-    end
+    get(TicketSystem, TicketSystem.linear_id()).scope
   end
 
   @doc """
@@ -39,6 +36,7 @@ defmodule Minions.Integrations.Linear do
 
     {:ok, _} =
       transaction(fn ->
+        TicketSystem |> get(TicketSystem.linear_id()) |> update(%{scope: workspace})
         upsert(Integration, [name: "linear"], %{name: "linear", workspace: workspace})
       end)
 
@@ -171,6 +169,9 @@ defmodule Minions.Integrations.Linear do
   end
 
   defp credentials(user) do
+    unless get(TicketSystem, TicketSystem.linear_id()).enabled,
+      do: fail("disabled_system", "Linear is disabled in Settings → Tickets.")
+
     {:ok, result} =
       transaction(fn ->
         connection =
@@ -430,7 +431,12 @@ defmodule Minions.Integrations.Linear do
 
         issue_filter =
           if source == "tracked" do
-            ids = Ticket |> Ash.read!() |> Enum.map(& &1.linear_id)
+            ids =
+              Ticket
+              |> Ash.Query.filter(not is_nil(linear_id))
+              |> Ash.read!()
+              |> Enum.map(& &1.linear_id)
+
             Map.put(issue_filter, :id, %{in: ids})
           else
             issue_filter
@@ -455,6 +461,7 @@ defmodule Minions.Integrations.Linear do
         query =
           Ticket
           |> Ash.Query.for_read(:list)
+          |> Ash.Query.filter(^source == "auto" or ticket_system_id == ^TicketSystem.linear_id())
           |> Ash.Query.filter(
             contains(string_downcase(identifier), ^String.downcase(term)) or
               contains(string_downcase(title), ^String.downcase(term))
@@ -476,7 +483,7 @@ defmodule Minions.Integrations.Linear do
             "nodes" =>
               Enum.map(page.results, fn ticket ->
                 %{
-                  "id" => ticket.linear_id,
+                  "id" => ticket.linear_id || ticket.id,
                   "trackedTicketId" => ticket.id,
                   "trackedArchived" => ticket.archived,
                   "identifier" => ticket.identifier,
@@ -595,6 +602,10 @@ defmodule Minions.Integrations.Linear do
 
   def refresh_ticket(user, ticket_id) do
     ticket = get(Ticket, ticket_id)
+
+    if ticket.ticket_system_id != TicketSystem.linear_id(),
+      do: fail("wrong_system", "Choose a Linear ticket.")
+
     issue = fetch_issue(user, ticket.linear_id)
 
     if issue["id"] != ticket.linear_id,
@@ -614,7 +625,9 @@ defmodule Minions.Integrations.Linear do
 
     saved =
       Ticket
-      |> Ash.Query.filter(identifier in ^identifiers)
+      |> Ash.Query.filter(
+        ticket_system_id == ^TicketSystem.linear_id() and identifier in ^identifiers
+      )
       |> Ash.Query.select([:identifier, :title])
       |> Ash.read!()
       |> Map.new(&{&1.identifier, &1.title})

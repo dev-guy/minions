@@ -194,7 +194,14 @@ defmodule Minions.Workflow.Ticket do
 
   attributes do
     uuid_primary_key :id
-    attribute :linear_id, :string, public?: true, allow_nil?: false
+
+    attribute :ticket_system_id, :uuid,
+      public?: true,
+      allow_nil?: false,
+      default: Minions.Workflow.TicketSystem.linear_id()
+
+    attribute :external_id, :string, public?: true
+    attribute :linear_id, :string, public?: true
     attribute :identifier, :string, public?: true, allow_nil?: false
     # Derived from identifier ("CORE-1234" is team CORE, number 1234), so ticket
     # IDs sort by team and then numerically.
@@ -218,6 +225,12 @@ defmodule Minions.Workflow.Ticket do
   end
 
   relationships do
+    belongs_to :ticket_system, Minions.Workflow.TicketSystem do
+      define_attribute? false
+      allow_nil? false
+      public? true
+    end
+
     has_many :work_items, Minions.Workflow.WorkItem, destination_attribute: :ticket_id
 
     many_to_many :additional_work_items, Minions.Workflow.WorkItem do
@@ -261,6 +274,7 @@ defmodule Minions.Workflow.Ticket do
 
   identities do
     identity :linear_id, [:linear_id]
+    identity :provider_issue, [:ticket_system_id, :external_id]
     identity :identifier, [:identifier]
   end
 end

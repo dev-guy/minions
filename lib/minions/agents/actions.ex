@@ -200,10 +200,15 @@ defmodule Minions.Agents.Actions do
   @output_active_seconds 6
 
   defp execute("workspace_sessions", _, actor) do
-    active = Runtime.recent_output(@output_active_seconds)
-    mark = &Map.put(&1, :output_active, MapSet.member?(active, &1.tmux_name))
-
     snapshot = Map.put(execute("list", %{}, actor), :terminals, Shells.list(actor.id))
+
+    # A workspace with only history can be listed before tmux is installed.
+    active =
+      if snapshot.terminals != [] or Enum.any?(snapshot.runs, &(not &1.closed)),
+        do: Runtime.recent_output(@output_active_seconds),
+        else: MapSet.new()
+
+    mark = &Map.put(&1, :output_active, MapSet.member?(active, &1.tmux_name))
 
     %{
       snapshot

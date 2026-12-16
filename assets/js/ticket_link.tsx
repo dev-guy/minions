@@ -1,24 +1,37 @@
 import React from "react";
 import { ExternalLink } from "./external_link";
 import { LinkIcon } from "./link_icons";
-import { ticketUrlPrefix } from "./linear_workspace";
+import { ticketUrlPrefix, ticketSystems } from "./linear_workspace";
+import {
+  ticketJumpLabel,
+  webUrl,
+  scopedTicketUrl,
+  systemTicketUrl,
+  type TicketSystem,
+} from "./ticket_reference";
 import { followLink, ticketRowPath } from "./routes";
 
 export type TicketLinkTicket = {
   identifier: string;
   url?: string | null;
   title?: string | null;
+  ticketSystem?: TicketSystem | null;
 };
 
 export function ticketUrl(ticket: TicketLinkTicket) {
-  if (ticket.url) return ticket.url;
+  if (ticket.ticketSystem)
+    return systemTicketUrl(ticket.ticketSystem, ticket.identifier, ticket.url);
+  if (ticket.url) return webUrl(ticket.url) ? ticket.url : null;
+  if (/[\/#]/.test(ticket.identifier))
+    return scopedTicketUrl(ticketSystems(), ticket.identifier);
+  if (!/^[A-Z][A-Z0-9]*-\d+$/.test(ticket.identifier)) return null;
   const prefix = ticketUrlPrefix();
   return prefix && prefix + encodeURIComponent(ticket.identifier);
 }
 
 // A ticket link with "ID: Title" on hover. The ID opens the ticket's row in
-// the Tickets table, or `to` (false: Linear only); the ↗ opens it in Linear.
-// With `icon`, the Linear mark leads the ID inside the link.
+// the Tickets table, or `to` (false: external only); the ↗ opens its provider.
+// With `icon`, a ticket glyph leads the ID inside the link.
 export function TicketLink({
   ticket,
   icon = false,
@@ -55,7 +68,7 @@ export function TicketLink({
     <ExternalLink
       href={href}
       appHref={to || undefined}
-      jumpLabel="Open in Linear"
+      jumpLabel={ticketJumpLabel(href)}
       tooltip={tooltip}
       copyLabel={`Copy ${ticket.identifier} link`}
       copyTooltip="Copy ticket link"

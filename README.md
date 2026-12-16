@@ -15,50 +15,92 @@ it, its architecture, and security recommendations.**
 
 ## Run locally
 
-You need Elixir with Erlang/OTP, Node.js, PostgreSQL 16+, Git, the GitHub CLI,
-tmux, and at least one of Claude Code, Codex CLI or the Antigravity CLI
-(`agy`). `mix setup` also compiles a terminal helper, which needs `make`, a
-C++17 compiler and a `SHELL` environment variable.
+You need Elixir with Erlang/OTP, Node.js with npm, PostgreSQL 16+, Git, the
+GitHub CLI, tmux 3.6+, and at least one of Claude Code, Codex CLI or the
+Antigravity CLI (`agy`). Building the terminal helper requires `make`, a
+C++17 compiler, and a `SHELL` environment variable.
 
-Export `REBUILD_ERLEXEC=1` in your shell profile before the first build.
-Without it, the erlexec dependency downloads its terminal helper from
-erlexec's latest GitHub release instead of compiling the version in
-`mix.lock`. That helper can speak a different protocol, which crashes every
-browser terminal with `invalid external representation of a term`. The
-download can happen whenever erlexec compiles, including `mix test`, and the
-dev and test builds share the helper. To repair a checkout that already
-downloaded it:
+**Install tmux 3.6 or newer** on the machine running Phoenix. Use
+`brew install tmux` on macOS with Homebrew or `sudo apt install tmux` on
+Debian or Ubuntu. If your package manager offers an older version, follow
+the [tmux installation guide](https://github.com/tmux/tmux/wiki/Installing).
+
+Verify the executable and version in the same shell you use to start Phoenix.
 
 ```sh
-rm deps/erlexec/priv/exec-port
-REBUILD_ERLEXEC=1 mix deps.compile erlexec --force
+command -v tmux
+tmux -V
 ```
 
-Then restart the server.
+If Phoenix is already running, restart it from that shell so it picks up
+the updated `PATH`.
 
-1. Create a PostgreSQL login that owns the `minions_dev` and `minions_test`
-   databases and must authenticate with a password (`scram-sha-256` in
-   `pg_hba.conf`). minions connects to `localhost:5499`.
-2. Save its credentials:
+Add `export REBUILD_ERLEXEC=1` to your shell profile before the first build.
+This compiles the terminal helper for the erlexec version in `mix.lock`.
+Otherwise erlexec may download an incompatible helper from its latest GitHub
+release. Development and test builds share this helper, so keep the variable
+set when running tests too.
+
+1. Start PostgreSQL on loopback port `5499`. Minions uses this port for both
+   development and tests. Check that PostgreSQL is listening with
+   `pg_isready -h localhost -p 5499`.
+
+2. As a PostgreSQL administrator, create a dedicated login and give it a
+   password. Require `scram-sha-256` for its loopback connections in
+   `pg_hba.conf`. Run these commands in `psql`.
+
+   ```sql
+   CREATE ROLE minions LOGIN CREATEDB;
+   \password minions
+   ```
+
+   Copy the example configuration to a private file that Git ignores.
 
    ```sh
    cp config/database.secret.exs.example config/database.secret.exs
    chmod 600 config/database.secret.exs
    ```
 
-3. Install, create the administrator, and start the server:
+   Replace the example password with the one you just set for the role.
+
+3. Install dependencies, build assets, and prepare the development and test
+   databases. Set the build variable in your current shell as well.
 
    ```sh
-   REBUILD_ERLEXEC=1 mix setup
-   mix run priv/repo/seeds.exs   # prints the admin password once; save it
+   export REBUILD_ERLEXEC=1
+   mix setup
+   MIX_ENV=test mix ash.setup
+   ```
+
+   `mix setup` creates and migrates `minions_dev`. After both databases exist,
+   you can run `ALTER ROLE minions NOCREATEDB;` as a PostgreSQL administrator.
+   The role still owns both databases and can run migrations.
+
+4. Create the application administrator and start the server.
+
+   ```sh
+   mix run priv/repo/seeds.exs
    mix phx.server
    ```
 
-4. Open [localhost:4000](http://localhost:4000) and sign in as `admin`.
-   To serve HTTPS instead, see [Optional: use HTTPS](#optional-use-https).
+   Save the generated password in a password manager. The seed prints it
+   once, when it creates the account. Rerunning the seed leaves the existing
+   password in place.
+
+5. Open [localhost:4000](http://localhost:4000) and sign in as `admin` with
+   the generated password. To serve HTTPS, see [Optional: use HTTPS](#optional-use-https).
+
+If the browser terminal disconnects and `:exec` logs
+`invalid external representation of a term`, remove the incompatible helper
+and rebuild it from the installed dependency. Restart Phoenix afterward.
+
+```sh
+rm deps/erlexec/priv/exec-port
+REBUILD_ERLEXEC=1 mix deps.compile erlexec --force
+```
 
 [Getting started](docs/user-guide.md#getting-started) in the user guide walks
-through each step, creating your own account, and connecting Linear and GitHub.
+through each step, creating your own account, and connecting [Linear, Jira Cloud and GitHub Issues](docs/user-guide.md#ticket-systems).
 [Linear](docs/user-guide.md#linear) covers API keys, the OAuth app and the
 workspace for ticket links, set in **Settings → Tickets**; [Skills](docs/user-guide.md#skills) covers adding skills, since
 a new installation has none.
@@ -74,10 +116,10 @@ a new installation has none.
 | `MINIONS_AGENT_NOTIFICATIONS` | Set to `false` to turn the [inbox](docs/user-guide.md#inbox) off for sessions started afterwards; any other value, or none, leaves it on |
 | `MINIONS_AGENT_NOTIFICATIONS_DIR` | Moves the inbox's private spool and hook helper; keep it outside every repository |
 | `MINIONS_TMUX_SOCKET` | Names minions' [tmux server](docs/user-guide.md#how-minions-uses-tmux) instead of deriving it from the install folder; set it to the old name to keep sessions after moving the folder |
-| `MINIONS_VAULT_KEY` | Base64 32-byte key, generated in `.local/vault.key`; encrypts saved Linear credentials |
+| `MINIONS_VAULT_KEY` | Base64 32-byte key, generated in `.local/vault.key`; encrypts saved Linear and Jira credentials |
 
 Keep `.local/` private (Git ignores it) and back up `vault.key` separately from
-the database: losing it makes saved Linear credentials unreadable. Deleting a
+the database: losing it makes saved Linear and Jira credentials unreadable. Deleting a
 signing secret signs everyone out.
 
 ## Optional: use HTTPS

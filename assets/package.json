@@ -2,9 +2,9 @@
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",
     "@xterm/addon-fit": "^0.11.0",
-    "@xterm/addon-unicode11": "^0.10.0-beta.334",
+    "@xterm/addon-unicode11": "0.10.0-beta.334",
     "@xterm/addon-web-links": "^0.12.0",
-    "@xterm/addon-webgl": "^0.20.0-beta.333",
+    "@xterm/addon-webgl": "0.20.0-beta.333",
     "@xterm/xterm": "6.1.0-beta.340",
     "date-fns": "^4.4.0",
     "phoenix": "file:../deps/phoenix",
@@ -29,7 +29,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test:sort": "node --experimental-strip-types --test test/checkout_sort.test.mjs",
-    "test:terminal": "node --experimental-strip-types --test test/terminal_keyboard.test.mjs test/terminal_mouse.test.mjs",
+    "test:tickets": "node --experimental-strip-types --test test/ticket_reference.test.mjs test/document_ticket_links.test.mjs",
+    "test:terminal": "node --experimental-strip-types --test test/terminal_keyboard.test.mjs test/terminal_mouse.test.mjs test/terminal_history.test.mjs",
     "format": "prettier --write js css",
     "format:check": "prettier --check js css",
     "test:queries": "node test/run_query_tests.mjs",

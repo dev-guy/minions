@@ -79,6 +79,77 @@ defmodule Minions.Workflow.Commands do
       end
     end
 
+    action :set_ticket_system_enabled, :map do
+      argument :ticket_system_id, :uuid, allow_nil?: false
+      argument :enabled, :boolean, allow_nil?: false
+
+      run fn input, context ->
+        Minions.Workflow.Actions.run(:set_ticket_system_enabled, input.arguments, context.actor)
+      end
+    end
+
+    action :configure_jira, :map do
+      argument :site, :string, allow_nil?: false, constraints: [max_length: 120]
+      argument :email, :string, allow_nil?: false, constraints: [max_length: 320]
+
+      argument :api_key, :string,
+        allow_nil?: false,
+        sensitive?: true,
+        constraints: [max_length: 4096]
+
+      run fn input, context ->
+        Minions.Workflow.Actions.run(:configure_jira, input.arguments, context.actor)
+      end
+    end
+
+    action :disconnect_jira, :map do
+      argument :ticket_system_id, :uuid, allow_nil?: false
+
+      run fn input, context ->
+        Minions.Workflow.Actions.run(:disconnect_jira, input.arguments, context.actor)
+      end
+    end
+
+    action :configure_github_issues, :map do
+      argument :repository, :string, allow_nil?: false, constraints: [max_length: 150]
+
+      run fn input, context ->
+        Minions.Workflow.Actions.run(:configure_github_issues, input.arguments, context.actor)
+      end
+    end
+
+    action :search_provider_tickets, :map do
+      argument :ticket_system_id, :uuid, allow_nil?: false
+      argument :term, :string, default: "", constraints: [allow_empty?: true, max_length: 200]
+      argument :tracked, :boolean, default: false
+      argument :team_prefixes, {:array, :string}, default: []
+      argument :assignee_ids, {:array, :uuid}, default: []
+      argument :cycle_ids, {:array, :uuid}, default: []
+      argument :status_ids, {:array, :uuid}, default: []
+      argument :cursor, :string, constraints: [max_length: 8192]
+
+      run fn input, context ->
+        Minions.Workflow.Actions.run(:search_provider_tickets, input.arguments, context.actor)
+      end
+    end
+
+    action :track_provider_ticket, :map do
+      argument :ticket_system_id, :uuid, allow_nil?: false
+      argument :reference, :string, allow_nil?: false, constraints: [max_length: 40]
+
+      run fn input, context ->
+        Minions.Workflow.Actions.run(:track_provider_ticket, input.arguments, context.actor)
+      end
+    end
+
+    action :refresh_ticket, :map do
+      argument :ticket_id, :uuid, allow_nil?: false
+
+      run fn input, context ->
+        Minions.Workflow.Actions.run(:refresh_ticket, input.arguments, context.actor)
+      end
+    end
+
     action :refresh_linear_ticket, :map do
       argument :ticket_id, :uuid, allow_nil?: false
 

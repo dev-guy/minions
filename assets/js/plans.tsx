@@ -1,3 +1,4 @@
+import { ticketJumpLabel, webUrl } from "./ticket_reference";
 import {
   repoHandoff,
   type PlanMotionRow,
@@ -7,11 +8,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { headers, rpc, unwrap } from "./api";
 import {
-  LinearTicketSearch,
-  LinearTicketLink,
-  useLinearTicketSearch,
-  type LinearTicketNode,
-} from "./linear_ticket_search";
+  TicketPicker,
+  PickerTicketLink,
+  trackPickerTicket,
+  useTicketPicker,
+  type TicketPickerNode,
+} from "./ticket_picker";
 import { followLink, routePath, ticketRowPath, type PlansTab } from "./routes";
 import { WorkItemStatusSelect } from "./work_item_status";
 
@@ -78,7 +80,9 @@ function usePlans() {
   return useQuery({
     queryKey: plansKey,
     queryFn: () =>
-      unwrap(rpc.listPlans({ headers: headers(), fields: ["id", "name", "active"] })),
+      unwrap(
+        rpc.listPlans({ headers: headers(), fields: ["id", "name", "active"] }),
+      ),
   });
 }
 
@@ -256,16 +260,16 @@ function CyclesInput({
   );
 }
 
-// Opens the ticket in Linear in a new tab.
-function LinearJump({ url }: { url: string | null }) {
-  return url ? (
+// Opens the ticket at its source in a new tab.
+function TicketJump({ url }: { url: string | null }) {
+  return url && webUrl(url) ? (
     <a
       className="external-link external-jump-link"
       href={url}
       target="_blank"
       rel="noreferrer"
-      aria-label="Open in Linear"
-      data-tooltip="Open in Linear"
+      aria-label={ticketJumpLabel(url)}
+      data-tooltip={ticketJumpLabel(url)}
     >
       <span aria-hidden="true">↗</span>
     </a>
@@ -310,7 +314,7 @@ function TicketName({ entry }: { entry: Entry }) {
       <a href={ticketRowPath(entry.identifier)} onClick={followLink}>
         {entry.identifier}
       </a>
-      <LinearJump url={entry.url} />: {entry.title}
+      <TicketJump url={entry.url} />: {entry.title}
     </span>
   ) : (
     <span className="plan-ticket-name muted">Untracked ticket</span>
@@ -493,7 +497,7 @@ function useLinearCycleIds(cycles: string[]) {
     .map((option) => option.id);
 }
 
-function TicketPicker({
+function PlanTicketPicker({
   entries,
   cycles,
   onAdd,
@@ -508,12 +512,12 @@ function TicketPicker({
   const [inCycle, setInCycle] = useState(true);
   const cycleIds = useLinearCycleIds(cycles);
   const limited = inCycle && cycleIds.length > 0;
-  const search = useLinearTicketSearch({
-    source: "linear",
+  const search = useTicketPicker({
+    live: true,
     cycleIds: limited ? cycleIds : [],
   });
   const add = useMutation({
-    mutationFn: async (node: LinearTicketNode) => {
+    mutationFn: async (node: TicketPickerNode) => {
       if (node.trackedTicketId && node.trackedArchived)
         await unwrap(
           rpc.setTicketArchived({
@@ -522,16 +526,7 @@ function TicketPicker({
             input: { archived: false },
           }),
         );
-      const id =
-        node.trackedTicketId ??
-        (
-          (await unwrap(
-            rpc.trackLinearTicket({
-              headers: headers(),
-              input: { issueId: node.id },
-            }),
-          )) as { id: string }
-        ).id;
+      const id = await trackPickerTicket(node);
       return {
         id,
         identifier: node.identifier,
@@ -542,11 +537,14 @@ function TicketPicker({
     onSuccess: (ticket) => repository && onAdd(ticket, repository),
   });
   const full = entries.length >= MAX_ENTRIES;
-  const planned = (node: LinearTicketNode) =>
+  const planned = (node: TicketPickerNode) =>
     entries.some(
       (entry) =>
-        entry.ticketId === node.trackedTicketId &&
-        entry.repositoryId === repositoryId,
+        entry.repositoryId === repositoryId &&
+        // A just-tracked result still has its original search snapshot.
+        (node.trackedTicketId
+          ? entry.ticketId === node.trackedTicketId
+          : entry.identifier === node.identifier),
     );
   return (
     <div className="plan-ticket-picker" id="plan-ticket-picker">
@@ -573,15 +571,16 @@ function TicketPicker({
           {repositories.error.message}
         </p>
       )}
-      <LinearTicketSearch
+      <TicketPicker
         state={search}
         id="plan-ticket-query"
-        label="Find a Linear ticket"
+        label="Find a ticket"
         hint={null}
-        emptyText="No Linear tickets matched."
+        emptyText="No tickets matched."
         disabled={add.isPending}
         controls={
-          cycleIds.length > 0 && (
+          cycleIds.length > 0 &&
+          search.systems.selected.some((s) => s.provider === "linear") && (
             <label className="plan-in-cycle">
               <input
                 id="plan-search-in-cycle"
@@ -589,17 +588,21 @@ function TicketPicker({
                 checked={inCycle}
                 onChange={(event) => setInCycle(event.target.checked)}
               />
-              Only {cycles.length === 1 ? cycles[0] : "the plan's cycles"}
+              Linear only ·{" "}
+              {cycles.length === 1 ? cycles[0] : "the plan's cycles"}
             </label>
           )
         }
       >
         {(page) => (
-          <ul className="plan-ticket-results" id="plan-ticket-results">
+          <ul
+            className="plan-ticket-results"
+            id={"plan-ticket-results" + page.suffix}
+          >
             {page.nodes.map((node) => (
               <li key={node.id}>
                 <span>
-                  <LinearTicketLink node={node} />: {node.title}
+                  <PickerTicketLink node={node} />: {node.title}
                   {node.trackedArchived && !planned(node) && (
                     <span className="muted"> · Archived</span>
                   )}
@@ -607,14 +610,18 @@ function TicketPicker({
                 <button
                   type="button"
                   className="secondary small"
-                  id={`add-plan-ticket-${node.id}`}
+                  id={`add-plan-ticket-${node.id}${page.suffix}`}
                   aria-label={
                     repository
                       ? `Add ${node.identifier} in ${repository.name}`
                       : `Add ${node.identifier}`
                   }
                   title={repository ? undefined : "Choose a repository first"}
-                  aria-busy={add.isPending && add.variables?.id === node.id}
+                  aria-busy={
+                    add.isPending &&
+                    add.variables?.id === node.id &&
+                    add.variables.system.id === node.system.id
+                  }
                   disabled={
                     !repository || full || add.isPending || planned(node)
                   }
@@ -630,7 +637,7 @@ function TicketPicker({
             ))}
           </ul>
         )}
-      </LinearTicketSearch>
+      </TicketPicker>
       {add.error && (
         <p role="alert" className="error">
           {add.error.message}
@@ -692,12 +699,14 @@ function PlanEditor({
     });
   const change = (id: string, patch: Partial<Entry>) =>
     setEntries((current) =>
-      current.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)),
+      current.map((entry) =>
+        entry.id === id ? { ...entry, ...patch } : entry,
+      ),
     );
 
   return (
     <div className="plan-editor" id="plan-editor">
-      <TicketPicker
+      <PlanTicketPicker
         entries={entries}
         cycles={cycles}
         onAdd={(ticket, repository) =>
@@ -826,7 +835,9 @@ function PlanEditor({
                       disabled={busy}
                       onClick={() =>
                         change(entry.id, {
-                          dependsOn: entry.dependsOn.filter((dep) => dep !== id),
+                          dependsOn: entry.dependsOn.filter(
+                            (dep) => dep !== id,
+                          ),
                         })
                       }
                     >
@@ -1151,7 +1162,7 @@ export function PlansView({
                   >
                     {ticket.identifier}
                   </a>
-                  <LinearJump url={ticket.url} />: {ticket.title}
+                  <TicketJump url={ticket.url} />: {ticket.title}
                 </li>
               ))}
             </ul>

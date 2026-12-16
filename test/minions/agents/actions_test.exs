@@ -319,6 +319,21 @@ defmodule Minions.Agents.ActionsTest do
              )
   end
 
+  @tag :tmp_dir
+  test "an empty workspace lists sessions even when tmux is unavailable", ctx do
+    Store.update(ctx.session, %{closed_at: Store.now()})
+    path = System.fetch_env!("PATH")
+
+    try do
+      System.put_env("PATH", ctx.tmp_dir)
+
+      assert {:ok, %{runs: [], terminals: [], occupied_checkouts: []}} =
+               Actions.run("workspace_sessions", %{}, ctx.other)
+    after
+      System.put_env("PATH", path)
+    end
+  end
+
   test "workspace snapshot combines runs and open shells without exposing other owners", ctx do
     checkout_id = ctx.reservation.checkout_id
 
@@ -457,7 +472,7 @@ defmodule Minions.Agents.ActionsTest do
 
     refute Store.get(Session, ctx.session.id).closed_at
 
-    simulate_tmux_error.("No such file or checkout")
+    simulate_tmux_error.("No such file or directory")
     assert {:ok, %{closed: 1}} = Actions.run("close_stale_sessions", %{}, ctx.owner)
     assert Store.get(Session, ctx.session.id).closed_at
   end
@@ -787,8 +802,11 @@ defmodule Minions.Agents.ActionsTest do
       end
 
       defp handle(line) do
+        # In raw mode the fake CLI must handle Ctrl-U (clear the current line).
         command =
           line
+          |> String.split(<<21>>)
+          |> List.last()
           |> String.trim()
           |> String.replace_prefix("\e[200~", "")
           |> String.replace_suffix("\e[201~", "")

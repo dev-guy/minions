@@ -47,6 +47,12 @@ afterEach(() => {
   globalThis.document = originalDocument;
 });
 const count = (action) => calls.filter((call) => call.action === action).length;
+// The unfiltered total for the row count only requests IDs.
+const ticketPages = () =>
+  calls.filter(
+    (call) =>
+      call.action === "list_tickets" && call.fields.includes("identifier"),
+  );
 
 test("workspace refreshes reuse reference data and omit ticket pages, history and Git writes", async () => {
   const first = await loadDashboard(cache, options);
@@ -82,7 +88,7 @@ test("ticket pages load only when visible and retain their pagination and filter
   });
   assert.equal(data.ticketPage.count, 1);
   assert.deepEqual(data.ticketPage.cycleOptions, ["Cycle 15"]);
-  const request = calls.find((call) => call.action === "list_tickets");
+  const [request] = ticketPages();
   assert.equal(request.page.offset, 25);
   assert.equal(request.input.search, "filter");
   assert.deepEqual(request.input.sort, ["checkout"]);
@@ -93,7 +99,8 @@ test("ticket pages load only when visible and retain their pagination and filter
     search: "filter",
     ticketOptions: { sort: ["checkout"] },
   });
-  assert.equal(count("list_tickets"), 1);
+  assert.equal(ticketPages().length, 1);
+  assert.equal(count("list_tickets"), 2);
 });
 
 test("opening a row's history loads only its work items' history", async () => {
@@ -137,11 +144,9 @@ test("ticket filters and sorting have independent cache entries and reach the se
       ticketsVisible: true,
       ticketOptions,
     });
-    const request = calls
-      .filter((call) => call.action === "list_tickets")
-      .at(-1);
+    const request = ticketPages().at(-1);
     for (const [key, value] of Object.entries(ticketOptions))
       assert.deepEqual(request.input[key], value);
   }
-  assert.equal(count("list_tickets"), 2);
+  assert.equal(ticketPages().length, 2);
 });

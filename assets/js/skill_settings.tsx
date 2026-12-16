@@ -1244,7 +1244,7 @@ function SkillEditor({
             {(
               [
                 ["pr", "A PR for the checkout's branch"],
-                ["ticket", "A reserved Linear ticket"],
+                ["ticket", "A reserved ticket"],
               ] as const
             ).map(([value, label]) => (
               <label key={value}>

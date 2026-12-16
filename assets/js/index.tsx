@@ -1,3 +1,10 @@
+import { ticketSystems } from "./linear_workspace";
+import { SearchSystems, useSearchSystems } from "./ticket_systems";
+import {
+  scopedTicketUrl,
+  ticketSystemLabel,
+  type TicketSystem,
+} from "./ticket_reference";
 import { Pager } from "./pager";
 import {
   WorkspaceChoiceFilter,
@@ -67,10 +74,12 @@ import { useSkillDefinitions } from "./skills";
 import { DocumentsView } from "./documents";
 import { PlansView } from "./plans";
 import {
-  LinearTicketSearch,
-  LinearTicketLink,
-  useLinearTicketSearch,
-} from "./linear_ticket_search";
+  TicketPicker,
+  PickerTicketLink,
+  useTicketPicker,
+  trackPickerTicket,
+  type TicketPickerNode,
+} from "./ticket_picker";
 import { ReminderAlerts, RemindersButton } from "./reminders";
 import { AgentInbox, useInboxAttentionSnapshot } from "./agent_inbox";
 import { WorkspaceSummaryStrip } from "./workspace_summary_strip";
@@ -129,6 +138,7 @@ import {
   QueryClient,
   QueryClientProvider,
   keepPreviousData,
+  useQueries,
   useQuery,
   useQueryClient,
   useMutation,
@@ -1083,6 +1093,7 @@ type DialogConfig = {
     // A caution shown under the field for the value currently chosen.
     warning?: (value: string) => string | null;
   }[];
+  danger?: boolean;
   submit?: string;
   text?: string;
   onSubmit?: (values: Record<string, string>) => Promise<unknown>;
@@ -1279,7 +1290,11 @@ function Modal({
             >
               Cancel
             </button>
-            <button aria-busy={busy} disabled={busy || choiceMissing}>
+            <button
+              className={config.danger ? "danger" : undefined}
+              aria-busy={busy}
+              disabled={busy || choiceMissing}
+            >
               {busy ? "Working…" : config.submit || "Confirm"}
             </button>
           </div>
@@ -1307,6 +1322,7 @@ type ReservationWorkItem = {
 // instead of an additional one.
 // The ticket ID a branch is named after, such as PROJ-1234 in PROJ-1234 or user/proj-1234-fix.
 function branchTicketId(branch?: string | null) {
+  if (branch && scopedTicketUrl(ticketSystems(), branch)) return branch;
   return (
     branch
       ?.match(/(?:^|[^A-Za-z0-9])([A-Za-z][A-Za-z0-9]*-\d+)/)?.[1]
@@ -1334,20 +1350,24 @@ function ReserveExisting({
   const ref = useRef<HTMLDialogElement>(null);
   const guess = branchTicketId(branch ?? checkout?.branch);
   const initialSearch = guess && guess !== currentTicket ? guess : "";
-  const linear = useLinearTicketSearch({ initial: initialSearch });
+  const picker = useTicketPicker({ initial: initialSearch });
+  const [pendingIssue, setPendingIssue] = useState<TicketPickerNode | null>(
+    null,
+  );
   const [issueId, setIssueId] = useState("");
   const [choiceOverride, setChoiceOverride] = useState<
     ReservationWorkItem[] | null
   >(null);
   const [workItemChoice, setWorkItemChoice] = useState("");
-  const selectTicket = (id: string) => {
+  const selectTicket = (id: string, node: TicketPickerNode | null = null) => {
+    setPendingIssue(node);
     setIssueId(id);
     setChoiceOverride(null);
     setWorkItemChoice("");
   };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const searching = linear.searching;
+  const searching = picker.searching;
   const workItemCandidates = useQuery({
     queryKey: ["reservation-work-items", checkout?.id, issueId],
     queryFn: () =>
@@ -1386,23 +1406,32 @@ function ReserveExisting({
         id="reserve-existing-form"
         onSubmit={async (event) => {
           event.preventDefault();
-          if (!issueId || searching || checkingWorkItems || workItemsFailed)
+          if (
+            (!issueId && !pendingIssue) ||
+            searching ||
+            checkingWorkItems ||
+            workItemsFailed
+          )
             return;
           setBusy(true);
           setError("");
           try {
+            const selectedId = pendingIssue
+              ? await trackPickerTicket(pendingIssue)
+              : issueId;
+            if (pendingIssue) selectTicket(selectedId);
             if (workItem && primary) {
               await unwrap(
                 rpc.setPrimaryWorkItemTicket({
                   headers: headers(),
-                  input: { workItemId: workItem.id, issueId },
+                  input: { workItemId: workItem.id, issueId: selectedId },
                 }),
               );
             } else if (workItem) {
               await unwrap(
                 rpc.addWorkItemTicket({
                   headers: headers(),
-                  input: { workItemId: workItem.id, issueId },
+                  input: { workItemId: workItem.id, issueId: selectedId },
                 }),
               );
             } else if (checkout) {
@@ -1411,7 +1440,7 @@ function ReserveExisting({
                   headers: headers(),
                   input: {
                     checkoutId: checkout.id,
-                    issueId,
+                    issueId: selectedId,
                     workItemId:
                       workItemChoice && workItemChoice !== "new"
                         ? workItemChoice
@@ -1465,10 +1494,10 @@ function ReserveExisting({
                   id={`primary-ticket-${ticket.id}`}
                   type="radio"
                   name="primary-ticket"
-                  checked={issueId === ticket.linearId}
+                  checked={issueId === (ticket.linearId ?? ticket.id)}
                   onChange={() => {
-                    linear.clear();
-                    selectTicket(ticket.linearId);
+                    picker.clear();
+                    selectTicket(ticket.linearId ?? ticket.id);
                   }}
                 />{" "}
                 {ticket.identifier} · {ticket.title}
@@ -1476,8 +1505,8 @@ function ReserveExisting({
             ))}
           </fieldset>
         )}
-        <LinearTicketSearch
-          state={linear}
+        <TicketPicker
+          state={picker}
           id="reserve-ticket-search"
           disabled={busy}
           onChange={() => selectTicket("")}
@@ -1486,13 +1515,11 @@ function ReserveExisting({
             page.nodes.length > 0 && (
               <fieldset
                 className="reserve-ticket-results"
-                id="reserve-ticket-results"
+                id={"reserve-ticket-results" + page.suffix}
                 disabled={busy}
               >
                 <legend>
-                  {page.source === "cache"
-                    ? "Tracked tickets"
-                    : "Linear tickets"}
+                  {page.tracked ? "Tracked tickets" : "Live results"}
                 </legend>
                 <div className="reserve-ticket-list">
                   {page.nodes.map((ticket) => (
@@ -1502,17 +1529,31 @@ function ReserveExisting({
                         name="reserve-ticket"
                         value={ticket.id}
                         required
-                        checked={issueId === ticket.id}
+                        checked={
+                          pendingIssue
+                            ? pendingIssue.system.id === ticket.system.id &&
+                              pendingIssue.id === ticket.id
+                            : issueId ===
+                              (ticket.system.provider === "linear"
+                                ? ticket.id
+                                : ticket.trackedTicketId)
+                        }
                         disabled={
                           !primary &&
                           workItem?.additionalTickets.some(
-                            (t) => t.linearId === ticket.id,
+                            (t) => t.id === ticket.trackedTicketId,
                           )
                         }
-                        onChange={() => selectTicket(ticket.id)}
+                        onChange={() => {
+                          if (ticket.system.provider === "linear")
+                            selectTicket(ticket.id);
+                          else if (ticket.trackedTicketId)
+                            selectTicket(ticket.trackedTicketId);
+                          else selectTicket("", ticket);
+                        }}
                       />
                       <span>
-                        <LinearTicketLink node={ticket} /> · {ticket.title}
+                        <PickerTicketLink node={ticket} /> · {ticket.title}
                       </span>
                     </label>
                   ))}
@@ -1520,7 +1561,7 @@ function ReserveExisting({
               </fieldset>
             )
           }
-        </LinearTicketSearch>
+        </TicketPicker>
         {checkingWorkItems && (
           <p role="status">Finding available workspaces…</p>
         )}
@@ -1625,7 +1666,7 @@ function ReserveExisting({
             aria-busy={busy}
             disabled={
               busy ||
-              !issueId ||
+              (!issueId && !pendingIssue) ||
               searching ||
               checkingWorkItems ||
               workItemsFailed ||
@@ -1704,7 +1745,7 @@ function UserMenu({
       >
         <span aria-hidden="true">{initials || "?"}</span>
         <span id="user-account-tooltip" className="sr-only">
-          Signed in as {username}. Your Linear credentials are encrypted and
+          Signed in as {username}. Your ticket credentials are encrypted and
           associated with your user.
         </span>
       </summary>
@@ -1911,7 +1952,6 @@ function TicketSearchFilter({
 }
 
 type TicketSearchResult = {
-  term: string;
   nodes: {
     id: string;
     identifier: string;
@@ -1928,7 +1968,6 @@ type TicketSearchResult = {
     } | null;
   }[];
   pageInfo: { hasNextPage: boolean; endCursor: string | null };
-  source: string;
 };
 
 function useWorkspaceFilter(
@@ -2683,7 +2722,7 @@ function App() {
     return [value, setValue] as const;
   };
   const [manualTicketSearch, setSearch] = ticketFilter("search");
-  const [linearTerm, setLinearTerm] = useState("");
+  const [ticketTerm, setTicketTerm] = useState("");
   const ticketsTab = lastTabs.current.tickets;
   const setTicketsTab = (tab: string) =>
     go({ view: "tickets", tab: tab as TicketsTab });
@@ -2822,87 +2861,89 @@ function App() {
       /* Search still works when browser storage is unavailable. */
     }
   }, [ticketSearchFilters]);
-  const hasTicketSearchFilters = Object.values(ticketSearchFilters).some(
-    (ids) => ids.length > 0,
+  const searchSystems = useSearchSystems(
+    query.data?.ticketSystems,
+    query.data?.session,
   );
-  const [linearRequest, setLinearRequest] = useState<{
-    term: string;
-    afterCursor?: string;
-  }>({ term: "" });
-  const [trackedCursor, setTrackedCursor] = useState<string | undefined>();
-  const linearSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const includesLinear = searchSystems.selected.some(
+    (s) => s.provider === "linear",
+  );
+  const hasTicketSearchFilters =
+    includesLinear &&
+    Object.values(ticketSearchFilters).some((ids) => ids.length > 0);
+  const [requestedTerm, setRequestedTerm] = useState("");
+  const [searchCursors, setSearchCursors] = useState<Record<string, string>>(
+    {},
+  );
+  const ticketSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (view !== "tickets" || ticketsTab !== "search") {
       setTicketSearchActive(false);
       return;
     }
     if (!ticketSearchActive) return;
-    linearSearchTimer.current = setTimeout(() => {
-      setTrackedCursor(undefined);
-      setLinearRequest({ term: linearTerm.trim() });
+    ticketSearchTimer.current = setTimeout(() => {
+      setSearchCursors({});
+      setRequestedTerm(ticketTerm.trim());
     }, 400);
     return () => {
-      if (linearSearchTimer.current) clearTimeout(linearSearchTimer.current);
+      if (ticketSearchTimer.current) clearTimeout(ticketSearchTimer.current);
     };
-  }, [linearTerm, view, ticketSearchActive, ticketsTab]);
+  }, [ticketTerm, view, ticketSearchActive, ticketsTab]);
   const searchEnabled =
     ticketSearchActive &&
     ticketsTab === "search" &&
     view === "tickets" &&
-    (!!linearRequest.term || hasTicketSearchFilters) &&
-    linearRequest.term === linearTerm.trim();
-  const searchOptions = (
-    source: "tracked" | "linear",
-    afterCursor?: string,
-  ) => ({
-    queryKey: [
-      "ticket-search",
-      source,
-      linearRequest.term,
-      ticketSearchFilters,
-      afterCursor,
-    ],
-    queryFn: async (): Promise<TicketSearchResult> => {
-      const result = await unwrap(
-        rpc.searchLinear({
-          headers: headers(),
-          input: {
-            term: linearRequest.term,
-            afterCursor,
-            source,
-            ...ticketSearchFilters,
-          },
-        }),
-      );
-      return {
-        term: linearRequest.term,
-        nodes: result.nodes,
-        pageInfo: result.pageInfo,
-        source: result.source,
-      };
-    },
-    enabled: searchEnabled,
-    retry: false,
-    refetchOnWindowFocus: false,
-  });
-  const trackedSearch = useQuery(searchOptions("tracked", trackedCursor));
-  const linearSearch = useQuery(
-    searchOptions("linear", linearRequest.afterCursor),
+    requestedTerm === ticketTerm.trim();
+  const searchTargets = searchSystems.selected.filter(
+    (system) =>
+      !!ticketTerm.trim() ||
+      (system.provider === "linear" && hasTicketSearchFilters),
   );
-  const searchLinear = (term: string, afterCursor?: string) => {
+  const searchOptions = (source: "tracked" | "live") =>
+    searchTargets.map((system) => {
+      const cursor = searchCursors[source + system.id];
+      const filters = system.provider === "linear" ? ticketSearchFilters : {};
+      return {
+        queryKey: [
+          "ticket-search",
+          query.data?.session.user_id,
+          system.id,
+          source,
+          requestedTerm,
+          filters,
+          cursor,
+        ],
+        queryFn: () =>
+          unwrap(
+            rpc.searchProviderTickets({
+              headers: headers(),
+              input: {
+                ticketSystemId: system.id,
+                term: requestedTerm,
+                cursor,
+                tracked: source === "tracked",
+                ...filters,
+              },
+            }),
+          ) as Promise<TicketSearchResult>,
+        enabled: searchEnabled,
+        retry: false,
+        refetchOnWindowFocus: false,
+      };
+    });
+  const trackedSearch = useQueries({ queries: searchOptions("tracked") });
+  const liveSearch = useQueries({ queries: searchOptions("live") });
+  const searchingTickets = [...trackedSearch, ...liveSearch].some(
+    (q) => q.isFetching,
+  );
+  const searchTickets = () => {
     setTicketSearchActive(true);
-    if (linearSearchTimer.current) clearTimeout(linearSearchTimer.current);
-    setTrackedCursor(undefined);
-    if (
-      ticketSearchActive &&
-      term === linearRequest.term &&
-      afterCursor === linearRequest.afterCursor
-    ) {
-      void linearSearch.refetch();
-      void trackedSearch.refetch();
-    } else {
-      setLinearRequest({ term, afterCursor });
-    }
+    if (ticketSearchTimer.current) clearTimeout(ticketSearchTimer.current);
+    setSearchCursors({});
+    if (searchEnabled && !Object.keys(searchCursors).length)
+      void cache.invalidateQueries({ queryKey: ["ticket-search"] });
+    setRequestedTerm(ticketTerm.trim());
   };
   const [dialog, setDialog] = useState<DialogConfig | null>(null);
   const [notice, setNotice] = useState(() => {
@@ -2913,7 +2954,7 @@ function App() {
       case "connected":
         return "Linear connected for your account. Search for a ticket to get started.";
       case "configure_first":
-        return "Linear OAuth isn't set up yet. An administrator must enter the OAuth app's client ID and secret in Settings → Linear → OAuth app settings.";
+        return "Linear OAuth isn't set up yet. An administrator must enter the OAuth app's client ID and secret in Settings → Tickets → OAuth app settings.";
       case "denied":
         return "Linear authorization was cancelled. Nothing changed.";
       default:
@@ -3120,7 +3161,7 @@ function App() {
     setDialog({
       title: `Delete ${ticket.identifier}?`,
       description:
-        "This permanently deletes the ticket from the application and its unshared local workflow records. The Linear issue is unchanged. Tickets with current or past reservations cannot be deleted.",
+        "This permanently deletes the ticket from the application and its unshared local workflow records. The original issue is unchanged. Tickets with current or past reservations cannot be deleted.",
       submit: "Delete ticket",
       onSubmit: async () => {
         await unwrap(
@@ -3567,7 +3608,7 @@ function App() {
     setDialog({
       title: "Linear workspace",
       description:
-        "The slug in your Linear URLs, such as acme in linear.app/acme. Ticket IDs minions hasn't fetched from Linear link there; without it they stay plain text. You can paste any Linear URL from the workspace. Leave blank to clear.",
+        "The slug in your Linear URLs, such as acme in linear.app/acme. Unqualified ticket IDs link there. Without a workspace they stay plain text. You can paste any Linear URL from the workspace. Leave blank to clear.",
       fields: [
         {
           name: "workspace",
@@ -3600,6 +3641,102 @@ function App() {
           }),
         ),
     });
+  const connectJira = (site = "", email = "") =>
+    setDialog({
+      title: "Connect Jira Cloud",
+      description:
+        "Use your Atlassian account email and an API token for this site. Your token is encrypted and saved only for your account. Tracked tickets are shared with this workspace.",
+      fields: [
+        {
+          name: "site",
+          label: "Site (acme.atlassian.net)",
+          value: site,
+          maxLength: 120,
+        },
+        {
+          name: "email",
+          type: "email",
+          label: "Atlassian email",
+          value: email,
+          maxLength: 320,
+        },
+        {
+          name: "apiKey",
+          type: "password",
+          label: "API token",
+          maxLength: 4096,
+        },
+      ],
+      submit: "Verify & save",
+      onSubmit: ({ site, email, apiKey }) =>
+        unwrap(
+          rpc.configureJira({
+            headers: headers(),
+            input: { site, email, apiKey },
+          }),
+        ),
+    });
+  const addIssuesRepository = () =>
+    setDialog({
+      title: "Add GitHub Issues repository",
+      description:
+        "Everyone in this workspace can search this repository using its configured gh account or the active gh login. Only add repositories you want to share.",
+      fields: [
+        {
+          name: "repository",
+          label: "Repository (owner/repository)",
+          maxLength: 150,
+        },
+      ],
+      submit: "Verify & add",
+      onSubmit: ({ repository }) =>
+        unwrap(
+          rpc.configureGithubIssues({
+            headers: headers(),
+            input: { repository },
+          }),
+        ),
+    });
+  function systemControls(system: TicketSystem & { enabled: boolean }) {
+    return (
+      <>
+        {!system.enabled && <Badge tone="neutral">Disabled</Badge>}
+        {d?.session.admin && (
+          <button
+            type="button"
+            className="secondary small"
+            aria-label={
+              (system.enabled ? "Disable " : "Enable ") +
+              ticketSystemLabel(system)
+            }
+            onClick={() =>
+              setDialog({
+                title:
+                  (system.enabled ? "Disable " : "Enable ") +
+                  ticketSystemLabel(system) +
+                  "?",
+                description:
+                  "This changes search and refresh for everyone in the workspace. Existing tracked tickets and links are kept.",
+                submit: system.enabled ? "Disable" : "Enable",
+                onSubmit: () =>
+                  unwrap(
+                    rpc.setTicketSystemEnabled({
+                      headers: headers(),
+                      input: {
+                        ticketSystemId: system.id,
+                        enabled: !system.enabled,
+                      },
+                    }),
+                  ),
+              })
+            }
+          >
+            {system.enabled ? "Disable" : "Enable"}
+          </button>
+        )}
+      </>
+    );
+  }
   const addRoot = () => setShowScanRootPicker(true);
   const attach = (ticket: Ticket) => setWorkspaceTicket(ticket);
   function changeStatus(item: WorkItem, target: string) {
@@ -6799,24 +6936,24 @@ function App() {
                         className="actions"
                         onSubmit={(event) => {
                           event.preventDefault();
-                          void searchLinear(linearTerm.trim());
+                          searchTickets();
                         }}
                       >
                         <input
-                          aria-label="Search Linear"
+                          id="ticket-search-query"
+                          maxLength={200}
+                          aria-label="Search tickets"
                           placeholder="Ticket ID or keywords…"
-                          value={linearTerm}
+                          value={ticketTerm}
                           onChange={(event) => {
                             setTicketSearchActive(true);
-                            setLinearTerm(event.target.value);
+                            setTicketTerm(event.target.value);
                           }}
                         />
                         <button
-                          aria-busy={busy || linearSearch.isFetching}
+                          aria-busy={busy || searchingTickets}
                           disabled={
-                            busy ||
-                            linearSearch.isFetching ||
-                            (!linearTerm.trim() && !hasTicketSearchFilters)
+                            busy || searchingTickets || !searchTargets.length
                           }
                         >
                           Search
@@ -6829,8 +6966,8 @@ function App() {
                             aria-label="Close results"
                             title="Close results"
                             onClick={() => {
-                              if (linearSearchTimer.current)
-                                clearTimeout(linearSearchTimer.current);
+                              if (ticketSearchTimer.current)
+                                clearTimeout(ticketSearchTimer.current);
                               setTicketSearchActive(false);
                             }}
                           >
@@ -6838,89 +6975,96 @@ function App() {
                           </button>
                         )}
                       </form>
-                      <div
-                        className="ticket-search-filter-bar"
-                        role="group"
-                        aria-label="Ticket search filters"
-                      >
-                        {(
-                          [
-                            {
-                              kind: "team",
-                              label: "Team",
-                              field: "teamPrefixes",
-                            },
-                            {
-                              kind: "assignee",
-                              label: "Assignee",
-                              field: "assigneeIds",
-                            },
-                            {
-                              kind: "cycle",
-                              label: "Cycle",
-                              field: "cycleIds",
-                            },
-                            {
-                              kind: "status",
-                              label: "Status",
-                              field: "statusIds",
-                            },
-                          ] as const
-                        ).map(({ kind, label, field }) => (
-                          <TicketSearchFilter
-                            key={
-                              kind === "team" || kind === "assignee"
-                                ? kind
-                                : `${kind}-${ticketSearchFilters.teamPrefixes.join(",")}`
+                      <SearchSystems
+                        systems={searchSystems}
+                        onChange={() => setSearchCursors({})}
+                      />
+                      {includesLinear && (
+                        <div
+                          className="ticket-search-filter-bar"
+                          role="group"
+                          aria-label="Ticket search filters"
+                        >
+                          {(
+                            [
+                              {
+                                kind: "team",
+                                label: "Team",
+                                field: "teamPrefixes",
+                              },
+                              {
+                                kind: "assignee",
+                                label: "Assignee",
+                                field: "assigneeIds",
+                              },
+                              {
+                                kind: "cycle",
+                                label: "Cycle",
+                                field: "cycleIds",
+                              },
+                              {
+                                kind: "status",
+                                label: "Status",
+                                field: "statusIds",
+                              },
+                            ] as const
+                          ).map(({ kind, label, field }) => (
+                            <TicketSearchFilter
+                              key={
+                                kind === "team" || kind === "assignee"
+                                  ? kind
+                                  : `${kind}-${ticketSearchFilters.teamPrefixes.join(",")}`
+                              }
+                              kind={kind}
+                              label={label}
+                              teamPrefixes={ticketSearchFilters.teamPrefixes}
+                              selected={ticketSearchFilters[field]}
+                              onChange={(ids) => {
+                                setTicketSearchFilters((current) => ({
+                                  ...current,
+                                  [field]: ids,
+                                  ...(kind === "team"
+                                    ? { cycleIds: [], statusIds: [] }
+                                    : {}),
+                                }));
+                                setTicketSearchActive(true);
+                                setSearchCursors({});
+                                setRequestedTerm(ticketTerm.trim());
+                                if (ticketSearchTimer.current)
+                                  clearTimeout(ticketSearchTimer.current);
+                              }}
+                            />
+                          ))}
+                          <FilterCountChip
+                            id="clear-ticket-search-filters"
+                            count={
+                              Object.values(ticketSearchFilters).filter(
+                                (ids) => ids.length > 0,
+                              ).length
                             }
-                            kind={kind}
-                            label={label}
-                            teamPrefixes={ticketSearchFilters.teamPrefixes}
-                            selected={ticketSearchFilters[field]}
-                            onChange={(ids) => {
-                              setTicketSearchFilters((current) => ({
-                                ...current,
-                                [field]: ids,
-                                ...(kind === "team"
-                                  ? { cycleIds: [], statusIds: [] }
-                                  : {}),
-                              }));
+                            clearLabel="Clear filters"
+                            onClear={() => {
+                              setTicketSearchFilters({
+                                teamPrefixes: [],
+                                assigneeIds: [],
+                                cycleIds: [],
+                                statusIds: [],
+                              });
                               setTicketSearchActive(true);
-                              setTrackedCursor(undefined);
-                              setLinearRequest({ term: linearTerm.trim() });
-                              if (linearSearchTimer.current)
-                                clearTimeout(linearSearchTimer.current);
+                              setSearchCursors({});
+                              setRequestedTerm(ticketTerm.trim());
                             }}
                           />
-                        ))}
-                        <FilterCountChip
-                          id="clear-ticket-search-filters"
-                          count={
-                            Object.values(ticketSearchFilters).filter(
-                              (ids) => ids.length > 0,
-                            ).length
-                          }
-                          clearLabel="Clear filters"
-                          onClear={() => {
-                            setTicketSearchFilters({
-                              teamPrefixes: [],
-                              assigneeIds: [],
-                              cycleIds: [],
-                              statusIds: [],
-                            });
-                            setTicketSearchActive(true);
-                            setTrackedCursor(undefined);
-                            setLinearRequest({ term: linearTerm.trim() });
-                          }}
-                        />
-                        <small>
-                          Select any values in each filter. Selected filters
-                          combine.
-                        </small>
-                      </div>
+                          <small>
+                            {searchSystems.selected.length > 1
+                              ? "These filters apply only to Linear."
+                              : "Select any values in each filter. Selected filters combine."}
+                          </small>
+                        </div>
+                      )}
                       <JumpToFilters id="ticket-search-jump-to-filters" />
                       {ticketSearchActive &&
-                        (!!linearTerm.trim() || hasTicketSearchFilters) &&
+                        searchTargets.length > 0 &&
                         [
                           {
                             key: "tracked",
@@ -6928,146 +7072,166 @@ function App() {
                             search: trackedSearch,
                           },
                           {
-                            key: "linear",
-                            title: "Live Linear results",
-                            search: linearSearch,
+                            key: "live",
+                            title: "Live results",
+                            search: liveSearch,
                           },
-                        ].map(({ key, title, search: results }) => {
-                          const waiting =
-                            linearTerm.trim() !== linearRequest.term;
-                          const result = waiting ? undefined : results.data;
-                          return (
-                            <section
-                              className="ticket-search-results"
-                              key={key}
-                              aria-labelledby={`ticket-search-${key}-heading`}
-                            >
-                              <h3 id={`ticket-search-${key}-heading`}>
-                                {title}
-                              </h3>
-                              {(waiting || results.isFetching) && (
-                                <p role="status">Searching…</p>
-                              )}
-                              {!waiting && results.isError && (
-                                <p role="alert">{results.error.message}</p>
-                              )}
-                              {result?.nodes.length === 0 &&
-                                !results.isFetching && (
-                                  <p>No matching tickets.</p>
-                                )}
-                              {result?.nodes.map((ticket) => {
-                                const trackedId = ticket.trackedTicketId;
-                                return (
-                                  <div
-                                    className="actions ticket-search-result"
-                                    key={ticket.id}
-                                  >
-                                    <TicketLink ticket={ticket} to={false}>
-                                      <strong>{ticket.identifier}</strong>
-                                    </TicketLink>
-                                    <div className="ticket-search-result-content">
-                                      <span>{ticket.title}</span>
-                                      {ticket.parent && (
-                                        <p className="ticket-search-result-parent">
-                                          Subtask of{" "}
-                                          <TicketLink
-                                            ticket={ticket.parent}
-                                            to={false}
-                                          />
-                                        </p>
-                                      )}
-                                      {key === "linear" && (
-                                        <dl className="ticket-search-result-meta">
-                                          <div>
-                                            <dt>Assignee</dt>
-                                            <dd>
-                                              {ticket.assignee?.displayName ||
-                                                ticket.assignee?.name ||
-                                                "Unassigned"}
-                                            </dd>
-                                          </div>
-                                          <div>
-                                            <dt>Cycle</dt>
-                                            <dd>
-                                              {ticket.cycle?.name ||
-                                                (ticket.cycle?.number != null
-                                                  ? `Cycle ${ticket.cycle.number}`
-                                                  : "No cycle")}
-                                            </dd>
-                                          </div>
-                                          <div>
-                                            <dt>Status</dt>
-                                            <dd>
-                                              {ticket.state?.name || "Unknown"}
-                                            </dd>
-                                          </div>
-                                        </dl>
-                                      )}
-                                    </div>
-                                    <button
-                                      aria-busy={busy}
-                                      disabled={busy}
-                                      onClick={() => {
-                                        if (trackedId) {
-                                          showTrackedTicket(ticket.identifier);
-                                          return;
-                                        }
-                                        void run(async () => {
-                                          await unwrap(
-                                            rpc.trackLinearTicket({
-                                              headers: headers(),
-                                              input: { issueId: ticket.id },
-                                            }),
-                                          );
-                                          void cache.invalidateQueries({
-                                            queryKey: ["ticket-search"],
-                                          });
-                                          showTrackedTicket(ticket.identifier);
-                                        }, "Ticket added to workspace");
-                                      }}
-                                    >
-                                      {trackedId
-                                        ? "Show tracked ticket"
-                                        : "Track ticket"}
-                                    </button>
-                                    {trackedId && (
+                        ].map(({ key, title, search }) => (
+                          <section
+                            className="ticket-search-results"
+                            key={key}
+                            aria-labelledby={`ticket-search-${key}-heading`}
+                          >
+                            <h3 id={`ticket-search-${key}-heading`}>{title}</h3>
+                            {searchTargets.map((system, index) => {
+                              const results = search[index];
+                              const waiting =
+                                ticketTerm.trim() !== requestedTerm;
+                              const result = waiting ? undefined : results.data;
+                              return (
+                                <div key={system.id}>
+                                  {searchTargets.length > 1 && (
+                                    <h4>{ticketSystemLabel(system)}</h4>
+                                  )}
+                                  {(waiting || results.isFetching) && (
+                                    <p role="status">Searching…</p>
+                                  )}
+                                  {!waiting && results.isError && (
+                                    <p role="alert">{results.error.message}</p>
+                                  )}
+                                  {result?.nodes.length === 0 &&
+                                    !results.isFetching && (
+                                      <p>No matching tickets.</p>
+                                    )}
+                                  {result?.nodes.map((ticket) => {
+                                    const trackedId = ticket.trackedTicketId;
+                                    return (
+                                      <div
+                                        className="actions ticket-search-result"
+                                        key={ticket.id}
+                                      >
+                                        <TicketLink
+                                          ticket={{
+                                            ...ticket,
+                                            ticketSystem: system,
+                                          }}
+                                          to={false}
+                                        >
+                                          <strong>{ticket.identifier}</strong>
+                                        </TicketLink>
+                                        <div className="ticket-search-result-content">
+                                          <span>{ticket.title}</span>
+                                          {ticket.parent && (
+                                            <p className="ticket-search-result-parent">
+                                              Subtask of{" "}
+                                              <TicketLink
+                                                ticket={ticket.parent}
+                                                to={false}
+                                              />
+                                            </p>
+                                          )}
+                                          {key === "live" && (
+                                            <dl className="ticket-search-result-meta">
+                                              <div>
+                                                <dt>Assignee</dt>
+                                                <dd>
+                                                  {ticket.assignee
+                                                    ?.displayName ||
+                                                    ticket.assignee?.name ||
+                                                    "Unassigned"}
+                                                </dd>
+                                              </div>
+                                              <div>
+                                                <dt>Cycle</dt>
+                                                <dd>
+                                                  {ticket.cycle?.name ||
+                                                    (ticket.cycle?.number !=
+                                                    null
+                                                      ? `Cycle ${ticket.cycle.number}`
+                                                      : "No cycle")}
+                                                </dd>
+                                              </div>
+                                              <div>
+                                                <dt>Status</dt>
+                                                <dd>
+                                                  {ticket.state?.name ||
+                                                    "Unknown"}
+                                                </dd>
+                                              </div>
+                                            </dl>
+                                          )}
+                                        </div>
+                                        <button
+                                          aria-busy={busy}
+                                          disabled={busy}
+                                          onClick={() => {
+                                            if (trackedId) {
+                                              showTrackedTicket(
+                                                ticket.identifier,
+                                              );
+                                              return;
+                                            }
+                                            void run(async () => {
+                                              await unwrap(
+                                                rpc.trackProviderTicket({
+                                                  headers: headers(),
+                                                  input: {
+                                                    ticketSystemId: system.id,
+                                                    reference: ticket.id,
+                                                  },
+                                                }),
+                                              );
+                                              void cache.invalidateQueries({
+                                                queryKey: ["ticket-search"],
+                                              });
+                                              showTrackedTicket(
+                                                ticket.identifier,
+                                              );
+                                            }, "Ticket added to workspace");
+                                          }}
+                                        >
+                                          {trackedId
+                                            ? "Show tracked ticket"
+                                            : "Track ticket"}
+                                        </button>
+                                        {trackedId && (
+                                          <button
+                                            type="button"
+                                            className="quiet small"
+                                            aria-label={`View ${ticket.identifier} in Workspace`}
+                                            onClick={() =>
+                                              openTicketWorkspace(
+                                                ticket.identifier,
+                                              )
+                                            }
+                                          >
+                                            View in Workspace
+                                          </button>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                  {result?.pageInfo.hasNextPage &&
+                                    result.pageInfo.endCursor && (
                                       <button
-                                        type="button"
-                                        className="quiet small"
-                                        aria-label={`View ${ticket.identifier} in Workspace`}
+                                        aria-busy={busy || results.isFetching}
+                                        disabled={busy || results.isFetching}
                                         onClick={() =>
-                                          openTicketWorkspace(ticket.identifier)
+                                          setSearchCursors((current) => ({
+                                            ...current,
+                                            [key + system.id]:
+                                              result.pageInfo.endCursor!,
+                                          }))
                                         }
                                       >
-                                        View in Workspace
+                                        Next results
                                       </button>
                                     )}
-                                  </div>
-                                );
-                              })}
-                              {result?.pageInfo.hasNextPage &&
-                                result.pageInfo.endCursor && (
-                                  <button
-                                    aria-busy={busy || results.isFetching}
-                                    disabled={busy || results.isFetching}
-                                    onClick={() =>
-                                      key === "tracked"
-                                        ? setTrackedCursor(
-                                            result.pageInfo.endCursor!,
-                                          )
-                                        : setLinearRequest({
-                                            term: result.term,
-                                            afterCursor:
-                                              result.pageInfo.endCursor!,
-                                          })
-                                    }
-                                  >
-                                    Next results
-                                  </button>
-                                )}
-                            </section>
-                          );
-                        })}
+                                </div>
+                              );
+                            })}
+                          </section>
+                        ))}
                     </section>
                   </div>
                   <div
@@ -7340,7 +7504,7 @@ function App() {
                             ticketHasCheckout ||
                             d.tickets.length
                               ? "Try another search or adjust the filters."
-                              : "Connect Linear in Settings, then search for tickets to track. Add directories in Settings to discover your repositories."}
+                              : "Connect a ticket system in Settings → Tickets, then search for tickets to track. Add directories in Settings to discover your repositories."}
                           </p>
                           {!search &&
                             !ticketIdentifier &&
@@ -7355,7 +7519,7 @@ function App() {
                                   setSettingsTab("tickets");
                                 }}
                               >
-                                Set up Linear →
+                                Set up tickets →
                               </button>
                             )}
                         </div>
@@ -7797,9 +7961,9 @@ function App() {
                                   status: d.session.linear.status,
                                   error: d.session.linear.error,
                                   syncedAt: d.session.linear.synced_at,
-                                  workspace: d.integrations.find(
-                                    (i) => i.name === "linear",
-                                  )?.workspace,
+                                  workspace: d.ticketSystems.find(
+                                    (s) => s.provider === "linear",
+                                  )?.scope,
                                 }
                               : d.integrations.find((i) => i.name === name);
                           return (
@@ -7868,6 +8032,13 @@ function App() {
                                     >
                                       Workspace
                                     </button>
+                                    {d.ticketSystems
+                                      .filter((s) => s.provider === "linear")
+                                      .map((system) => (
+                                        <React.Fragment key={system.id}>
+                                          {systemControls(system)}
+                                        </React.Fragment>
+                                      ))}
                                     <button
                                       className="secondary"
                                       onClick={configureApiKey}
@@ -7932,6 +8103,118 @@ function App() {
                             </section>
                           );
                         })()}
+                        {name === "linear" &&
+                          (["jira", "github"] as const).map((provider) => {
+                            const jira = provider === "jira";
+                            const systems = d.ticketSystems.filter(
+                              (s) => s.provider === provider,
+                            );
+                            return (
+                              <section
+                                key={provider}
+                                id={"settings-" + provider + "-tickets"}
+                                className="panel integration-card"
+                              >
+                                <div className="section-heading">
+                                  <h2>
+                                    {jira ? "Jira Cloud" : "GitHub Issues"}
+                                  </h2>
+                                  <Badge tone="neutral">
+                                    {systems.length}{" "}
+                                    {jira
+                                      ? systems.length === 1
+                                        ? "site"
+                                        : "sites"
+                                      : systems.length === 1
+                                        ? "repository"
+                                        : "repositories"}
+                                  </Badge>
+                                </div>
+                                <p>
+                                  {jira
+                                    ? "Connect your account for each Jira site you want to search. Tracked tickets are shared."
+                                    : "Add repositories to search for issues. Each uses its configured gh account or the active gh login."}
+                                </p>
+                                {systems.map((system) => {
+                                  const email =
+                                    d.session.jira_accounts?.[system.id];
+                                  return (
+                                    <div
+                                      key={system.id}
+                                      className="ticket-system-row"
+                                    >
+                                      <span>
+                                        <strong>{system.scope}</strong>
+                                        {jira && (
+                                          <small>
+                                            {email || "Not connected"}
+                                          </small>
+                                        )}
+                                      </span>
+                                      {jira && (
+                                        <button
+                                          className="secondary small"
+                                          onClick={() =>
+                                            connectJira(
+                                              system.scope ?? "",
+                                              email,
+                                            )
+                                          }
+                                        >
+                                          {email ? "Update token" : "Connect"}
+                                        </button>
+                                      )}
+                                      {jira && email && (
+                                        <button
+                                          className="quiet small"
+                                          onClick={() =>
+                                            setDialog({
+                                              title:
+                                                "Disconnect " +
+                                                system.scope +
+                                                "?",
+                                              description:
+                                                "Remove your saved token for this site. Other accounts and tracked tickets will be kept.",
+                                              submit: "Disconnect",
+                                              danger: true,
+                                              onSubmit: () =>
+                                                unwrap(
+                                                  rpc.disconnectJira({
+                                                    headers: headers(),
+                                                    input: {
+                                                      ticketSystemId: system.id,
+                                                    },
+                                                  }),
+                                                ),
+                                            })
+                                          }
+                                        >
+                                          Disconnect
+                                        </button>
+                                      )}
+                                      {systemControls(system)}
+                                    </div>
+                                  );
+                                })}
+                                {(jira || d.session.admin) && (
+                                  <div className="actions">
+                                    <button
+                                      id={"add-" + provider + "-tickets"}
+                                      onClick={
+                                        jira
+                                          ? () => connectJira()
+                                          : addIssuesRepository
+                                      }
+                                    >
+                                      {jira
+                                        ? "Connect Jira site"
+                                        : "Add repository"}
+                                    </button>
+                                  </div>
+                                )}
+                              </section>
+                            );
+                          })}
                         {name === "github" && (
                           <section
                             id="github-pr-assessment-agent"
@@ -7960,11 +8243,12 @@ function App() {
                           fields={["ticket_minutes"]}
                         >
                           Applies to everyone using this application and to
-                          every connected ticket system. Each tracked ticket
+                          every enabled ticket system. Each tracked ticket
                           refreshes its title, description, status, assignee and
-                          cycle until it is completed or canceled. Refreshes run
-                          in the background while someone is signed in and use a
-                          new interval within a minute.
+                          cycle where available until it is completed or
+                          canceled. Refreshes run in the background while
+                          someone is signed in and use a new interval within a
+                          minute.
                         </RefreshIntervals>
                       ) : (
                         <RefreshIntervals
@@ -7995,12 +8279,12 @@ function App() {
               void run(
                 () =>
                   unwrap(
-                    rpc.refreshLinearTicket({
+                    rpc.refreshTicket({
                       headers: headers(),
                       input: { ticketId: descriptionTicket.id },
                     }),
                   ),
-                "Linear ticket refreshed",
+                "Ticket refreshed",
               )
             }
             close={() => setDescriptionTicketId(null)}
