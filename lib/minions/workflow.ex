@@ -90,6 +90,7 @@ defmodule Minions.Workflow do
     resource Minions.Workflow.Document do
       rpc_action :list_documents, :list
       rpc_action :start_document, :start
+      rpc_action :change_document_type, :change_type
       rpc_action :delete_document, :destroy
       rpc_action :document_live_token, :live_token
     end

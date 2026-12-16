@@ -7,7 +7,6 @@ defmodule Minions.Agents.Terminal do
   @ansi ~r/\e\[[0-?]*[ -\/]*[@-~]/
   @mouse_report ~r/\e\[<(\d+);(\d+);(\d+)([Mm])/
 
-  def retry(pid, run), do: GenServer.call(pid, {:retry, run})
   def start_action(pid, run), do: GenServer.call(pid, {:start_action, run})
 
   def resetting?(id) do
@@ -82,6 +81,10 @@ defmodule Minions.Agents.Terminal do
        reached: Runtime.session_state(session.tmux_name) == :alive,
        ended: false,
        exit_check: false,
+       # The agent's exit status while its dead pane waits to be resumed or closed.
+       # A dead pane redraws its exit line on attach, so watch_exit finds it then;
+       # reading tmux here would let a gated agent start before its first resize.
+       exited: nil,
        redraw_timer: nil,
        usage_timer: nil,
        pending_usage_at: nil
@@ -139,30 +142,23 @@ defmodule Minions.Agents.Terminal do
   def handle_call({:clear_selection, _, _}, _from, state),
     do: {:reply, {:error, "Take control before changing terminal selection."}, state}
 
-  def handle_call({operation, run}, _from, state) when operation in [:start_action, :retry] do
+  def handle_call({:start_action, run}, _from, state) do
     if state.ended || Map.get(state, :automation) do
       {:reply, {:error, "The terminal is unavailable or already preparing an action."}, state}
     else
       automation = %{
         run: run,
-        reuse_process?: operation == :retry,
         ref: make_ref(),
         step: :ready,
         submitted: false,
         output: "",
-        input_allowed: operation == :start_action
+        input_allowed: true
       }
 
       state = Map.put(state, :automation, automation)
-
-      if operation == :retry do
-        write_input(state, <<21>>)
-        {:reply, :ok, begin_step(state, :clear, "/clear")}
-      else
-        broadcast(state, {:terminal_automation, true, true})
-        Process.send_after(self(), {:reset_timeout, automation.ref, :ready}, 30_000)
-        {:reply, :ok, advance_reset(state, state.buffer)}
-      end
+      broadcast(state, {:terminal_automation, true, true})
+      Process.send_after(self(), {:reset_timeout, automation.ref, :ready}, 30_000)
+      {:reply, :ok, advance_reset(state, state.buffer)}
     end
   end
 
@@ -208,6 +204,7 @@ defmodule Minions.Agents.Terminal do
        output: Base.encode64(state.buffer),
        controlled: not is_nil(state.writer),
        ended: state.ended,
+       exited: state.exited,
        automating: not is_nil(Map.get(state, :automation)),
        inputAllowed: get_in(state, [:automation, :input_allowed]) == true,
        applicationEscape: state.application_escape
@@ -306,15 +303,25 @@ defmodule Minions.Agents.Terminal do
     {:noreply, advance_reset(state, bytes)}
   end
 
-  # An agent that exits cleanly (as when quit with Ctrl-C) closes its session. A
-  # failed agent keeps its dead pane so its error stays readable.
+  # An agent that exits keeps its dead pane, so its last output, such as its usage
+  # summary or error, stays readable until the operator resumes or closes it.
   def handle_info(:check_exit, state) do
-    state = Map.put(state, :exit_check, false)
+    state = %{state | exit_check: false}
 
-    if is_nil(Map.get(state, :automation)) and Runtime.exit_code(state.session.tmux_name) == 0,
-      do: Minions.Agents.Actions.close_exited!(state.session.id)
+    case Runtime.exit_code(state.session.tmux_name) do
+      nil ->
+        {:noreply, state}
 
-    {:noreply, state}
+      code ->
+        Minions.Agents.Actions.record_exit!(state.session.id)
+        broadcast(state, {:terminal_exited, code})
+        {:noreply, %{state | exited: code}}
+    end
+  end
+
+  def handle_info(:session_resumed, state) do
+    broadcast(state, :terminal_resumed)
+    {:noreply, %{state | exited: nil}}
   end
 
   # A terminal that never reached its session, as when minions starts with the wrong
@@ -338,7 +345,7 @@ defmodule Minions.Agents.Terminal do
 
     state =
       if Map.get(state, :automation),
-        do: finish_reset(state, {:error, "Terminal ended before the retry was prepared."}),
+        do: finish_reset(state, {:error, "Terminal ended before the action was prepared."}),
         else: state
 
     {:noreply, %{state | ended: true, writer: nil}}
@@ -391,7 +398,7 @@ defmodule Minions.Agents.Terminal do
      finish_reset(
        state,
        {:error,
-        "#{Minions.Agents.Harnesses.label(state.automation.run.agent)} did not confirm #{step}. The skill was not invoked. Inspect the terminal before retrying."}
+        "#{Minions.Agents.Harnesses.label(state.automation.run.agent)} did not confirm #{step}. The skill was not invoked. Inspect the terminal before starting it again."}
      )}
   end
 
@@ -417,7 +424,7 @@ defmodule Minions.Agents.Terminal do
       {:reset_timeout, automation.ref, step},
       Application.get_env(
         :minions,
-        :agent_retry_timeout,
+        :agent_step_timeout,
         30_000
       )
     )
@@ -436,21 +443,9 @@ defmodule Minions.Agents.Terminal do
     plain = String.replace(output, @ansi, "")
     state = %{state | automation: %{automation | output: output}}
 
-    cond do
-      (step == :ready || (step == :clear && automation.submitted)) &&
-          ready?(automation.run, plain) ->
-        prepare_invocation(state)
-
-      step == :model && automation.submitted &&
-          String.contains?(
-            plain,
-            "Model changed to #{automation.run.model} #{automation.run.effort}"
-          ) ->
-        invoke(state)
-
-      true ->
-        state
-    end
+    if step == :ready && ready?(automation.run, plain),
+      do: invoke(state),
+      else: state
   end
 
   defp advance_reset(state, _), do: state
@@ -461,11 +456,6 @@ defmodule Minions.Agents.Terminal do
     ready?.(screen)
   end
 
-  defp prepare_invocation(%{automation: %{reuse_process?: true, run: run}} = state),
-    do: begin_step(state, :model, "/model #{run.model} --reasoning=#{run.effort}")
-
-  defp prepare_invocation(state), do: invoke(state)
-
   # With no Settings prompt and no extra instructions, a plain session has nothing to send.
   defp invoke(state) do
     case Runtime.invocation(state.automation.run) do
@@ -475,7 +465,7 @@ defmodule Minions.Agents.Terminal do
   end
 
   defp finish_reset(state, result) do
-    Minions.Agents.Actions.finish_retry(state.automation.run.id, result)
+    Minions.Agents.Actions.finish_preparation(state.automation.run.id, result)
     broadcast(state, {:terminal_automation, false, false})
     Map.put(state, :automation, nil)
   end

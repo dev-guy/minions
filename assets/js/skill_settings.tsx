@@ -430,7 +430,7 @@ export function SkillSettings() {
               })
             }
           >
-            Add skill
+            Add
           </button>
         </div>
       </div>

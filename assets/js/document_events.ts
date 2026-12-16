@@ -12,6 +12,8 @@ export type DocumentSaved = {
 export type DocumentEventHandlers = {
   saved?: (event: DocumentSaved) => void;
   created?: (event: { documentId: string }) => void;
+  // The document's type changed.
+  changed?: (event: { documentId: string }) => void;
   deleted?: (event: { documentId: string }) => void;
   // After a rejoin: news sent while disconnected was missed.
   joined?: () => void;
@@ -78,6 +80,7 @@ async function connect() {
   const channel = current.channel("documents", {});
   channel.on("saved", (event: DocumentSaved) => notify("saved", event));
   channel.on("created", (event) => notify("created", event));
+  channel.on("changed", (event) => notify("changed", event));
   channel.on("deleted", (event) => notify("deleted", event));
   channel.onError(failed);
   current.connect();
@@ -90,7 +93,7 @@ async function connect() {
     .receive("error", failed);
 }
 
-// Keeps document views in step with saves, starts and deletes made in other
+// Keeps document views in step with saves, starts, type changes and deletes made in other
 // tabs and browsers, over one socket shared by every view on the page.
 export function useDocumentEvents(handlers: DocumentEventHandlers) {
   const ref = useRef(handlers);

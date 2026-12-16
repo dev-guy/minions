@@ -1,6 +1,6 @@
 defmodule MinionsWeb.DocumentChannel do
   @moduledoc """
-  Pushes `saved`, `created` and `deleted` for every document. Each names the document;
+  Pushes `saved`, `created`, `changed` and `deleted` for every document. Each names the document;
   a view fetches what changed through RPC, so it sees what its own reads may.
   """
   use MinionsWeb, :channel

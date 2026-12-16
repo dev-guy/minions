@@ -149,10 +149,17 @@ defmodule Minions.Agents.Notifications do
   The launch ID, environment, and agent arguments for one launch, or nil when
   notifications are off or unavailable. The agent starts either way.
   """
-  def launch(agent) do
+  def launch(agent), do: launch(agent, Ash.UUID.generate())
+
+  @doc """
+  The same for a harness restarted in its session, which keeps the session's launch
+  ID so its events still find the session. nil when the session had no launch ID.
+  """
+  def launch(_agent, nil), do: nil
+
+  def launch(agent, launch_id) do
     with true <- enabled?(),
          {:ok, hooks} <- prepare() do
-      launch_id = Ash.UUID.generate()
       %{args: args, env: env} = Minions.Agents.Harnesses.adapter!(agent).hook_launch(hooks)
       %{launch_id: launch_id, env: [{"MINIONS_LAUNCH_ID", launch_id} | env], args: args}
     else

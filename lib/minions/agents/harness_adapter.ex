@@ -21,7 +21,6 @@ defmodule Minions.Agents.HarnessAdapter do
 
   @callback capabilities() :: %{
               inline: boolean(),
-              retry: boolean(),
               skills: boolean(),
               pr_assessment: boolean(),
               inbox: boolean()

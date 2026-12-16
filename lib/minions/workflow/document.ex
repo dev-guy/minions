@@ -18,7 +18,7 @@ defmodule Minions.Workflow.Document do
 
   @topic "documents"
 
-  @doc "The PubSub topic every document save, start and delete is announced on."
+  @doc "The PubSub topic every document save, start, type change and delete is announced on."
   def topic, do: @topic
 
   @doc "Announces `event` to open document views, as `{:documents, event, payload}`."
@@ -51,6 +51,14 @@ defmodule Minions.Workflow.Document do
         if actor,
           do: {:ok, Phoenix.Token.sign(MinionsWeb.Endpoint, "document-socket", actor.id)},
           else: {:error, "Sign in to continue"}
+      end
+    end
+
+    update :change_type do
+      accept [:type]
+
+      change fn changeset, _context ->
+        broadcast_after_commit(changeset, "changed", &%{documentId: &1.id})
       end
     end
 

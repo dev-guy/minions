@@ -799,6 +799,10 @@ defmodule Minions.Agents.ActionsTest do
           command == "/clear" ->
             banner()
 
+          command == "/quit" ->
+            say("USAGE: 42 tokens")
+            System.halt(0)
+
           String.starts_with?(command, "/model ") ->
             [_, model | _] = String.split(command)
             [_, effort] = String.split(command, "--reasoning=")
@@ -911,23 +915,6 @@ defmodule Minions.Agents.ActionsTest do
     assert_receive {:DOWN, ^terminal_ref, :process, _, :normal}
     assert Runtime.alive?(session.tmux_name)
     assert length(Store.all(ActionRun)) == 2
-
-    assert {:ok, %{status: "resetting"}} = Actions.run("retry", %{"session_id" => id}, ctx.owner)
-
-    assert {:error, %{code: "agent_busy"}} =
-             Actions.run("retry", %{"session_id" => id}, ctx.owner)
-
-    await_preparation(session, run.id)
-
-    retry_commands =
-      commands(root)
-      |> Enum.take(-3)
-
-    assert ["/clear", "/model strong-model --reasoning=high", ^skill_command] =
-             retry_commands
-
-    assert Store.get(ActionRun, run.id).status == "running"
-    assert Store.get(ActionRun, run.id).model == "strong-model"
 
     assert {:ok, %{closed: true, status: "stopped"}} =
              Actions.run("stop", %{"session_id" => session.id}, ctx.owner)
@@ -1107,29 +1094,6 @@ defmodule Minions.Agents.ActionsTest do
     refute Map.has_key?(plain_run.inputs, "reviewers")
     refute Runtime.invocation(Store.get(ActionRun, plain_run.id)) =~ "$my-skills:"
 
-    assert {:ok, _} =
-             Actions.run(
-               "retry",
-               %{"session_id" => plain_session.id, "additional_prompt" => ""},
-               ctx.owner
-             )
-
-    await_preparation(plain_session, plain_run.id)
-
-    retry_plain_commands =
-      commands(root)
-      |> Enum.take(-3)
-
-    assert [
-             "/clear",
-             "/model plain-model --reasoning=medium",
-             retry_plain_prompt
-           ] = retry_plain_commands
-
-    assert retry_plain_prompt == details.prompt
-
-    assert Store.get(ActionRun, plain_run.id).inputs["additional_prompt"] == ""
-
     assert {:ok, _} = Actions.run("stop", %{"session_id" => plain_session.id}, ctx.owner)
 
     assert {:ok, _} =
@@ -1184,8 +1148,6 @@ defmodule Minions.Agents.ActionsTest do
       Minions.Agents.TerminalUsage.record(independent_session, Store.now())
       assert Store.get(Checkout, target.id).last_terminal_used_at
 
-      assert {:ok, _} = Actions.run("retry", %{"session_id" => independent_session.id}, ctx.owner)
-      await_preparation(independent_session, independent.id)
       assert {:ok, _} = Actions.run("stop", %{"session_id" => independent_session.id}, ctx.owner)
       refute Minions.Agents.CheckoutSessions.open_agent?(target.id)
 
@@ -1233,6 +1195,33 @@ defmodule Minions.Agents.ActionsTest do
         assert ["--model", "original-model", "-c", ~s(model_reasoning_effort="low")] ==
                  argv |> Enum.drop_while(&(&1 != "--model")) |> Enum.take(4)
 
+        # A harness that exits keeps its tab: it resumes in the same tmux session,
+        # under the usage it printed on the way out.
+        assert {:error, %{code: "agent_running"}} =
+                 Actions.run("resume_in_place", %{"session_id" => resumed.session_id}, ctx.owner)
+
+        Runtime.type_text(resumed_session.tmux_name, "/quit")
+        Runtime.press_key(resumed_session.tmux_name, "Enter")
+        await_exit(resumed_session.tmux_name, System.monotonic_time(:millisecond) + 5_000)
+        launches = length(records(root, "launches.log"))
+
+        assert {:error, %{code: "forbidden"}} =
+                 Actions.run("resume_in_place", %{"session_id" => resumed.session_id}, ctx.other)
+
+        assert {:ok, again} =
+                 Actions.run("resume_in_place", %{"session_id" => resumed.session_id}, ctx.owner)
+
+        assert again.session_id == resumed.session_id
+        assert again.status == "running"
+        await_launch(root, launches, System.monotonic_time(:millisecond) + 5_000)
+        argv = last_launch(root).argv
+        assert ["resume" | _] = argv
+        assert List.last(argv) == conversation
+        assert is_nil(Runtime.exit_code(resumed_session.tmux_name))
+        {:ok, history} = Runtime.history(resumed_session.tmux_name, false)
+        assert history =~ "USAGE: 42 tokens"
+        refute Store.get(Session, resumed.session_id).closed_at
+
         assert {:ok, _} = Actions.run("stop", %{"session_id" => resumed.session_id}, ctx.owner)
       end
     end
@@ -1278,26 +1267,10 @@ defmodule Minions.Agents.ActionsTest do
              |> String.replace_suffix(" " <> Runtime.plain_prompt(), "")
              |> String.ends_with?(expected)
 
-      assert {:ok, _} = Actions.run("retry", %{"session_id" => ticketless_session.id}, ctx.owner)
-      await_preparation(ticketless_session, ticketless.id)
-
       assert {:ok, %{closed: true}} =
                Actions.run("stop", %{"session_id" => ticketless_session.id}, ctx.owner)
     end
 
-    # A retry fails once a value the skill's arguments were built from has changed.
-    assert {:ok, rc} =
-             Actions.run("start_skill", Map.put(unreserved, "key", "branch_task"), ctx.owner)
-
-    rc_session = Store.get(Session, rc.session_id)
-    on_exit(fn -> Runtime.stop(rc_session.tmux_name) end)
-    await_preparation(rc_session, rc.id)
-    Command.git!(repo_path, ["checkout", "-q", "-b", "TEST-45"])
-
-    assert {:error, %{code: "target_changed"}} =
-             Actions.run("retry", %{"session_id" => rc_session.id}, ctx.owner)
-
-    assert {:ok, _} = Actions.run("stop", %{"session_id" => rc_session.id}, ctx.owner)
     Command.git!(repo_path, ["checkout", "-q", "-b", "main"])
 
     assert {:error, %{code: "invalid_branch"}} =
@@ -1351,6 +1324,20 @@ defmodule Minions.Agents.ActionsTest do
 
   # Preparation ends once Enter is sent; the fake records the line after reading it.
   # There is no message to await from that OS process, so poll its log briefly.
+  defp await_exit(name, deadline) do
+    cond do
+      Minions.Agents.Runtime.exit_code(name) == 0 ->
+        :ok
+
+      System.monotonic_time(:millisecond) > deadline ->
+        flunk("The fake Codex did not exit")
+
+      true ->
+        Process.sleep(20)
+        await_exit(name, deadline)
+    end
+  end
+
   defp await_launch(root, launched, deadline) do
     cond do
       length(records(root, "launches.log")) > launched ->

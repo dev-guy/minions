@@ -222,7 +222,7 @@ export function TerminalSettings({
               aria-busy={saving}
               disabled={saving}
             >
-              {saving ? "Saving…" : "Save terminal settings"}
+              {saving ? "Saving…" : "Save"}
             </button>
             <button
               id={`${idPrefix}-revert-settings`}

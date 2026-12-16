@@ -158,7 +158,7 @@ export function TmuxSettings() {
             </span>
           </label>
           <button id="save-tmux-settings" aria-busy={saving} disabled={saving}>
-            {saving ? "Saving…" : "Save tmux settings"}
+            {saving ? "Saving…" : "Save"}
           </button>
         </form>
       )}

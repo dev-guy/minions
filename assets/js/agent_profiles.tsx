@@ -295,7 +295,7 @@ function ProfileForm({
           type="submit"
           disabled={saving || !dirty || !model.trim()}
         >
-          {saving ? "Saving…" : "Save settings"}
+          {saving ? "Saving…" : "Save"}
         </button>
         {done && !dirty && (
           <span className="muted" role="status">

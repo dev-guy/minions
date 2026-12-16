@@ -89,9 +89,6 @@ defmodule Minions.Agents.ClaudeTest do
     # Without it Claude draws on the alternate screen, which has no tmux history.
     assert File.read!(ctx.launch <> ".env") == "1\n"
 
-    assert {:error, %{code: "retry_unsupported"}} =
-             Actions.run("retry", %{"session_id" => session.id}, ctx.owner)
-
     assert Store.get(ActionRun, run.id).status == "running"
   end
 
@@ -234,9 +231,6 @@ defmodule Minions.Agents.ClaudeTest do
     assert prompt == "/my-skills:implement TEST-45"
     assert instructions == Runtime.instructions(Store.get(ActionRun, run.id))
     assert instructions =~ "Shared instructions (JSON string): "
-
-    assert {:error, %{code: "retry_unsupported"}} =
-             Actions.run("retry", %{"session_id" => session.id}, ctx.owner)
 
     assert {:error, %{code: "unknown_harness"}} =
              Actions.run(

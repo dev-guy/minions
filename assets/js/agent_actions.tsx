@@ -98,7 +98,6 @@ async function action<T>(
     | "harness_details"
     | "start_harness"
     | "list"
-    | "retry"
     | "attach"
     | "stop",
   params: Record<string, unknown> = {},
@@ -222,65 +221,68 @@ type AgentDialogProps = {
   onStarted: (run: Run) => void;
 };
 
-// Retry and the last run error for an agent session in the terminal panel.
-export function AgentSessionActions({ sessionId }: { sessionId: string }) {
-  const cache = useQueryClient();
+// The last run error of an agent session, as a warning icon beside the
+// terminal panel's tabs that opens the error. Shows nothing without one.
+export function AgentRunError({ sessionId }: { sessionId: string }) {
   const runs = useRuns();
-  const harnesses = useHarnesses();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const popover = useRef<HTMLDivElement>(null);
   const run = runs.data?.runs.find((r) => r.session_id === sessionId);
-  if (!run || run.closed) return null;
-  // Only some harnesses can restart in place; for others, start a new session.
-  const harness = harnesses.data?.find((h) => h.key === run.agent);
-  if (!harness?.capabilities.retry) return null;
-  const label = harness.label;
-  const preparing = ["starting", "resetting"].includes(run.status);
-  async function retry() {
-    if (!run) return;
-    setBusy(true);
-    setError("");
-    try {
-      await action<Run>("retry", {
-        session_id: run.session_id,
-        additional_prompt: run.inputs.additional_prompt ?? "",
-      });
-      void cache.invalidateQueries({ queryKey: workspaceSessionsKey });
-    } catch (e) {
-      setError(
-        e instanceof Error && e.message
-          ? e.message
-          : `Could not complete the ${label} action. Try again.`,
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
+  const message = run && !run.closed ? run.error : null;
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = (event: MouseEvent) => {
+      if (
+        !popover.current?.contains(event.target as Node) &&
+        !button.current?.contains(event.target as Node)
+      )
+        setOpen(false);
+    };
+    document.addEventListener("mousedown", dismiss);
+    return () => document.removeEventListener("mousedown", dismiss);
+  }, [open]);
+  useEffect(() => {
+    if (!message) setOpen(false);
+  }, [message]);
+  if (!message) return null;
+  const popoverId = `run-error-${sessionId}`;
   return (
-    <section className="terminal-session-settings">
-      <div>
-        <h3>Session actions</h3>
-        <p>Start this action again in the current workspace.</p>
-        {(error || run.error) && (
-          <p className="agent-error" role="alert">
-            {error || run.error}
-          </p>
-        )}
-      </div>
+    <span className="run-error">
       <button
-        id={`retry-${run.session_id}`}
-        className="secondary"
-        aria-busy={busy || preparing}
-        disabled={busy || preparing}
-        onClick={retry}
+        ref={button}
+        id={`${popoverId}-button`}
+        type="button"
+        className="run-error-button"
+        aria-label="Session error"
+        title="Session error"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? popoverId : undefined}
+        onClick={() => setOpen(!open)}
       >
-        {preparing
-          ? "Preparing action…"
-          : run.skill === "plain"
-            ? "Restart conversation"
-            : `Retry ${run.inputs.label ?? "action"}`}
+        <span className="hero-exclamation-triangle size-4" aria-hidden="true" />
       </button>
-    </section>
+      {open && (
+        <div
+          ref={popover}
+          id={popoverId}
+          className="run-error-popover"
+          role="dialog"
+          aria-label="Session error"
+          tabIndex={-1}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            event.stopPropagation();
+            setOpen(false);
+            button.current?.focus();
+          }}
+        >
+          <p className="agent-error">{message}</p>
+        </div>
+      )}
+    </span>
   );
 }
 

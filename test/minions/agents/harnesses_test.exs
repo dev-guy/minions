@@ -93,14 +93,10 @@ defmodule Minions.Agents.HarnessesTest do
 
     assert harness.capabilities == %{
              inline: false,
-             retry: false,
              skills: true,
              pr_assessment: true,
              inbox: false
            }
-
-    assert Harnesses.capabilities("codex").retry
-    refute Harnesses.capabilities("claude").retry
   end
 
   test "every harness's leftover variables are scrubbed" do

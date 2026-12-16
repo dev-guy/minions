@@ -8,6 +8,7 @@ import {
 } from "./routes";
 import React, { useEffect, useRef, useState } from "react";
 import { IconButton } from "./icon_button";
+import { MenuButton } from "./menu_button";
 import { createPortal } from "react-dom";
 import {
   keepPreviousData,
@@ -477,6 +478,7 @@ export function DocumentsView() {
   useDocumentEvents({
     saved: refreshList,
     created: refreshList,
+    changed: refreshList,
     joined: refreshList,
     deleted: ({ documentId: id }) => {
       if (id === active?.id && deletingId.current !== id)
@@ -541,6 +543,28 @@ export function DocumentsView() {
     }
   }
 
+  async function changeType(id: string, type: DocumentType) {
+    setError("");
+    try {
+      const changed = (await unwrap(
+        rpc.changeDocumentType({
+          headers: headers(),
+          identity: id,
+          input: { type },
+          fields: [...DOCUMENT_FIELDS],
+        }),
+      )) as DocumentSummary;
+      await cache.cancelQueries({ queryKey: documentsKey });
+      cache.setQueryData<DocumentSummary[]>(documentsKey, (documents) =>
+        documents?.map((row) => (row.id === id ? changed : row)),
+      );
+      setTypeFilter((filter) => (filter === "all" ? filter : changed.type));
+      void cache.invalidateQueries({ queryKey: documentsKey });
+    } catch (failure) {
+      setError(message(failure, "Could not change the document type"));
+    }
+  }
+
   async function deleteDocument(id: string) {
     setError("");
     deletingId.current = id;
@@ -601,7 +625,7 @@ export function DocumentsView() {
             </select>
           </label>
           <label>
-            Filter by title
+            Title
             <input
               id="document-title-filter"
               type="search"
@@ -653,23 +677,20 @@ export function DocumentsView() {
               }}
             >
               <option value="newest">Newest created</option>
-              <option value="alphabetical">Alphabetical</option>
+              <option value="alphabetical">Title</option>
             </select>
           </label>
-          <div className="document-new">
-            {DOCUMENT_TYPES.map((type) => (
-              <button
-                key={type}
-                id={`document-new-${type}`}
-                type="button"
-                disabled={changing || documents.isPending}
-                aria-busy={changing}
-                onClick={() => void openDocument({ type })}
-              >
-                New {type}
-              </button>
-            ))}
-          </div>
+          <MenuButton
+            id="document-new"
+            label="Add"
+            items={DOCUMENT_TYPES.map((type) => ({
+              id: type,
+              label: TYPE_LABELS[type],
+            }))}
+            disabled={changing || documents.isPending}
+            busy={changing}
+            onSelect={(type) => void openDocument({ type })}
+          />
         </div>
         {error && <p role="alert">{error}</p>}
         {unsavedChoice && active && (
@@ -714,6 +735,7 @@ export function DocumentsView() {
             type={active.type}
             flushEditor={flushEditor}
             onCopy={(copy) => openDocument({ type: active.type, ...copy })}
+            onChangeType={(next) => changeType(active.id, next)}
             onDelete={() => deleteDocument(active.id)}
           />
         </div>
@@ -727,12 +749,14 @@ function DocumentWorkspace({
   type,
   flushEditor,
   onCopy,
+  onChangeType,
   onDelete,
 }: {
   documentId: string;
   type: DocumentType;
   flushEditor: React.RefObject<FlushDraft | null>;
   onCopy: (copy: Draft) => Promise<void>;
+  onChangeType: (type: DocumentType) => Promise<void>;
   onDelete: () => Promise<void>;
 }) {
   const cache = useQueryClient();
@@ -1084,6 +1108,7 @@ function DocumentWorkspace({
             onSaved={remember}
             onReload={reload}
             onCopy={onCopy}
+            onChangeType={onChangeType}
             onDelete={onDelete}
             hasHistory={(total.data ?? history.data.count) > 1}
             registerFlush={(flush) => (flushEditor.current = flush)}
@@ -1235,6 +1260,39 @@ function TypeChip({ type }: { type: DocumentType }) {
   );
 }
 
+// The open document's type, as a chip that changes it.
+function TypeSelect({
+  type,
+  onChange,
+}: {
+  type: DocumentType;
+  onChange: (type: DocumentType) => Promise<void>;
+}) {
+  const [changing, setChanging] = useState(false);
+  return (
+    <select
+      id="document-type"
+      className={`document-type document-type-${type} document-type-select`}
+      aria-label="Document type"
+      value={type}
+      disabled={changing}
+      aria-busy={changing}
+      onChange={(event) => {
+        setChanging(true);
+        void onChange(event.target.value as DocumentType).finally(() =>
+          setChanging(false),
+        );
+      }}
+    >
+      {DOCUMENT_TYPES.map((option) => (
+        <option key={option} value={option}>
+          {TYPE_LABELS[option]}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function KindBadge({ kind }: { kind: Kind }) {
   return (
     <span className={`document-kind document-kind-${kind}`}>
@@ -1250,6 +1308,7 @@ function DocumentEditor({
   onSaved,
   onReload,
   onCopy,
+  onChangeType,
   onDelete,
   hasHistory,
   registerFlush,
@@ -1262,6 +1321,7 @@ function DocumentEditor({
   onSaved: (revision: Revision, created: boolean) => void;
   onReload: () => void;
   onCopy: (copy: Draft) => Promise<void>;
+  onChangeType: (type: DocumentType) => Promise<void>;
   onDelete: () => Promise<void>;
   // Whether earlier versions exist, which keep the old title after a rename.
   hasHistory: boolean;
@@ -1310,7 +1370,7 @@ function DocumentEditor({
   const failed = useRef(false);
   // The user chose to leave without these edits; nothing more is sent.
   const discarded = useRef(false);
-  // After Save version, the next save starts a new version; the button stays
+  // After Save, the next save starts a new version; the button stays
   // off until there's something new to keep.
   const versionClosed = useRef(false);
   const [checkpointed, setCheckpointed] = useState(false);
@@ -1560,7 +1620,7 @@ function DocumentEditor({
           placeholder={today()}
           onChange={(event) => changeTitle(event.target.value)}
         />
-        <TypeChip type={type} />
+        <TypeSelect type={type} onChange={onChangeType} />
       </div>
       {pendingTitle !== null && (
         <div
@@ -1664,7 +1724,7 @@ function DocumentEditor({
             aria-description={saveTip}
             disabled={busy || status === "conflict" || checkpointed}
           >
-            Save version
+            Save
           </button>
         </span>
       </div>

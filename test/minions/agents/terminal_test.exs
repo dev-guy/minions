@@ -347,7 +347,7 @@ defmodule Minions.Agents.TerminalTest do
     assert Runtime.alive?(ctx.session.tmux_name)
   end
 
-  test "a Codex that exits cleanly closes its session and records the exit", ctx do
+  test "a Codex that exits cleanly keeps its tab and records the exit", ctx do
     owner = Ash.Seed.seed!(Minions.Accounts.User, %{email: "terminal-owner@example.test"})
 
     checkout =
@@ -376,10 +376,18 @@ defmodule Minions.Agents.TerminalTest do
     assert :ok = Terminal.control(terminal)
     assert_output("TEST_AGENT_READY", "", ctx.session.tmux_name)
     assert :ok = Terminal.input(terminal, "exit 0\r")
-    assert_receive :terminal_closed, 5000
-    refute Runtime.alive?(ctx.session.tmux_name)
-    assert Ash.get!(Minions.Agents.Session, session.id).closed_at
+    assert_receive {:terminal_exited, 0}, 5000
+    refute_receive :terminal_closed, 500
+    assert Runtime.alive?(ctx.session.tmux_name)
+    refute Ash.get!(Minions.Agents.Session, session.id).closed_at
     assert Ash.get!(Minions.Agents.ActionRun, run.id).status == "exited"
+    # A viewer that joins later still sees the exit, as does a new terminal
+    # process, which finds the exit line tmux redraws on attach.
+    assert %{exited: 0} = Terminal.subscribe(terminal)
+    stop_supervised!(session.id)
+    terminal = start_supervised!({Terminal, session})
+    Terminal.subscribe(terminal)
+    assert_receive {:terminal_exited, 0}, 5000
   end
 
   test "a terminal that never reached its tmux session leaves the record open", ctx do

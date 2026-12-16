@@ -111,6 +111,16 @@ defmodule MinionsWeb.AgentChannel do
     {:noreply, socket}
   end
 
+  def handle_info({:terminal_exited, code}, socket) do
+    push(socket, "exited", %{code: code})
+    {:noreply, socket}
+  end
+
+  def handle_info(:terminal_resumed, socket) do
+    push(socket, "resumed", %{})
+    {:noreply, socket}
+  end
+
   def handle_info(:terminal_ended, socket) do
     push(socket, "ended", %{})
     {:noreply, socket}

@@ -1,4 +1,5 @@
 import { consumeResumedTerminal } from "./workflow_motion";
+import { ExitedSessionBar } from "./exited_session_bar";
 import { TerminalFullscreenButton } from "./terminal_fullscreen_button";
 import { recordTerminalVisit, type TerminalVisit } from "./terminal_history";
 import { workspaceSessionsKey } from "./workspace_sessions";
@@ -109,10 +110,13 @@ export function EmbeddedTerminal({
   onToggleFullScreen,
   sessionTabs,
   label,
+  agentName = "The agent",
 }: {
   sessionTabs?: React.ReactNode;
   // The terminal's accessible name, such as "Claude terminal".
   label?: string;
+  // The harness's name, such as "Claude", for an agent terminal.
+  agentName?: string;
   fullScreen?: boolean;
   onToggleFullScreen?: () => void;
   historyContext?: Omit<TerminalVisit, "sessionId" | "kind" | "visitedAt">;
@@ -340,10 +344,13 @@ export function EmbeddedTerminal({
   const [mine, setMine] = useState(false);
   const [error, setError] = useState("");
   const [ended, setEnded] = useState(false);
+  // An agent's exit status while its dead pane waits to be resumed or closed.
+  const [exited, setExited] = useState<number | null>(null);
   useEffect(() => {
     setConnection("Connecting…");
     setMine(false);
     setEnded(false);
+    setExited(null);
     setError("");
     setHasSelection(false);
     setScrolled(false);
@@ -352,6 +359,7 @@ export function EmbeddedTerminal({
     let socket: Socket | undefined;
     let preparing = false;
     let controller = false;
+    let dead = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
     const terminal = new Terminal({
       // Needed for terminal.unicode below.
@@ -596,7 +604,7 @@ export function EmbeddedTerminal({
         });
         channel.on("automation", (payload) => {
           preparing = payload.active && !payload.inputAllowed;
-          terminal.options.disableStdin = preparing || !controller;
+          terminal.options.disableStdin = preparing || dead || !controller;
           setConnection(preparing ? "Preparing action…" : "Connected");
           setError("");
         });
@@ -606,7 +614,22 @@ export function EmbeddedTerminal({
           setHasSelection(false);
           setMine(payload.mine);
           setError("");
-          terminal.options.disableStdin = preparing || !payload.mine;
+          terminal.options.disableStdin = preparing || dead || !payload.mine;
+        });
+        // A dead pane takes no input until the agent resumes in it.
+        channel.on("exited", (payload: { code: number }) => {
+          if (disposed || socket !== transport) return;
+          dead = true;
+          terminal.options.disableStdin = true;
+          setExited(payload.code);
+          void cache.invalidateQueries({ queryKey: workspaceSessionsKey });
+        });
+        channel.on("resumed", () => {
+          if (disposed || socket !== transport) return;
+          dead = false;
+          terminal.options.disableStdin = preparing || !controller;
+          setExited(null);
+          terminal.focus();
         });
         channel.on("ended", (payload) => {
           if (disposed || socket !== transport) return;
@@ -636,6 +659,8 @@ export function EmbeddedTerminal({
             live = !payload.ended;
             if (!live) endedRef.current?.();
             setEnded(payload.ended);
+            dead = !shell && payload.exited != null;
+            setExited(dead ? payload.exited : null);
             applicationEscapeRef.current = payload.applicationEscape === true;
             preparing = payload.automating && !payload.inputAllowed;
             setConnection(
@@ -1077,6 +1102,14 @@ export function EmbeddedTerminal({
               ),
             )}
         </div>
+        {!shell && exited !== null && !ended && (
+          <ExitedSessionBar
+            sessionId={sessionId}
+            code={exited}
+            label={agentName}
+            onClosed={() => onClosedRef.current?.()}
+          />
+        )}
         {showText && (
           <div
             className="agent-terminal-text-view"

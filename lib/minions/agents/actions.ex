@@ -136,6 +136,15 @@ defmodule Minions.Agents.Actions do
     end)
   end
 
+  # Runs an exited harness again in its own tab, resuming its conversation.
+  defp execute("resume_in_place", %{"session_id" => id}, actor) do
+    session = owned!(id, actor.id)
+
+    :global.trans({{__MODULE__, actor.id, session.checkout_id}, self()}, fn ->
+      resume_in_place!(session, actor)
+    end)
+  end
+
   # Each live tmux session, with its conversation when it's the actor's ended
   # harness session and can resume. A running pane means the harness is still
   # going, so only stopped sessions are looked up.
@@ -373,83 +382,6 @@ defmodule Minions.Agents.Actions do
     start_run(actor, {:checkout, id}, "plain", "plain", params, fn _item, _checkout, info ->
       %{branch: info.branch, repository: Map.get(info, :name)}
     end)
-  end
-
-  defp execute("retry", %{"session_id" => id} = params, actor) do
-    {:ok, {session, run}} =
-      transaction(fn ->
-        session = owned!(id, actor.id)
-        active!(session)
-        run = refresh(session)
-
-        if run.status in ["starting", "resetting"] &&
-             Minions.Agents.Terminal.resetting?(session.id),
-           do: fail("agent_busy", "This action is already being prepared.")
-
-        reservation = session.reservation_id && get(Reservation, session.reservation_id)
-        item = reservation && get(WorkItem, reservation.work_item_id)
-        checkout = get(Checkout, session.checkout_id)
-
-        label = Harnesses.label(run.agent)
-
-        # Restarting in place relies on the agent's own commands, such as /clear.
-        unless Harnesses.get(run.agent) && Harnesses.capabilities(run.agent).retry,
-          do: fail("retry_unsupported", "Start a new #{label} session instead.")
-
-        if checkout.removed_at,
-          do: fail("checkout_removed", "Restore this checkout before retrying #{label}.")
-
-        info = Minions.LocalGit.Discovery.validate!(checkout)
-
-        unless Runtime.plain?(run) do
-          unless Map.has_key?(run.inputs, "arguments"),
-            do: fail("retry_unsupported", "Start a new session for this action instead.")
-
-          stored = run.inputs["context"] || %{}
-
-          current =
-            item
-            |> SkillContext.build(checkout, info)
-            |> SkillContext.resolve!(Map.keys(stored))
-
-          if Enum.any?(stored, fn {key, value} -> current[key] != value end),
-            do:
-              fail(
-                "target_changed",
-                "The checkout's ticket, branch, PR or release changed. Start a new action instead."
-              )
-        end
-
-        settings = %{model: run.model, effort: run.effort}
-
-        additional_prompt =
-          Minions.Agents.LaunchOptions.additional_prompt(
-            Map.put_new(params, "additional_prompt", run.inputs["additional_prompt"] || "")
-          )
-
-        run =
-          update(run, %{
-            status: "resetting",
-            model: settings.model,
-            effort: settings.effort,
-            inputs: Map.put(run.inputs, "additional_prompt", additional_prompt),
-            error: nil,
-            finished_at: nil
-          })
-
-        {session, run}
-      end)
-
-    {:ok, terminal} = Minions.Agents.Terminal.ensure(session)
-
-    case Minions.Agents.Terminal.retry(terminal, run) do
-      :ok ->
-        snapshot(session, run)
-
-      {:error, message} ->
-        finish_retry(run.id, {:error, message})
-        fail("retry_failed", message)
-    end
   end
 
   defp execute("attach", %{"session_id" => id}, actor) do
@@ -881,6 +813,43 @@ defmodule Minions.Agents.Actions do
     end
   end
 
+  # Restarts the harness in the session's dead pane with the conversation's own
+  # settings, so the tab, its scrollback and its inbox items carry on. Only the
+  # conversation's newest launch resumes here; an older one continued elsewhere.
+  defp resume_in_place!(session, actor) do
+    active!(session)
+    checkout = get(Checkout, session.checkout_id)
+
+    {session, run, id, _} =
+      Enum.find(conversations(checkout.id, actor), fn {s, _, _, _} -> s.id == session.id end) ||
+        fail("resume_unavailable", "This conversation continued in another session.")
+
+    case conversation_action(checkout, session, run, id) do
+      "resume" -> :ok
+      "open" -> fail("agent_running", "The agent is still running.")
+      _ -> fail("resume_unavailable", "This conversation cannot be resumed here.")
+    end
+
+    Runtime.executable!(Runtime.agent_executable(run.agent))
+    run = %{run | inputs: Map.put(run.inputs, "resume_conversation_id", id)}
+    notifications = Minions.Agents.Notifications.launch(run.agent, session.launch_id)
+
+    :ok =
+      Runtime.respawn(
+        session,
+        run,
+        checkout.path,
+        identity_env(session) ++ ((notifications && notifications.env) || []),
+        (notifications && notifications.args) || []
+      )
+
+    run =
+      update(run, %{inputs: run.inputs, status: "running", error: nil, finished_at: nil})
+
+    Phoenix.PubSub.broadcast(Minions.PubSub, "agent:#{session.id}", :session_resumed)
+    snapshot(session, run)
+  end
+
   # The model, effort, YOLO and fullscreen choices a launch runs with.
   defp launch_settings(actor, harness, profile_base, params) do
     settings =
@@ -1071,19 +1040,14 @@ defmodule Minions.Agents.Actions do
     {session, run}
   end
 
-  @doc """
-  Closes an agent session whose agent exited cleanly: records the run's outcome
-  while the dead pane still holds the exit status, then removes the tmux session.
-  """
-  def close_exited!(id) do
+  @doc "Records how the session's agent exited while its dead pane holds the status."
+  def record_exit!(id) do
     case find(Session, id: id) do
       nil ->
         :ok
 
       session ->
         refresh(session)
-        :ok = Runtime.stop(session.tmux_name)
-        update(session, %{closed_at: session.closed_at || now()})
         :ok
     end
   end
@@ -1127,7 +1091,7 @@ defmodule Minions.Agents.Actions do
            do:
              update(run, %{
                status: "failed",
-               error: "Action preparation was interrupted. Retry explicitly to start again."
+               error: "Action preparation was interrupted. Start the action again."
              }),
            else: run
 
@@ -1155,9 +1119,11 @@ defmodule Minions.Agents.Actions do
     end
   end
 
-  def finish_retry(id, :ok), do: update(get(ActionRun, id), %{status: "running", error: nil})
+  @doc "Records how the terminal's preparation of a started action ended."
+  def finish_preparation(id, :ok),
+    do: update(get(ActionRun, id), %{status: "running", error: nil})
 
-  def finish_retry(id, {:error, message}),
+  def finish_preparation(id, {:error, message}),
     do: update(get(ActionRun, id), %{status: "failed", error: message})
 
   # An agent acts as its work item's gh identity, else its checkout's.

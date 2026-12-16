@@ -6,7 +6,6 @@ export { harnessLabel };
 
 export type HarnessCapabilities = {
   inline: boolean;
-  retry: boolean;
   skills: boolean;
   prAssessment: boolean;
   inbox: boolean;
@@ -55,7 +54,7 @@ export async function listHarnesses(): Promise<Harness[]> {
         "usageCommand",
         "installed",
         {
-          capabilities: ["inline", "retry", "skills", "prAssessment", "inbox"],
+          capabilities: ["inline", "skills", "prAssessment", "inbox"],
         },
         { models: ["id", "name"] },
       ],

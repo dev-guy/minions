@@ -148,3 +148,48 @@ export function WorkspaceFilterClear({
     </button>
   );
 }
+
+// A labelled dropdown of choices; the empty choice shows everything.
+export function WorkspaceSelectFilter({
+  field,
+  label,
+  value,
+  onChange,
+  options,
+  idPrefix = "workspace",
+}: WorkspaceFilterProps & {
+  options: { value: string; label: string }[];
+  idPrefix?: string;
+}) {
+  const id = `${idPrefix}-${field}-filter`;
+  return (
+    <div className="workspace-filter-field">
+      <label className="workspace-filter-label" htmlFor={id}>
+        {label}
+      </label>
+      <div className="workspace-filter-control">
+        <select
+          id={id}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        >
+          <option value="" hidden>
+            &nbsp;
+          </option>
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <WorkspaceFilterClear
+          field={field}
+          label={label.toLowerCase()}
+          value={value}
+          onClear={() => onChange("")}
+          idPrefix={idPrefix}
+        />
+      </div>
+    </div>
+  );
+}
