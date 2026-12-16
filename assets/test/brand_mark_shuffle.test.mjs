@@ -17,6 +17,7 @@ test("the mascot shares one shuffle bag between clicks and timers", (t) => {
     "shutter",
     "x-ray",
     "ripple",
+    "shimmer",
   ];
   const moving = new EventTarget();
   const mark = Object.assign(new EventTarget(), {
@@ -68,7 +69,7 @@ test("the mascot shares one shuffle bag between clicks and timers", (t) => {
   mark.dataset.lastAnimation = "peek";
   const first = animations.map((_, index) => play(index));
   assert.deepEqual(new Set(first), new Set(animations));
-  assert.equal(first.at(-1), "ripple");
+  assert.equal(first.at(-1), "shimmer");
   // Force the RNG toward the previous last entry on the next draw.
   Math.random.mock.mockImplementation(() => 0.999);
   const second = animations.map((_, index) => play(index));
