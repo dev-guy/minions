@@ -46,7 +46,6 @@ defmodule Minions.Agents.Harnesses.Antigravity do
   def capabilities do
     %{
       inline: false,
-      retry: false,
       skills: true,
       pr_assessment: true,
       inbox: Minions.Agents.AntigravityHooks.installed?()

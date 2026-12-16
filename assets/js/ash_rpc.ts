@@ -6264,6 +6264,82 @@ export async function validateUserSession(
 }
 
 
+export type ChangeDocumentTypeInput = {
+  type?: "note" | "plan";
+};
+
+export type ChangeDocumentTypeFields = UnifiedFieldSelection<DocumentResourceSchema>[];
+
+export type InferChangeDocumentTypeResult<
+  Fields extends ChangeDocumentTypeFields | undefined,
+> = InferResult<DocumentResourceSchema, Fields>;
+
+export type ChangeDocumentTypeResult<Fields extends ChangeDocumentTypeFields | undefined = undefined> = | { success: true; data: InferChangeDocumentTypeResult<Fields>; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Update an existing Document
+ *
+ * @ashActionType :update
+ */
+export async function changeDocumentType<Fields extends ChangeDocumentTypeFields | undefined = undefined>(
+  config: {
+  tenant?: string;
+  identity: UUID;
+  input?: ChangeDocumentTypeInput;
+  fields?: Fields;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ChangeDocumentTypeResult<Fields extends undefined ? [] : Fields>> {
+  const payload = {
+    action: "change_document_type",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    identity: config.identity,
+    input: config.input,
+    ...(config.fields !== undefined && { fields: config.fields })
+  };
+
+  return executeActionRpcRequest<ChangeDocumentTypeResult<Fields extends undefined ? [] : Fields>>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Update an existing Document
+ *
+ * @ashActionType :update
+ * @validation true
+ */
+export async function validateChangeDocumentType(
+  config: {
+  tenant?: string;
+  identity: UUID | string;
+  input?: ChangeDocumentTypeInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "change_document_type",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    identity: config.identity,
+    input: config.input
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
 export type DeleteDocumentResult = | { success: true; data: {}; }
 | { success: false; errors: AshRpcError[]; }
 

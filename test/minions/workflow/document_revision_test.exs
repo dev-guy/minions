@@ -107,6 +107,25 @@ defmodule Minions.DocumentRevisionTest do
     assert in_range.(~U[2026-12-08 05:00:00Z], ~U[2026-12-08 06:00:00Z]) == [e.id]
   end
 
+  test "changing a document's type keeps its history and announces the change", %{user: user} do
+    {document, first} = start("Notes", user, :note)
+    :ok = Phoenix.PubSub.subscribe(Minions.PubSub, Document.topic())
+    conn = Phoenix.ConnTest.build_conn() |> Ash.PlugHelpers.set_actor(user)
+    id = document.id
+
+    assert %{"success" => true, "data" => %{"id" => ^id, "type" => "plan"}} =
+             AshTypescript.Rpc.run_action(:minions, conn, %{
+               "action" => "change_document_type",
+               "identity" => id,
+               "input" => %{"type" => "plan"},
+               "fields" => ["id", "type"]
+             })
+
+    assert_receive {:documents, "changed", %{documentId: ^id}}
+    assert [%{id: first_id}] = Ash.read!(history(document))
+    assert first_id == first.id
+  end
+
   test "the Documents RPC returns a new document and its initial revision", %{user: user} do
     conn = Phoenix.ConnTest.build_conn() |> Ash.PlugHelpers.set_actor(user)
 

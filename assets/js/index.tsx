@@ -1,8 +1,8 @@
 import { Pager } from "./pager";
 import {
   WorkspaceChoiceFilter,
-  WorkspaceFilterClear,
   WorkspaceSearchFilter,
+  WorkspaceSelectFilter,
   type WorkspaceFilterProps,
 } from "./choice_filter";
 import { TicketWorkspace } from "./ticket_workspace";
@@ -435,8 +435,9 @@ function checkoutPrStatus(
     ? prStatusLabel(dir.prError ? null : dir.prState, dir.prDraft)
     : prStatusLabel(pr?.error ? null : pr?.state, pr?.draft);
 }
-// The PR status filter's choices. Approved narrows Open and Draft to PRs
-// GitHub reports as approved.
+// The PR status filter's choices; several can be chosen, and a PR matching
+// any of them is shown. Approved means Open and Draft PRs that GitHub reports
+// as approved.
 const prStatusFilterOptions = [
   "Open",
   "Draft",
@@ -460,10 +461,22 @@ function matchesPrStatusFilter(
   status: string,
   filter: string,
 ) {
-  if (!filter) return true;
-  if (filter === "Approved")
-    return (status === "Open" || status === "Draft") && checkoutPrApproved(dir);
-  return status === filter;
+  const chosen = knownPrStatusFilter(filter).split(",").filter(Boolean);
+  if (!chosen.length) return true;
+  return chosen.some((value) =>
+    value === "Approved"
+      ? (status === "Open" || status === "Draft") && checkoutPrApproved(dir)
+      : status === value,
+  );
+}
+// Drops saved values that are no longer choices.
+function knownPrStatusFilter(filter: string) {
+  return filter
+    .split(",")
+    .filter((value) =>
+      prStatusFilterOptions.some((option) => option.value === value),
+    )
+    .join(",");
 }
 function PRStatus({
   state,
@@ -2079,9 +2092,11 @@ const gitStatusFilterOptions = [
 function WorkspaceStatusFilter({
   value,
   onChange,
+  idPrefix = "workspace",
 }: {
   value: string[];
   onChange: (value: string[]) => void;
+  idPrefix?: string;
 }) {
   const summary =
     value.length === 0
@@ -2091,17 +2106,17 @@ function WorkspaceStatusFilter({
         : `${value.length} selected`;
   return (
     <div className="workspace-filter-field">
-      <span className="workspace-filter-label" id="workspace-status-label">
+      <span className="workspace-filter-label" id={`${idPrefix}-status-label`}>
         Workflow status
       </span>
       <div className="workspace-filter-control">
         <details
-          id="workspace-status-filter"
+          id={`${idPrefix}-status-filter`}
           className="ticket-search-filter workspace-status-filter"
         >
           <summary
-            id="workspace-status-filter-toggle"
-            aria-labelledby="workspace-status-label workspace-status-filter-toggle"
+            id={`${idPrefix}-status-filter-toggle`}
+            aria-labelledby={`${idPrefix}-status-label ${idPrefix}-status-filter-toggle`}
           >
             <span className={value.length ? undefined : "muted"}>
               {summary}
@@ -2111,12 +2126,12 @@ function WorkspaceStatusFilter({
             <div
               className="ticket-search-filter-options"
               role="group"
-              aria-labelledby="workspace-status-label"
+              aria-labelledby={`${idPrefix}-status-label`}
             >
               {Object.entries(labels).map(([status, label]) => (
                 <label key={status}>
                   <input
-                    id={`workspace-status-${status}`}
+                    id={`${idPrefix}-status-${status}`}
                     type="checkbox"
                     checked={value.includes(status)}
                     onChange={(event) =>
@@ -2134,7 +2149,7 @@ function WorkspaceStatusFilter({
               ))}
             </div>
             <button
-              id="clear-workspace-status-filter"
+              id={`clear-${idPrefix}-status-filter`}
               type="button"
               className="quiet small"
               disabled={!value.length}
@@ -3737,11 +3752,7 @@ function App() {
     const branchFilter = pullRequestsBranchFilter.trim().toLowerCase();
     // A saved value that is no longer a choice is ignored.
     const gitFilter = knownGitFilter(pullRequestsGitFilter);
-    const prStatusFilter = prStatusFilterOptions.some(
-      (option) => option.value === pullRequestsStatusFilter,
-    )
-      ? pullRequestsStatusFilter
-      : "";
+    const prStatusFilter = knownPrStatusFilter(pullRequestsStatusFilter);
     const repositoryNames = [
       ...new Set(rows.flatMap((row) => row.values.repository || [])),
     ].sort((a, b) => a.localeCompare(b));
@@ -3843,15 +3854,15 @@ function App() {
     return (
       <section className="panel checkout-panel pull-requests-panel">
         <div className="toolbar toolbar-start">
-          <h2>
-            <RowCount
-              shown={filtered.length}
-              total={rows.length}
-              filtering={!!filtering}
-              noun="pull request"
-            />
-          </h2>
-          <div className="filters">
+          <div className="row-count-heading">
+            <h2>
+              <RowCount
+                shown={filtered.length}
+                total={rows.length}
+                filtering={!!filtering}
+                noun="pull request"
+              />
+            </h2>
             <FilterCountChip
               id="clear-pull-requests-filters"
               count={
@@ -3878,60 +3889,54 @@ function App() {
                 setPullRequestsStatusFilter("");
               }}
             />
-            <input
-              id="pull-requests-number-filter"
-              type="search"
-              inputMode="numeric"
-              aria-label="Filter by PR number"
-              placeholder="Filter by PR #…"
+          </div>
+          <div id="pull-requests-filters" className="filters labelled-filters">
+            <WorkspaceSearchFilter
+              idPrefix="pull-requests"
+              field="number"
+              label="PR number"
               value={pullRequestsNumberFilter}
-              onChange={(e) => setPullRequestsNumberFilter(e.target.value)}
+              onChange={setPullRequestsNumberFilter}
             />
-            <input
-              id="pull-requests-text-filter"
-              type="search"
-              aria-label="Filter by PR title or description"
-              placeholder="Filter by PR title or description…"
+            <WorkspaceSearchFilter
+              idPrefix="pull-requests"
+              field="text"
+              label="PR title or description"
               value={pullRequestsTextFilter}
-              onChange={(e) => setPullRequestsTextFilter(e.target.value)}
+              onChange={setPullRequestsTextFilter}
             />
-            <input
-              id="pull-requests-ticket-filter"
-              type="search"
-              aria-label="Filter by Linear ticket ID"
-              placeholder="Filter by ticket ID…"
+            <WorkspaceSearchFilter
+              idPrefix="pull-requests"
+              field="ticket"
+              label="Ticket ID"
               value={pullRequestsTicketFilter}
-              onChange={(e) => setPullRequestsTicketFilter(e.target.value)}
+              onChange={setPullRequestsTicketFilter}
             />
-            <input
-              id="pull-requests-checkout-filter"
-              type="search"
-              aria-label="Filter by checkout name"
-              placeholder="Filter by checkout name…"
+            <WorkspaceSearchFilter
+              idPrefix="pull-requests"
+              field="checkout"
+              label="Checkout"
               value={pullRequestsCheckoutFilter}
-              onChange={(e) => setPullRequestsCheckoutFilter(e.target.value)}
+              onChange={setPullRequestsCheckoutFilter}
             />
-            <input
-              id="pull-requests-branch-filter"
-              type="search"
-              aria-label="Filter by branch"
-              placeholder="Filter by branch…"
+            <WorkspaceSearchFilter
+              idPrefix="pull-requests"
+              field="branch"
+              label="Branch"
               value={pullRequestsBranchFilter}
-              onChange={(e) => setPullRequestsBranchFilter(e.target.value)}
+              onChange={setPullRequestsBranchFilter}
             />
-            <select
-              id="pull-requests-repository-filter"
-              aria-label="Filter by repository"
+            <WorkspaceSelectFilter
+              idPrefix="pull-requests"
+              field="repository"
+              label="Repository"
               value={repositoryFilter}
-              onChange={(e) => setPullRequestsRepositoryFilter(e.target.value)}
-            >
-              <option value="">All repositories</option>
-              {repositoryNames.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
+              onChange={setPullRequestsRepositoryFilter}
+              options={repositoryNames.map((name) => ({
+                value: name,
+                label: name,
+              }))}
+            />
             <WorkspaceChoiceFilter
               idPrefix="pull-requests"
               field="git"
@@ -3944,13 +3949,14 @@ function App() {
             <WorkspaceChoiceFilter
               idPrefix="pull-requests"
               field="pr-status"
-              label="Status"
+              label="PR status"
               value={prStatusFilter}
               onChange={setPullRequestsStatusFilter}
               // Every row here has a PR.
               options={prStatusFilterOptions.filter(
                 (option) => option.value !== "No PR",
               )}
+              multiple
             />
           </div>
         </div>
@@ -4686,27 +4692,27 @@ function App() {
         <CheckoutControls>
           {view !== "work" && (
             <div className="toolbar toolbar-start">
-              <h2>
-                <RowCount
-                  shown={checkouts.length}
-                  total={d.checkouts.length}
-                  filtering={
-                    !!(
-                      nameFilter ||
-                      ticketFilter ||
-                      descriptionFilter ||
-                      prFilter ||
-                      branchFilter ||
-                      repositoryFilter ||
-                      reservationFilter ||
-                      gitFilter ||
-                      statusFilter.length > 0
-                    )
-                  }
-                  noun="checkout"
-                />
-              </h2>
-              <div className="filters">
+              <div className="row-count-heading">
+                <h2>
+                  <RowCount
+                    shown={checkouts.length}
+                    total={d.checkouts.length}
+                    filtering={
+                      !!(
+                        nameFilter ||
+                        ticketFilter ||
+                        descriptionFilter ||
+                        prFilter ||
+                        branchFilter ||
+                        repositoryFilter ||
+                        reservationFilter ||
+                        gitFilter ||
+                        statusFilter.length > 0
+                      )
+                    }
+                    noun="checkout"
+                  />
+                </h2>
                 <FilterCountChip
                   id="clear-checkouts-filters"
                   count={
@@ -4735,75 +4741,61 @@ function App() {
                     setCheckoutsStatusFilter("");
                   }}
                 />
-                <input
-                  id="checkouts-name-filter"
-                  type="search"
-                  aria-label="Filter by checkout name"
-                  placeholder="Filter by checkout name…"
+              </div>
+              <div id="checkouts-filters" className="filters labelled-filters">
+                <WorkspaceSearchFilter
+                  idPrefix="checkouts"
+                  field="name"
+                  label="Checkout"
                   value={checkoutsNameFilter}
-                  onChange={(e) => setCheckoutsNameFilter(e.target.value)}
+                  onChange={setCheckoutsNameFilter}
                 />
-                <input
-                  id="checkouts-ticket-filter"
-                  type="search"
-                  aria-label="Filter by Linear ticket ID"
-                  placeholder="Filter by ticket ID…"
+                <WorkspaceSearchFilter
+                  idPrefix="checkouts"
+                  field="ticket"
+                  label="Ticket ID"
                   value={checkoutsTicketFilter}
-                  onChange={(e) => setCheckoutsTicketFilter(e.target.value)}
+                  onChange={setCheckoutsTicketFilter}
                 />
-                <input
-                  id="checkouts-description-filter"
-                  type="search"
-                  aria-label="Filter by ticket title or description"
-                  placeholder="Filter by ticket title or description…"
+                <WorkspaceSearchFilter
+                  idPrefix="checkouts"
+                  field="description"
+                  label="Ticket title or description"
                   value={checkoutsDescriptionFilter}
-                  onChange={(e) =>
-                    setCheckoutsDescriptionFilter(e.target.value)
+                  onChange={setCheckoutsDescriptionFilter}
+                />
+                <WorkspaceSearchFilter
+                  idPrefix="checkouts"
+                  field="pr"
+                  label="PR number"
+                  value={checkoutsPrFilter}
+                  onChange={setCheckoutsPrFilter}
+                />
+                <WorkspaceSearchFilter
+                  idPrefix="checkouts"
+                  field="branch"
+                  label="Branch"
+                  value={checkoutsBranchFilter}
+                  onChange={setCheckoutsBranchFilter}
+                />
+                <WorkspaceSelectFilter
+                  idPrefix="checkouts"
+                  field="repository"
+                  label="Repository"
+                  value={repositoryFilter}
+                  onChange={setCheckoutsRepositoryFilter}
+                  options={checkoutsRepositoryNames.map((name) => ({
+                    value: name,
+                    label: name,
+                  }))}
+                />
+                <WorkspaceStatusFilter
+                  idPrefix="checkouts"
+                  value={statusFilter}
+                  onChange={(statuses) =>
+                    setCheckoutsStatusFilter(statuses.join(","))
                   }
                 />
-                <input
-                  id="checkouts-pr-filter"
-                  type="search"
-                  inputMode="numeric"
-                  aria-label="Filter by PR number"
-                  placeholder="Filter by PR #…"
-                  value={checkoutsPrFilter}
-                  onChange={(e) => setCheckoutsPrFilter(e.target.value)}
-                />
-                <input
-                  id="checkouts-branch-filter"
-                  type="search"
-                  aria-label="Filter by branch"
-                  placeholder="Filter by branch…"
-                  value={checkoutsBranchFilter}
-                  onChange={(e) => setCheckoutsBranchFilter(e.target.value)}
-                />
-                <select
-                  id="checkouts-repository-filter"
-                  aria-label="Filter by repository"
-                  value={repositoryFilter}
-                  onChange={(e) => setCheckoutsRepositoryFilter(e.target.value)}
-                >
-                  <option value="">All repositories</option>
-                  {checkoutsRepositoryNames.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  id="checkouts-status-filter"
-                  aria-label="Filter by workflow status"
-                  value={statusFilter[0] || ""}
-                  onChange={(e) => setCheckoutsStatusFilter(e.target.value)}
-                >
-                  <option value="">All workflow states</option>
-                  {Object.entries(labels).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
                 <WorkspaceChoiceFilter
                   idPrefix="checkouts"
                   field="reservation"
@@ -5004,6 +4996,7 @@ function App() {
                     value={workspacePrStatusFilter}
                     onChange={setWorkspacePrStatusFilter}
                     options={prStatusFilterOptions}
+                    multiple
                   />
                 </div>
                 <div className="workspace-filter-row">
@@ -5015,7 +5008,7 @@ function App() {
                   />
                   <WorkspaceSearchFilter
                     field="checkout"
-                    label="Checkout name"
+                    label="Checkout"
                     value={checkoutNameFilter}
                     onChange={setCheckoutNameFilter}
                   />
@@ -5043,38 +5036,16 @@ function App() {
                     value={workspaceBranchFilter}
                     onChange={setWorkspaceBranchFilter}
                   />
-                  <div className="workspace-filter-field">
-                    <label
-                      className="workspace-filter-label"
-                      htmlFor="workspace-repository-filter"
-                    >
-                      Repository
-                    </label>
-                    <div className="workspace-filter-control">
-                      <select
-                        id="workspace-repository-filter"
-                        value={repositoryFilter}
-                        onChange={(event) =>
-                          setWorkspaceRepositoryFilter(event.target.value)
-                        }
-                      >
-                        <option value="" hidden>
-                          &nbsp;
-                        </option>
-                        {workRepositoryNames.map((name) => (
-                          <option key={name} value={name}>
-                            {name}
-                          </option>
-                        ))}
-                      </select>
-                      <WorkspaceFilterClear
-                        field="repository"
-                        label="repository"
-                        value={repositoryFilter}
-                        onClear={() => setWorkspaceRepositoryFilter("")}
-                      />
-                    </div>
-                  </div>
+                  <WorkspaceSelectFilter
+                    field="repository"
+                    label="Repository"
+                    value={repositoryFilter}
+                    onChange={setWorkspaceRepositoryFilter}
+                    options={workRepositoryNames.map((name) => ({
+                      value: name,
+                      label: name,
+                    }))}
+                  />
                 </div>
               </div>
             </div>
@@ -5910,9 +5881,10 @@ function App() {
           id={`add-work-item-ticket-${location}-${item.id}`}
           aria-busy={busy}
           disabled={busy}
+          aria-label="Add ticket"
           onClick={() => setAddTicketsItem(item)}
         >
-          + Add ticket
+          + Add
         </button>
       </div>
     );
@@ -6952,7 +6924,7 @@ function App() {
                         [
                           {
                             key: "tracked",
-                            title: "Tracked tickets",
+                            title: "Tracked",
                             search: trackedSearch,
                           },
                           {
@@ -7106,24 +7078,24 @@ function App() {
                   >
                     <section className="panel checkout-panel">
                       <div className="toolbar toolbar-start">
-                        <h2>
-                          <RowCount
-                            shown={d.ticketPage.count ?? 0}
-                            total={d.ticketPage.total ?? 0}
-                            filtering={
-                              !!(
-                                search ||
-                                ticketIdentifier ||
-                                ticketLinearStatus ||
-                                ticketCycle ||
-                                ticketArchived ||
-                                ticketHasCheckout
-                              )
-                            }
-                            noun="ticket"
-                          />
-                        </h2>
-                        <div className="filters">
+                        <div className="row-count-heading">
+                          <h2>
+                            <RowCount
+                              shown={d.ticketPage.count ?? 0}
+                              total={d.ticketPage.total ?? 0}
+                              filtering={
+                                !!(
+                                  search ||
+                                  ticketIdentifier ||
+                                  ticketLinearStatus ||
+                                  ticketCycle ||
+                                  ticketArchived ||
+                                  ticketHasCheckout
+                                )
+                              }
+                              noun="ticket"
+                            />
+                          </h2>
                           <FilterCountChip
                             id="clear-ticket-filters"
                             count={
@@ -7147,87 +7119,105 @@ function App() {
                               setOffset(0);
                             }}
                           />
-                          <input
-                            id="tickets-identifier-filter"
-                            type="search"
-                            aria-label="Filter by Linear ticket ID"
-                            placeholder="Filter by ticket ID…"
+                        </div>
+                        <div
+                          id="tickets-filters"
+                          className="filters labelled-filters"
+                        >
+                          <WorkspaceSearchFilter
+                            idPrefix="tickets"
+                            field="identifier"
+                            label="Ticket ID"
                             value={ticketIdentifier}
-                            onChange={(e) => {
-                              setTicketIdentifier(e.target.value);
+                            onChange={(value) => {
+                              setTicketIdentifier(value);
                               setOffset(0);
                             }}
                           />
-                          <input
-                            id="tickets-text-filter"
-                            type="search"
-                            aria-label="Filter by ticket title or description"
-                            placeholder="Filter by title or description…"
+                          <WorkspaceSearchFilter
+                            idPrefix="tickets"
+                            field="text"
+                            label="Ticket title or description"
                             value={search}
-                            onChange={(e) => {
-                              setSearch(e.target.value);
+                            onChange={(value) => {
+                              setSearch(value);
                               setOffset(0);
                             }}
                           />
-                          <select
-                            id="filter-ticket-linear-status"
-                            aria-label="Filter status"
+                          <WorkspaceSelectFilter
+                            idPrefix="tickets"
+                            field="linear-status"
+                            label="Status"
                             value={ticketLinearStatus}
-                            onChange={(event) => {
-                              setTicketLinearStatus(event.target.value);
+                            onChange={(value) => {
+                              setTicketLinearStatus(value);
                               setOffset(0);
                             }}
-                          >
-                            <option value="">All statuses</option>
-                            {d.ticketPage.linearStatuses.map((status) => (
-                              <option key={status} value={status}>
-                                {status}
-                              </option>
-                            ))}
-                          </select>
-                          <select
-                            id="filter-ticket-cycle"
-                            aria-label="Filter cycle"
+                            options={d.ticketPage.linearStatuses.map(
+                              (status) => ({ value: status, label: status }),
+                            )}
+                          />
+                          <WorkspaceSelectFilter
+                            idPrefix="tickets"
+                            field="cycle"
+                            label="Cycle"
                             value={ticketCycle}
-                            onChange={(event) => {
-                              setTicketCycle(event.target.value);
+                            onChange={(value) => {
+                              setTicketCycle(value);
                               setOffset(0);
                             }}
-                          >
-                            <option value="">All cycles</option>
-                            <option value="__none__">No cycle</option>
-                            {d.ticketPage.cycleOptions.map((cycle) => (
-                              <option key={cycle} value={cycle}>
-                                {cycle}
-                              </option>
-                            ))}
-                          </select>
-                          <select
-                            id="filter-ticket-archived"
-                            aria-label="Filter archived tickets"
+                            options={[
+                              { value: "__none__", label: "No cycle" },
+                              ...d.ticketPage.cycleOptions.map((cycle) => ({
+                                value: cycle,
+                                label: cycle,
+                              })),
+                            ]}
+                          />
+                          <WorkspaceChoiceFilter
+                            idPrefix="tickets"
+                            field="archived"
+                            label="Archived"
                             value={ticketArchived}
-                            onChange={(event) => {
-                              setTicketArchived(event.target.value);
+                            onChange={(value) => {
+                              setTicketArchived(value);
                               setOffset(0);
                             }}
-                          >
-                            <option value="">Archived: Not specified</option>
-                            <option value="true">Archived</option>
-                            <option value="false">Not archived</option>
-                          </select>
-                          <select
-                            id="filter-ticket-has-checkout"
-                            aria-label="Filter tickets by reserved checkout"
+                            options={[
+                              {
+                                value: "true",
+                                label: "Archived",
+                                title: "Show archived tickets",
+                              },
+                              {
+                                value: "false",
+                                label: "Not archived",
+                                title: "Show tickets that aren't archived",
+                              },
+                            ]}
+                          />
+                          <WorkspaceChoiceFilter
+                            idPrefix="tickets"
+                            field="reservation"
+                            label="Reservation"
                             value={ticketHasCheckout}
-                            onChange={(event) => {
-                              setTicketHasCheckout(event.target.value);
+                            onChange={(value) => {
+                              setTicketHasCheckout(value);
                               setOffset(0);
                             }}
-                          >
-                            <option value="">Checkout: Not specified</option>
-                            <option value="true">Checkout: Reserved</option>
-                            <option value="false">No checkout</option>
-                          </select>
+                            options={[
+                              {
+                                value: "true",
+                                label: "Reserved",
+                                title: "Show tickets with a reserved checkout",
+                              },
+                              {
+                                value: "false",
+                                label: "Unreserved",
+                                title: "Show tickets without a checkout",
+                              },
+                            ]}
+                          />
                         </div>
                       </div>
                       <JumpToFilters id="tickets-jump-to-filters" />

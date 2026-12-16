@@ -54,7 +54,7 @@ defmodule Minions.Agents.Harnesses.Claude do
 
   @impl true
   def capabilities,
-    do: %{inline: true, retry: false, skills: true, pr_assessment: true, inbox: true}
+    do: %{inline: true, skills: true, pr_assessment: true, inbox: true}
 
   @impl true
   def notification_provider, do: "claude_code"

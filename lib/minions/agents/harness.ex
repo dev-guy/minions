@@ -194,7 +194,6 @@ defmodule Minions.Agents.Harness do
               constraints: [
                 fields: [
                   inline: [type: :boolean, allow_nil?: false],
-                  retry: [type: :boolean, allow_nil?: false],
                   skills: [type: :boolean, allow_nil?: false],
                   pr_assessment: [type: :boolean, allow_nil?: false],
                   inbox: [type: :boolean, allow_nil?: false]

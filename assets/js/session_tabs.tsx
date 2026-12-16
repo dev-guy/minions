@@ -76,6 +76,12 @@ export function useUpdateSession() {
   };
 }
 
+// An agent session whose harness has exited, failed or been interrupted. Closing
+// it stops nothing that is running, so it needs no confirmation.
+const harnessStopped = (session: WorkspaceSession) =>
+  session.kind === "agent" &&
+  ["exited", "failed", "interrupted"].includes(session.status);
+
 // Stops a session; its tab disappears once the session is marked closed.
 export function useCloseSession() {
   const cache = useQueryClient();
@@ -560,7 +566,11 @@ export function SessionTabs({
                     title="Close tab and stop this session"
                     tabIndex={current ? 0 : -1}
                     disabled={disabled || busy}
-                    onClick={() => setStopping(session)}
+                    onClick={() =>
+                      harnessStopped(session)
+                        ? void close(session)
+                        : setStopping(session)
+                    }
                   >
                     <TabIcon name="stop" />
                   </button>

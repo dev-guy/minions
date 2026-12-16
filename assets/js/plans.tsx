@@ -250,7 +250,7 @@ function CyclesInput({
         disabled={disabled || full || !cycle}
         onClick={add}
       >
-        Add cycle
+        Add
       </button>
     </div>
   );
@@ -385,7 +385,7 @@ function NewPlanForm({
         className="secondary"
         disabled={disabled || create.isPending}
       >
-        Create plan
+        Add
       </button>
       {create.error && (
         <p role="alert" className="error">
@@ -468,7 +468,7 @@ function PlanCyclesForm({ id, cycles }: { id: string; cycles: string[] }) {
         className="secondary"
         disabled={!changed || save.isPending}
       >
-        Save cycles
+        Save
       </button>
       {save.error && (
         <p role="alert" className="error">

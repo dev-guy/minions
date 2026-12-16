@@ -70,6 +70,39 @@ defmodule Minions.Agents.Runtime do
     end)
   end
 
+  # Prints the previous run's screen, then becomes the agent.
+  @replay_screen ~S'printf "%s\n" "$1"; shift; exec "$@"'
+
+  @doc """
+  Runs the agent again in the dead pane of its session. respawn-pane keeps the pane's
+  history but clears its screen, where the previous run left its last output, such as
+  its usage summary, so the new command prints that screen before the agent starts.
+  The window is already sized, so the agent starts without the start gate.
+  """
+  def respawn(session, run, cwd, env \\ [], hook_args \\ []) do
+    tmux = executable!("tmux")
+
+    screen =
+      case Command.run(tmux, ["-L", socket(), "capture-pane", "-p", "-e", "-t", session.tmux_name]) do
+        {output, 0} -> String.trim_trailing(output)
+        _ -> ""
+      end
+
+    args =
+      ["-L", socket(), "respawn-pane", "-t", session.tmux_name, "-c", cwd] ++
+        Enum.flat_map(env, fn {key, value} -> ["-e", "#{key}=#{value}"] end) ++
+        Enum.map(
+          [executable!("sh"), "-c", @replay_screen, "sh", screen] ++
+            agent_argv(run, cwd, hook_args),
+          &literal_argument/1
+        )
+
+    case Command.run(tmux, args) do
+      {_, 0} -> :ok
+      _ -> fail("agent_start_failed", "tmux could not restart the agent.")
+    end
+  end
+
   @doc """
   Starts a short-lived, ungated session running `argv`, for a check such as reading
   a harness's usage. Its pane stays after the command exits, so the screen shows why.

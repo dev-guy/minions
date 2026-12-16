@@ -151,7 +151,7 @@ function PrAssessmentEditor({
             aria-busy={saving}
             disabled={saving || invalid || prompt === saved}
           >
-            {saving ? "Saving…" : "Save prompt"}
+            {saving ? "Saving…" : "Save"}
           </button>
           <button
             id="revert-pr-assessment"
@@ -168,7 +168,7 @@ function PrAssessmentEditor({
             type="button"
             className="secondary"
             disabled={saving || prompt.trim() === defaultPrompt.trim()}
-            title="Load the built-in prompt into the editor; Save prompt keeps it"
+            title="Load the built-in prompt into the editor; Save keeps it"
             onClick={() => editor.current?.setText(defaultPrompt.trim())}
           >
             Restore default
@@ -288,7 +288,7 @@ function PromptEditor({
             aria-busy={saving}
             disabled={saving || invalid || prompt === saved}
           >
-            {saving ? "Saving…" : "Save prompt"}
+            {saving ? "Saving…" : "Save"}
           </button>
           <button
             id="revert-codex-prompt"

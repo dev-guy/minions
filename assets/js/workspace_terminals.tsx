@@ -3,7 +3,7 @@ import { useInboxAttentionSnapshot } from "./agent_inbox";
 import { SessionHistoryButtons } from "./terminal_history_menu";
 import { CheckoutConversations } from "./checkout_conversations";
 import { useOpenShell } from "./new_workspace_terminal";
-import { AgentDialog, AgentSessionActions } from "./agent_actions";
+import { AgentDialog, AgentRunError } from "./agent_actions";
 import { useSkillDefinitions, type ActionKind } from "./skills";
 import { harnessLabel, useHarnesses } from "./harnesses";
 import { useWorkspaceSessions, sessionKey } from "./workspace_session_switcher";
@@ -439,7 +439,14 @@ export function WorkspaceTerminals({
                     </h2>
                   </div>
                 </div>
-                <TerminalViewTabs id={viewId} view={view} onChange={setView} />
+                <TerminalViewTabs
+                  id={viewId}
+                  view={view}
+                  onChange={setView}
+                  beforeHelp={
+                    agent && <AgentRunError sessionId={agent.sessionId} />
+                  }
+                />
               </header>
               {sessions.isPending && <p role="status">Loading terminals…</p>}
               {sessions.isError && (
@@ -465,9 +472,6 @@ export function WorkspaceTerminals({
                       onPreview={setTerminalPreview}
                       onSaved={() => setTerminalPreview(null)}
                     />
-                    {agent && (
-                      <AgentSessionActions sessionId={agent.sessionId} />
-                    )}
                   </div>
                   <TerminalHelp id={viewId} active={view === "help"} />
                   <div
@@ -506,6 +510,11 @@ export function WorkspaceTerminals({
                           ticket: agent?.ticket || ticket,
                         }}
                         shell={!agent}
+                        agentName={
+                          agent
+                            ? harnessLabel(harnesses.data, agent.harness ?? "")
+                            : undefined
+                        }
                         label={
                           agent
                             ? `${harnessLabel(harnesses.data, agent.harness ?? "")} terminal`

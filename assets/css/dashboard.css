@@ -653,8 +653,13 @@ a:hover {
   display: flex;
   flex-direction: column;
   flex: 1;
-  gap: 2px;
+  gap: 6px;
   padding: 12px 8px;
+}
+/* The keyboard focus ring fits in the gap, clear of the items beside it. */
+.sidebar nav button:focus-visible,
+.sidebar nav a.nav-link:focus-visible {
+  outline-offset: 2px;
 }
 .sidebar nav button,
 .sidebar nav a.nav-link {
@@ -949,6 +954,10 @@ a:hover {
 }
 .sidebar-recent-sessions > li[data-overflow] {
   visibility: hidden;
+}
+/* Recent sessions sit tight in a clipped list, so their focus ring is drawn inside. */
+.sidebar nav .sidebar-recent-sessions button:focus-visible {
+  outline-offset: -2px;
 }
 .sidebar nav .sidebar-recent-sessions button {
   width: 100%;
@@ -1301,9 +1310,16 @@ dialog textarea {
   justify-content: flex-start;
 }
 /* The row count sits on its own line so the filters below use the full width. */
-.toolbar-start:not(.document-picker-toolbar):has(> h2 > .row-count) {
+.toolbar-start:not(.document-picker-toolbar):has(> h2 > .row-count),
+.toolbar-start:has(> .row-count-heading) {
   flex-direction: column;
   align-items: stretch;
+  gap: 12px;
+}
+/* The applied-filter chip sits just right of the row count. */
+.row-count-heading {
+  display: flex;
+  align-items: center;
   gap: 12px;
 }
 .table-scroll {
@@ -2435,6 +2451,57 @@ html:has(.agent-overlay) {
   border-color: #c4d9f1;
   color: #264f80;
 }
+/* A session's last run error, as a warning icon between Settings and Help. */
+.run-error {
+  position: relative;
+  display: inline-flex;
+}
+.app-shell .terminal-view-tabs .run-error-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-color: #f5c2c7;
+  background: #fff1f1;
+  color: #b91c1c;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+.app-shell .terminal-view-tabs .run-error-button:hover,
+.app-shell .terminal-view-tabs .run-error-button[aria-expanded="true"] {
+  border-color: #e8999f;
+  background: #ffe2e4;
+}
+.run-error-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  width: min(360px, 80vw);
+  padding: 10px;
+  border: 1px solid #dce3e8;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 16px 40px rgb(15 23 42 / 18%);
+}
+.run-error-popover .agent-error {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+/* The terminal Settings tab is a gear, centred in a tab as tall as its text neighbours. */
+.app-shell .terminal-view-tabs button.terminal-settings-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.terminal-settings-tab > [class*="hero-"] {
+  transition: transform 0.3s ease;
+}
+.terminal-settings-tab:hover > [class*="hero-"] {
+  transform: rotate(45deg);
+}
 /* The Search tab leads with the ticket glyph, in the tab's text color. */
 .app-shell #tickets-search-tab {
   display: inline-flex;
@@ -2792,15 +2859,13 @@ html:has(.agent-overlay) {
   color: #203751;
   box-shadow: 0 2px 8px #20375105;
 }
-.terminal-settings-heading h3,
-.terminal-session-settings h3 {
+.terminal-settings-heading h3 {
   margin: 0;
   font-size: 17px;
   font-weight: 650;
   letter-spacing: -0.02em;
 }
-.terminal-appearance p,
-.terminal-session-settings p {
+.terminal-appearance p {
   margin: 6px 0 0;
   color: #61717d;
   font-size: 13px;
@@ -2858,26 +2923,8 @@ html:has(.agent-overlay) {
   border-top: 1px solid #e6ebef;
   padding-top: 20px;
 }
-.terminal-session-settings {
-  display: flex;
-  flex-shrink: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: min(760px, calc(100% - 32px));
-  margin: 20px auto 28px;
-  padding: 24px 28px;
-  border: 1px solid #dce3e8;
-  border-radius: 14px;
-  background: #fff;
-}
-.terminal-session-settings h3 {
-  font-size: 14px;
-}
 @media (max-width: 600px) {
-  .terminal-appearance,
-  .terminal-session-settings {
+  .terminal-appearance {
     padding: 20px;
   }
   .terminal-appearance-form {
@@ -2957,6 +3004,56 @@ html:has(.agent-overlay) {
   justify-content: flex-end;
   margin-left: auto;
   text-align: right;
+}
+/* Under an exited agent's dead pane: resume it in this tab, or close it. */
+.exited-session-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border, #dce3e8);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  animation: exited-session-bar-in 0.18s ease-out;
+}
+.exited-session-text {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  margin-right: auto;
+  font-size: 13px;
+}
+.exited-session-status {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 600;
+  color: #2f8f4e;
+}
+.exited-session-status.exited-session-failed {
+  color: #b45309;
+}
+.exited-session-reason {
+  color: var(--muted, #5b6b7f);
+}
+.exited-session-actions {
+  display: flex;
+  gap: 8px;
+}
+@keyframes exited-session-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .exited-session-bar {
+    animation: none;
+  }
 }
 .terminal-help-content {
   display: grid;
@@ -3513,6 +3610,12 @@ html:has(.agent-overlay) {
   max-width: 1400px;
   margin-inline: auto;
 }
+/* The Add menu opens past the picker's edge, over the editor below. */
+.panel.document-picker {
+  position: relative;
+  z-index: 10;
+  overflow: visible;
+}
 /* The count and filter chip sit with the filters, with no line between. */
 .toolbar.document-picker-toolbar {
   align-items: center;
@@ -3536,13 +3639,10 @@ html:has(.agent-overlay) {
 }
 .document-select-field {
   flex: 1 1 240px;
+  max-width: 420px;
 }
 .document-select-field select {
   width: 100%;
-}
-.document-new {
-  display: flex;
-  gap: 8px;
 }
 .document-picker > [role="alert"] {
   margin: 0 16px 16px;
@@ -3706,6 +3806,34 @@ html:has(.agent-overlay) {
 .document-type-plan {
   border-color: #a5b4fc;
   background: #eef2ff;
+  color: #3730a3;
+}
+/* The editor's type chip is a select that changes the type. */
+.app-shell select.document-type-select {
+  width: auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    filter 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.app-shell select.document-type-select:hover:not(:disabled) {
+  filter: brightness(0.97);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 12%);
+}
+.app-shell select.document-type-select:disabled {
+  cursor: progress;
+}
+.app-shell select.document-type-note {
+  border-color: #fcd34d;
+  background-color: #fffbeb;
+  color: #92400e;
+}
+.app-shell select.document-type-plan {
+  border-color: #a5b4fc;
+  background-color: #eef2ff;
   color: #3730a3;
 }
 .document-form .document-title {
@@ -4485,7 +4613,8 @@ html:has(.agent-overlay) {
   max-height: none;
   margin-top: 0;
 }
-.workspace-filters button:focus-visible {
+.workspace-filters button:focus-visible,
+.labelled-filters button:focus-visible {
   outline: 2px solid #245fa5;
   outline-offset: 3px;
 }
@@ -4497,6 +4626,10 @@ html:has(.agent-overlay) {
 
 .checkout-panel {
   overflow: clip;
+}
+/* An open Workflow status menu reaches past the panel when the table is short. */
+.checkout-panel:has(.labelled-filters details[open]) {
+  overflow: visible;
 }
 .workspace-card-controls {
   position: sticky;
@@ -5256,7 +5389,8 @@ input[id^="rename-terminal-name-"]::selection {
   outline-offset: 1px;
 }
 .session-tab-popover,
-.new-session-menu {
+.new-session-menu,
+.menu-button-menu {
   position: absolute;
   z-index: 30;
   min-width: 200px;
@@ -5270,7 +5404,8 @@ input[id^="rename-terminal-name-"]::selection {
 .session-tab-popover {
   top: calc(100% - 2px);
 }
-.app-shell .new-session-menu [role="menuitem"] {
+.app-shell .new-session-menu [role="menuitem"],
+.app-shell .menu-button-menu [role="menuitem"] {
   display: block;
   width: 100%;
   padding: 8px 10px;
@@ -5282,7 +5417,9 @@ input[id^="rename-terminal-name-"]::selection {
   text-align: left;
 }
 .app-shell .new-session-menu [role="menuitem"]:hover:not(:disabled),
-.app-shell .new-session-menu [role="menuitem"]:focus-visible {
+.app-shell .new-session-menu [role="menuitem"]:focus-visible,
+.app-shell .menu-button-menu [role="menuitem"]:hover,
+.app-shell .menu-button-menu [role="menuitem"]:focus-visible {
   outline: none;
   background: #33445f;
   box-shadow: none;
@@ -5343,6 +5480,26 @@ input[id^="rename-terminal-name-"]::selection {
 .new-session-control {
   position: relative;
   display: inline-flex;
+}
+.menu-button {
+  position: relative;
+  display: inline-flex;
+}
+.menu-button > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.menu-button-caret {
+  transition: transform 0.15s ease;
+}
+.menu-button > button[aria-expanded="true"] .menu-button-caret {
+  transform: rotate(180deg);
+}
+.menu-button-menu {
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 140px;
 }
 .new-session-menu {
   top: calc(100% + 6px);
@@ -6568,6 +6725,23 @@ dialog button.reminder-dismiss {
   flex-direction: row;
   align-items: center;
   gap: 8px;
+}
+/* Checkouts, Pull requests and Tickets label each filter above its control,
+   as Workspace does, with the controls lined up along the bottom. */
+.filters.labelled-filters {
+  align-items: flex-end;
+}
+.filters.labelled-filters .workspace-filter-choice {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+.filters.labelled-filters input[type="checkbox"] {
+  width: auto;
+}
+.filters.labelled-filters .workspace-filter-field {
+  flex: 0 1 180px;
+  min-width: 140px;
 }
 
 /* gh account selectors for repositories and work items */

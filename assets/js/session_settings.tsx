@@ -152,7 +152,7 @@ function OwnIdleTimeout({
         aria-busy={saving}
         disabled={saving || value === saved}
       >
-        {saving ? "Saving…" : "Save my idle timeout"}
+        {saving ? "Saving…" : "Save"}
       </button>
       {error && (
         <p className="error" role="alert">
