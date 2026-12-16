@@ -15,10 +15,10 @@ it, its architecture, and security recommendations.**
 
 ## Run locally
 
-You need Elixir with Erlang/OTP, Node.js, PostgreSQL 16+, Git, the GitHub CLI,
-tmux, and at least one of Claude Code, Codex CLI or the Antigravity CLI
-(`agy`). `mix setup` also compiles a terminal helper, which needs `make`, a
-C++17 compiler and a `SHELL` environment variable.
+You need Elixir with Erlang/OTP, Node.js with npm, PostgreSQL 16+, Git, the
+GitHub CLI, tmux 3.6+, and at least one of Claude Code, Codex CLI or the
+Antigravity CLI (`agy`). Building the terminal helper requires `make`, a
+C++17 compiler, and a `SHELL` environment variable.
 
 **Install tmux 3.6 or newer** on the machine running Phoenix. Use
 `brew install tmux` on macOS with Homebrew or `sudo apt install tmux` on
@@ -35,42 +35,69 @@ tmux -V
 If Phoenix is already running, restart it from that shell so it picks up
 the updated `PATH`.
 
-Export `REBUILD_ERLEXEC=1` in your shell profile before the first build.
-Without it, the erlexec dependency downloads its terminal helper from
-erlexec's latest GitHub release instead of compiling the version in
-`mix.lock`. That helper can speak a different protocol, which crashes every
-browser terminal with `invalid external representation of a term`. The
-download can happen whenever erlexec compiles, including `mix test`, and the
-dev and test builds share the helper. To repair a checkout that already
-downloaded it:
+Add `export REBUILD_ERLEXEC=1` to your shell profile before the first build.
+This compiles the terminal helper for the erlexec version in `mix.lock`.
+Otherwise erlexec may download an incompatible helper from its latest GitHub
+release. Development and test builds share this helper, so keep the variable
+set when running tests too.
 
-```sh
-rm deps/erlexec/priv/exec-port
-REBUILD_ERLEXEC=1 mix deps.compile erlexec --force
-```
+1. Start PostgreSQL on loopback port `5499`. Minions uses this port for both
+   development and tests. Check that PostgreSQL is listening with
+   `pg_isready -h localhost -p 5499`.
 
-Then restart the server.
+2. As a PostgreSQL administrator, create a dedicated login and give it a
+   password. Require `scram-sha-256` for its loopback connections in
+   `pg_hba.conf`. Run these commands in `psql`.
 
-1. Create a PostgreSQL login that owns the `minions_dev` and `minions_test`
-   databases and must authenticate with a password (`scram-sha-256` in
-   `pg_hba.conf`). minions connects to `localhost:5499`.
-2. Save its credentials:
+   ```sql
+   CREATE ROLE minions LOGIN CREATEDB;
+   \password minions
+   ```
+
+   Copy the example configuration to a private file that Git ignores.
 
    ```sh
    cp config/database.secret.exs.example config/database.secret.exs
    chmod 600 config/database.secret.exs
    ```
 
-3. Install, create the administrator, and start the server:
+   Replace the example password with the one you just set for the role.
+
+3. Install dependencies, build assets, and prepare the development and test
+   databases. Set the build variable in your current shell as well.
 
    ```sh
-   REBUILD_ERLEXEC=1 mix setup
-   mix run priv/repo/seeds.exs   # prints the admin password once; save it
+   export REBUILD_ERLEXEC=1
+   mix setup
+   MIX_ENV=test mix ash.setup
+   ```
+
+   `mix setup` creates and migrates `minions_dev`. After both databases exist,
+   you can run `ALTER ROLE minions NOCREATEDB;` as a PostgreSQL administrator.
+   The role still owns both databases and can run migrations.
+
+4. Create the application administrator and start the server.
+
+   ```sh
+   mix run priv/repo/seeds.exs
    mix phx.server
    ```
 
-4. Open [localhost:4000](http://localhost:4000) and sign in as `admin`.
-   To serve HTTPS instead, see [Optional: use HTTPS](#optional-use-https).
+   Save the generated password in a password manager. The seed prints it
+   once, when it creates the account. Rerunning the seed leaves the existing
+   password in place.
+
+5. Open [localhost:4000](http://localhost:4000) and sign in as `admin` with
+   the generated password. To serve HTTPS, see [Optional: use HTTPS](#optional-use-https).
+
+If the browser terminal disconnects and `:exec` logs
+`invalid external representation of a term`, remove the incompatible helper
+and rebuild it from the installed dependency. Restart Phoenix afterward.
+
+```sh
+rm deps/erlexec/priv/exec-port
+REBUILD_ERLEXEC=1 mix deps.compile erlexec --force
+```
 
 [Getting started](docs/user-guide.md#getting-started) in the user guide walks
 through each step, creating your own account, and connecting [Linear, Jira Cloud and GitHub Issues](docs/user-guide.md#ticket-systems).
