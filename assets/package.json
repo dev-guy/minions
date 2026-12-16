@@ -28,9 +28,9 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test:sort": "node --experimental-strip-types --test test/checkout_sort.test.mjs",
+    "test:sort": "node --experimental-strip-types --test test/checkout_sort.test.mjs test/fuzzy_match.test.mjs",
     "test:tickets": "node --experimental-strip-types --test test/ticket_reference.test.mjs test/document_ticket_links.test.mjs",
-    "test:terminal": "node --experimental-strip-types --test test/terminal_keyboard.test.mjs test/terminal_mouse.test.mjs test/terminal_history.test.mjs",
+    "test:terminal": "node --experimental-strip-types --test test/terminal_keyboard.test.mjs test/terminal_mouse.test.mjs test/terminal_history.test.mjs test/terminal_drop.test.mjs",
     "format": "prettier --write js css",
     "format:check": "prettier --check js css",
     "test:queries": "node test/run_query_tests.mjs",

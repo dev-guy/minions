@@ -63,6 +63,7 @@ defmodule MinionsWeb.Router do
     post "/documents/:document_id/images", DocumentImageController, :create
     get "/documents/images/:id", DocumentImageController, :show
     delete "/documents/images/:id", DocumentImageController, :delete
+    post "/terminal/drops", TerminalDropController, :create
     get "/ash-typescript", PageController, :index
     post "/integrations/linear/connect", LinearController, :connect
     get "/integrations/linear/callback", LinearController, :callback

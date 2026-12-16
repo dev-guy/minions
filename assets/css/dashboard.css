@@ -4660,6 +4660,50 @@ html:has(.agent-overlay) {
   max-height: none;
   margin-top: 0;
 }
+.workspace-combobox-options {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 6;
+  width: max(100%, min(280px, 70vw));
+  max-height: 260px;
+  overflow: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid #c4d9f1;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px #25312e20;
+  animation: workspace-combobox-in 120ms ease-out;
+}
+.workspace-combobox-options > li {
+  padding: 7px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  transition: background-color 80ms ease;
+}
+.workspace-combobox-options > li[aria-selected="true"] {
+  background: #eaf3ff;
+}
+.workspace-combobox-options mark {
+  background: transparent;
+  color: #245fa5;
+  font-weight: 700;
+}
+@keyframes workspace-combobox-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-combobox-options {
+    animation: none;
+  }
+}
 .workspace-filters button:focus-visible,
 .labelled-filters button:focus-visible {
   outline: 2px solid #245fa5;
@@ -5586,6 +5630,27 @@ input[id^="rename-terminal-name-"]::selection {
 }
 .agent-terminal-viewport[hidden] {
   display: none;
+}
+/* A file dragged over a terminal you control: dropping pastes its path. */
+.agent-terminal-viewport::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border: 2px dashed #6fa8e8;
+  border-radius: 6px;
+  background: #245fa51f;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+.agent-terminal-viewport.agent-terminal-drop-target::after {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-terminal-viewport::after {
+    transition: none;
+  }
 }
 /* Round floating jump buttons: the terminal's jump-to-bottom and the
    Workspace's jump-to-top. */
@@ -8342,7 +8407,9 @@ dialog .pager-jump input:hover {
   border-radius: 8px;
   cursor: pointer;
   overflow-wrap: anywhere;
-  transition: background-color 120ms, border-color 120ms;
+  transition:
+    background-color 120ms,
+    border-color 120ms;
 }
 .ticket-systems label:has(:checked) {
   background: #edf5ff;

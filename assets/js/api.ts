@@ -221,7 +221,8 @@ export const TICKET_PAGE_SIZE = 25;
 type TicketListOptions = {
   identifier?: string;
   linearStatus?: string;
-  cycle?: string;
+  // "__none__" matches tickets without a cycle.
+  cycles?: string[];
   archived?: boolean;
   hasCheckout?: boolean;
   // Columns in precedence order; a leading "-" sorts descending.

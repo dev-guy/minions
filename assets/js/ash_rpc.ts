@@ -9361,7 +9361,7 @@ export type ListTicketsInput = {
   search?: string | null;
   identifier?: string | null;
   workflowStatus?: string | null;
-  cycle?: string | null;
+  cycles?: Array<string> | null;
   linearStatus?: string | null;
   archived?: boolean | null;
   hasCheckout?: boolean | null;

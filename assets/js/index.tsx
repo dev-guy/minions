@@ -11,7 +11,10 @@ import {
   WorkspaceSearchFilter,
   WorkspaceSelectFilter,
   type WorkspaceFilterProps,
+  WorkspaceMultiSelectFilter,
+  WorkspaceComboboxFilter,
 } from "./choice_filter";
+import { nameMatcher } from "./fuzzy_match";
 import { TicketWorkspace } from "./ticket_workspace";
 import { appName } from "./app_name";
 import { scrollToWorkspaceCheckout } from "./workspace_scroll";
@@ -2032,6 +2035,22 @@ function useTicketFilter(
   return useStoredFilter(`minions.ticket-filter.${field}`);
 }
 
+// Cycles are saved as a JSON list, since a cycle name may contain a comma. An
+// older saved value holds a single cycle.
+function parseCycles(value: string): string[] {
+  if (!value) return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (Array.isArray(parsed))
+      return parsed.filter(
+        (cycle): cycle is string => typeof cycle === "string",
+      );
+  } catch {
+    /* Not JSON: an older single cycle. */
+  }
+  return [value];
+}
+
 function useCheckoutsFilter(
   field:
     | "name"
@@ -2127,7 +2146,7 @@ const gitStatusFilterOptions = [
   },
 ];
 
-// Multi-select over work item statuses, saved as a comma-separated list; none selected shows all.
+// Multi-select over work item statuses; none selected shows all.
 function WorkspaceStatusFilter({
   value,
   onChange,
@@ -2137,69 +2156,18 @@ function WorkspaceStatusFilter({
   onChange: (value: string[]) => void;
   idPrefix?: string;
 }) {
-  const summary =
-    value.length === 0
-      ? "Any"
-      : value.length === 1
-        ? labels[value[0]]
-        : `${value.length} selected`;
   return (
-    <div className="workspace-filter-field">
-      <span className="workspace-filter-label" id={`${idPrefix}-status-label`}>
-        Workflow status
-      </span>
-      <div className="workspace-filter-control">
-        <details
-          id={`${idPrefix}-status-filter`}
-          className="ticket-search-filter workspace-status-filter"
-        >
-          <summary
-            id={`${idPrefix}-status-filter-toggle`}
-            aria-labelledby={`${idPrefix}-status-label ${idPrefix}-status-filter-toggle`}
-          >
-            <span className={value.length ? undefined : "muted"}>
-              {summary}
-            </span>
-          </summary>
-          <div className="ticket-search-filter-menu">
-            <div
-              className="ticket-search-filter-options"
-              role="group"
-              aria-labelledby={`${idPrefix}-status-label`}
-            >
-              {Object.entries(labels).map(([status, label]) => (
-                <label key={status}>
-                  <input
-                    id={`${idPrefix}-status-${status}`}
-                    type="checkbox"
-                    checked={value.includes(status)}
-                    onChange={(event) =>
-                      onChange(
-                        event.target.checked
-                          ? Object.keys(labels).filter(
-                              (key) => key === status || value.includes(key),
-                            )
-                          : value.filter((key) => key !== status),
-                      )
-                    }
-                  />
-                  <span>{label}</span>
-                </label>
-              ))}
-            </div>
-            <button
-              id={`clear-${idPrefix}-status-filter`}
-              type="button"
-              className="quiet small"
-              disabled={!value.length}
-              onClick={() => onChange([])}
-            >
-              Clear workflow status
-            </button>
-          </div>
-        </details>
-      </div>
-    </div>
+    <WorkspaceMultiSelectFilter
+      idPrefix={idPrefix}
+      field="status"
+      label="Workflow status"
+      value={value}
+      onChange={onChange}
+      options={Object.entries(labels).map(([status, label]) => ({
+        value: status,
+        label,
+      }))}
+    />
   );
 }
 
@@ -2731,6 +2699,7 @@ function App() {
   const search = manualTicketSearch;
   const [ticketIdentifier, setTicketIdentifier] = ticketFilter("identifier");
   const [ticketCycle, setTicketCycle] = ticketFilter("cycle");
+  const ticketCycles = parseCycles(ticketCycle);
   const [ticketLinearStatus, setTicketLinearStatus] =
     ticketFilter("linearStatus");
   const [ticketArchived, setTicketArchived] = ticketFilter("archived");
@@ -2741,7 +2710,7 @@ function App() {
   const ticketOptions = {
     identifier: ticketIdentifier,
     linearStatus: ticketLinearStatus,
-    cycle: ticketCycle,
+    cycles: ticketCycles,
     archived: ticketArchived === "" ? undefined : ticketArchived === "true",
     hasCheckout:
       ticketHasCheckout === "" ? undefined : ticketHasCheckout === "true",
@@ -3445,7 +3414,7 @@ function App() {
           <button
             id={`choose-ticket-checkout-${row.ticket.id}`}
             type="button"
-            className="ticket-link"
+            className="secondary"
             onClick={() => attach(row.ticket)}
           >
             Choose a repository or checkout
@@ -3886,6 +3855,10 @@ function App() {
     const textFilter = pullRequestsTextFilter.trim().toLowerCase();
     const ticketFilter = pullRequestsTicketFilter.trim().toLowerCase();
     const nameFilter = pullRequestsCheckoutFilter.trim().toLowerCase();
+    const matchesCheckout = nameMatcher(
+      rows.map((row) => row.values.checkout),
+      nameFilter,
+    );
     const branchFilter = pullRequestsBranchFilter.trim().toLowerCase();
     // A saved value that is no longer a choice is ignored.
     const gitFilter = knownGitFilter(pullRequestsGitFilter);
@@ -3893,12 +3866,11 @@ function App() {
     const repositoryNames = [
       ...new Set(rows.flatMap((row) => row.values.repository || [])),
     ].sort((a, b) => a.localeCompare(b));
-    // A saved repository with no PRs left is ignored.
-    const repositoryFilter = repositoryNames.includes(
-      pullRequestsRepositoryFilter,
-    )
-      ? pullRequestsRepositoryFilter
-      : "";
+    // Saved repositories with no PRs left are ignored.
+    const repositoryFilters = pullRequestsRepositoryFilter
+      .split(",")
+      .filter((name) => repositoryNames.includes(name));
+    const repositoryFilter = repositoryFilters.join(",");
     const filtered = rows
       .filter(
         (row) =>
@@ -3919,10 +3891,7 @@ function App() {
             ticket.identifier.toLowerCase().includes(ticketFilter),
           ),
       )
-      .filter(
-        (row) =>
-          !nameFilter || row.values.checkout.toLowerCase().includes(nameFilter),
-      )
+      .filter((row) => matchesCheckout(row.values.checkout))
       .filter(
         (row) =>
           !branchFilter ||
@@ -3930,7 +3899,8 @@ function App() {
       )
       .filter(
         (row) =>
-          !repositoryFilter || row.values.repository === repositoryFilter,
+          !repositoryFilter ||
+          repositoryFilters.includes(row.values.repository ?? ""),
       )
       .filter((row) => matchesGitFilter(row.dir, gitFilter))
       .filter((row) =>
@@ -4049,12 +4019,13 @@ function App() {
               value={pullRequestsTicketFilter}
               onChange={setPullRequestsTicketFilter}
             />
-            <WorkspaceSearchFilter
+            <WorkspaceComboboxFilter
               idPrefix="pull-requests"
               field="checkout"
               label="Checkout"
               value={pullRequestsCheckoutFilter}
               onChange={setPullRequestsCheckoutFilter}
+              options={rows.map((row) => row.values.checkout)}
             />
             <WorkspaceSearchFilter
               idPrefix="pull-requests"
@@ -4063,12 +4034,14 @@ function App() {
               value={pullRequestsBranchFilter}
               onChange={setPullRequestsBranchFilter}
             />
-            <WorkspaceSelectFilter
+            <WorkspaceMultiSelectFilter
               idPrefix="pull-requests"
               field="repository"
               label="Repository"
-              value={repositoryFilter}
-              onChange={setPullRequestsRepositoryFilter}
+              value={repositoryFilters}
+              onChange={(names) =>
+                setPullRequestsRepositoryFilter(names.join(","))
+              }
               options={repositoryNames.map((name) => ({
                 value: name,
                 label: name,
@@ -4422,6 +4395,10 @@ function App() {
     )
       .trim()
       .toLowerCase();
+    const matchesCheckout = nameMatcher(
+      d.checkouts.map(checkoutName),
+      nameFilter,
+    );
     const workRepositoryNames = [
       ...new Set(
         d.items.flatMap((item) => {
@@ -4438,15 +4415,18 @@ function App() {
         }),
       ),
     ].sort((a, b) => a.localeCompare(b));
-    // A saved repository that names no listed repository is ignored.
-    const repositoryFilter =
-      view === "work"
-        ? workRepositoryNames.includes(workspaceRepositoryFilter)
-          ? workspaceRepositoryFilter
-          : ""
-        : checkoutsRepositoryNames.includes(checkoutsRepositoryFilter)
-          ? checkoutsRepositoryFilter
-          : "";
+    // Saved repositories that name no listed repository are ignored.
+    const repositoryFilters = (
+      view === "work" ? workspaceRepositoryFilter : checkoutsRepositoryFilter
+    )
+      .split(",")
+      .filter((name) =>
+        (view === "work"
+          ? workRepositoryNames
+          : checkoutsRepositoryNames
+        ).includes(name),
+      );
+    const repositoryFilter = repositoryFilters.join(",");
     const ticketFilter = (
       view === "work" ? workspaceTicketFilter : checkoutsTicketFilter
     )
@@ -4484,7 +4464,7 @@ function App() {
       .split(",")
       .filter((status) => status in labels);
     const scopedCheckouts = d.checkouts
-      .filter((dir) => checkoutName(dir).toLowerCase().includes(nameFilter))
+      .filter((dir) => matchesCheckout(checkoutName(dir)))
       .filter(
         (dir) =>
           !reservationFilter ||
@@ -4492,9 +4472,8 @@ function App() {
       )
       .filter((dir) => {
         if (!repositoryFilter) return true;
-        return (
-          repositoriesById.get(dir.repositoryId || "")?.name ===
-          repositoryFilter
+        return repositoryFilters.includes(
+          repositoriesById.get(dir.repositoryId || "")?.name ?? "",
         );
       })
       .filter((dir) => {
@@ -4880,12 +4859,13 @@ function App() {
                 />
               </div>
               <div id="checkouts-filters" className="filters labelled-filters">
-                <WorkspaceSearchFilter
+                <WorkspaceComboboxFilter
                   idPrefix="checkouts"
                   field="name"
                   label="Checkout"
                   value={checkoutsNameFilter}
                   onChange={setCheckoutsNameFilter}
+                  options={d.checkouts.map(checkoutName)}
                 />
                 <WorkspaceSearchFilter
                   idPrefix="checkouts"
@@ -4915,12 +4895,14 @@ function App() {
                   value={checkoutsBranchFilter}
                   onChange={setCheckoutsBranchFilter}
                 />
-                <WorkspaceSelectFilter
+                <WorkspaceMultiSelectFilter
                   idPrefix="checkouts"
                   field="repository"
                   label="Repository"
-                  value={repositoryFilter}
-                  onChange={setCheckoutsRepositoryFilter}
+                  value={repositoryFilters}
+                  onChange={(names) =>
+                    setCheckoutsRepositoryFilter(names.join(","))
+                  }
                   options={checkoutsRepositoryNames.map((name) => ({
                     value: name,
                     label: name,
@@ -5143,11 +5125,12 @@ function App() {
                       setWorkspaceStatusFilter(statuses.join(","))
                     }
                   />
-                  <WorkspaceSearchFilter
+                  <WorkspaceComboboxFilter
                     field="checkout"
                     label="Checkout"
                     value={checkoutNameFilter}
                     onChange={setCheckoutNameFilter}
+                    options={d.checkouts.map(checkoutName)}
                   />
                   <WorkspaceSearchFilter
                     field="ticket"
@@ -5173,11 +5156,13 @@ function App() {
                     value={workspaceBranchFilter}
                     onChange={setWorkspaceBranchFilter}
                   />
-                  <WorkspaceSelectFilter
+                  <WorkspaceMultiSelectFilter
                     field="repository"
                     label="Repository"
-                    value={repositoryFilter}
-                    onChange={setWorkspaceRepositoryFilter}
+                    value={repositoryFilters}
+                    onChange={(names) =>
+                      setWorkspaceRepositoryFilter(names.join(","))
+                    }
                     options={workRepositoryNames.map((name) => ({
                       value: name,
                       label: name,
@@ -6911,7 +6896,7 @@ function App() {
                         }}
                       >
                         {tab === "tracked" ? (
-                          "Tracked Tickets"
+                          "Tracked"
                         ) : (
                           <>
                             <LinkIcon kind="ticket" />
@@ -7321,13 +7306,15 @@ function App() {
                               (status) => ({ value: status, label: status }),
                             )}
                           />
-                          <WorkspaceSelectFilter
+                          <WorkspaceMultiSelectFilter
                             idPrefix="tickets"
                             field="cycle"
                             label="Cycle"
-                            value={ticketCycle}
-                            onChange={(value) => {
-                              setTicketCycle(value);
+                            value={ticketCycles}
+                            onChange={(cycles) => {
+                              setTicketCycle(
+                                cycles.length ? JSON.stringify(cycles) : "",
+                              );
                               setOffset(0);
                             }}
                             options={[
@@ -8298,6 +8285,7 @@ function App() {
             mode={cloneTarget ? "checkout" : addingCheckout ? "add" : "create"}
             initialPath={cloneTarget?.path}
             dashboard={d}
+            onAddDirectory={addRoot}
             close={() => {
               setWorkspaceTicket(null);
               setCreatingCheckout(false);

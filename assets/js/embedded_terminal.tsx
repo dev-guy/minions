@@ -18,6 +18,12 @@ import {
 } from "./terminal_keyboard";
 import { attachTerminalDragSelection } from "./terminal_mouse";
 import { chunkTerminalInput } from "./terminal_input";
+import {
+  dragHasPaths,
+  droppedPaths,
+  pastedPaths,
+  uploadDroppedFile,
+} from "./terminal_drop";
 import { ViewOnlyTerminal } from "./view_only_terminal";
 import { useQueryClient } from "@tanstack/react-query";
 import { rpc, headers, unwrap } from "./api";
@@ -219,6 +225,7 @@ export function EmbeddedTerminal({
   const [showText, setShowText] = useState(false);
   const [outputText, setOutputText] = useState("");
   const [copyStatus, setCopyStatus] = useState("");
+  const [dropping, setDropping] = useState(false);
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<number | undefined>(undefined);
   const [clearingHistory, setClearingHistory] = useState(false);
@@ -533,6 +540,69 @@ export function EmbeddedTerminal({
       terminal.input("\x16");
     };
     element.addEventListener("paste", imagePaste, true);
+    // Dropped files paste their paths instead of the browser opening them.
+    // The viewport also holds the view-only terminal, which takes no input.
+    const viewport = element.parentElement!;
+    const dragOver = (event: DragEvent) => {
+      if (!event.dataTransfer || !dragHasPaths([...event.dataTransfer.types]))
+        return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = controller ? "copy" : "none";
+      setDropping(controller);
+    };
+    const dragLeave = (event: DragEvent) => {
+      if (!viewport.contains(event.relatedTarget as Node | null))
+        setDropping(false);
+    };
+    const drop = async (event: DragEvent) => {
+      const data = event.dataTransfer;
+      if (!data || !dragHasPaths([...data.types])) return;
+      event.preventDefault();
+      setDropping(false);
+      if (!controller) {
+        setCopyStatus("Take control of the terminal to drop files.");
+        return;
+      }
+      // Read the drag now: its data is gone once this handler yields.
+      const paths = droppedPaths(data.getData("text/uri-list"));
+      const folders = Array.from(data.items).some(
+        (item) => item.webkitGetAsEntry?.()?.isDirectory,
+      );
+      const files = Array.from(data.files);
+      if (paths.length) {
+        terminal.paste(pastedPaths(paths));
+        terminal.focus();
+        return;
+      }
+      if (folders) {
+        setCopyStatus(
+          "Browsers hide a dropped folder's path. In Finder, ⌥⌘C copies it.",
+        );
+        return;
+      }
+      if (!files.length) return;
+      setCopyStatus(files.length === 1 ? "Copying file…" : "Copying files…");
+      try {
+        const copies = await Promise.all(
+          files.map((file) => uploadDroppedFile(file, headers())),
+        );
+        if (disposed) return;
+        terminal.paste(pastedPaths(copies));
+        terminal.focus();
+        setCopyStatus(
+          "Pasted the path of a copy: browsers hide where a dropped file lives.",
+        );
+      } catch (failure) {
+        if (!disposed) {
+          setCopyStatus("");
+          setError((failure as Error).message);
+        }
+      }
+    };
+    const dropListener = (event: DragEvent) => void drop(event);
+    viewport.addEventListener("dragover", dragOver);
+    viewport.addEventListener("dragleave", dragLeave);
+    viewport.addEventListener("drop", dropListener);
     const observer = new ResizeObserver(resize);
     resizeRef.current = resize;
     observer.observe(container.current!);
@@ -712,6 +782,9 @@ export function EmbeddedTerminal({
       element.removeEventListener("wheel", scrollGesture, true);
       element.removeEventListener("mouseup", scrollGesture, true);
       element.removeEventListener("paste", imagePaste, true);
+      viewport.removeEventListener("dragover", dragOver);
+      viewport.removeEventListener("dragleave", dragLeave);
+      viewport.removeEventListener("drop", dropListener);
       observer.disconnect();
       detachDragSelection();
       input.dispose();
@@ -1041,7 +1114,15 @@ export function EmbeddedTerminal({
             {error}
           </p>
         )}
-        <div className="agent-terminal-viewport" hidden={showText}>
+        <div
+          className={[
+            "agent-terminal-viewport",
+            dropping && "agent-terminal-drop-target",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          hidden={showText}
+        >
           <div
             ref={container}
             className="agent-terminal"
