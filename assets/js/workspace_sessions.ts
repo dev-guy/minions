@@ -9,6 +9,7 @@ export type Shell = {
   status: string;
   color?: string | null;
   closed: boolean;
+  inserted_at: string;
   tmux_name: string;
   tmux_socket: string;
   // tmux saw pane output within the last few seconds.
