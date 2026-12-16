@@ -72,8 +72,9 @@ function TerminalToolbarIcon({
       "M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm2 4h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8",
     clear: "M3 6h18M3 12h9M3 18h6m6-5 6 6m0-6-6 6",
     refresh: "M20 7v5h-5M4 17v-5h5M6 6a8 8 0 0 1 14 6M4 12a8 8 0 0 0 14 6",
-    fontDown: "M2 19 7.5 5 13 19M4.5 14h6M16 12h6",
-    fontUp: "M2 19 7.5 5 13 19M4.5 14h6M16 12h6M19 9v6",
+    // A small A for smaller text, a large A for larger text.
+    fontDown: "M2.5 20 7.5 7 12.5 20M4.4 15h6.2M15.5 13.5h6",
+    fontUp: "M1 21 7 3 13 21M3.3 14h7.4M16 12h6M19 9v6",
     fontSave:
       "M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 0v5h8V3M7 21v-7h10v7",
   };

@@ -5178,6 +5178,26 @@ input[id^="rename-terminal-name-"]::selection {
 .workspace-reuse-choice small {
   display: block;
 }
+/* A repository's checkouts in the ticket checkout chooser. */
+.ticket-workspace-checkouts {
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid #c4d9f1;
+  border-radius: 8px;
+  background: #fff;
+  padding: 4px 14px;
+  margin-block: 16px;
+}
+.ticket-workspace-checkouts .workspace-reuse-choice {
+  border-radius: 6px;
+  transition: background-color 120ms ease;
+}
+.ticket-workspace-checkouts .workspace-reuse-choice:hover {
+  background: #f3f8fe;
+}
+.ticket-workspace-checkouts code {
+  word-break: break-all;
+}
 
 .terminal-history > summary[aria-disabled="true"] {
   opacity: 0.5;
