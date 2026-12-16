@@ -20,6 +20,21 @@ tmux, and at least one of Claude Code, Codex CLI or the Antigravity CLI
 (`agy`). `mix setup` also compiles a terminal helper, which needs `make`, a
 C++17 compiler and a `SHELL` environment variable.
 
+**Install tmux 3.6 or newer** on the machine running Phoenix. Use
+`brew install tmux` on macOS with Homebrew or `sudo apt install tmux` on
+Debian or Ubuntu. If your package manager offers an older version, follow
+the [tmux installation guide](https://github.com/tmux/tmux/wiki/Installing).
+
+Verify the executable and version in the same shell you use to start Phoenix.
+
+```sh
+command -v tmux
+tmux -V
+```
+
+If Phoenix is already running, restart it from that shell so it picks up
+the updated `PATH`.
+
 Export `REBUILD_ERLEXEC=1` in your shell profile before the first build.
 Without it, the erlexec dependency downloads its terminal helper from
 erlexec's latest GitHub release instead of compiling the version in
@@ -58,7 +73,7 @@ Then restart the server.
    To serve HTTPS instead, see [Optional: use HTTPS](#optional-use-https).
 
 [Getting started](docs/user-guide.md#getting-started) in the user guide walks
-through each step, creating your own account, and connecting Linear and GitHub.
+through each step, creating your own account, and connecting [Linear, Jira Cloud and GitHub Issues](docs/user-guide.md#ticket-systems).
 [Linear](docs/user-guide.md#linear) covers API keys, the OAuth app and the
 workspace for ticket links, set in **Settings → Tickets**; [Skills](docs/user-guide.md#skills) covers adding skills, since
 a new installation has none.
@@ -74,10 +89,10 @@ a new installation has none.
 | `MINIONS_AGENT_NOTIFICATIONS` | Set to `false` to turn the [inbox](docs/user-guide.md#inbox) off for sessions started afterwards; any other value, or none, leaves it on |
 | `MINIONS_AGENT_NOTIFICATIONS_DIR` | Moves the inbox's private spool and hook helper; keep it outside every repository |
 | `MINIONS_TMUX_SOCKET` | Names minions' [tmux server](docs/user-guide.md#how-minions-uses-tmux) instead of deriving it from the install folder; set it to the old name to keep sessions after moving the folder |
-| `MINIONS_VAULT_KEY` | Base64 32-byte key, generated in `.local/vault.key`; encrypts saved Linear credentials |
+| `MINIONS_VAULT_KEY` | Base64 32-byte key, generated in `.local/vault.key`; encrypts saved Linear and Jira credentials |
 
 Keep `.local/` private (Git ignores it) and back up `vault.key` separately from
-the database: losing it makes saved Linear credentials unreadable. Deleting a
+the database: losing it makes saved Linear and Jira credentials unreadable. Deleting a
 signing secret signs everyone out.
 
 ## Optional: use HTTPS

@@ -2,7 +2,7 @@ defmodule Minions.Workflow.Ticket.SplitIdentifier do
   @moduledoc """
   Keeps a ticket's `team_key` and `ticket_number` in step with its identifier.
 
-  Linear identifiers are a team key and a number ("CORE-1234"). An identifier
+  Linear and Jira use a key and number ("CORE-1234"), GitHub uses "owner/repo#1234". An identifier
   that doesn't match keeps the whole identifier as its team key and no number.
   """
   use Ash.Resource.Change
@@ -39,7 +39,7 @@ defmodule Minions.Workflow.Ticket.SplitIdentifier do
 
   @doc "Splits an identifier into its team key and ticket number."
   def split(identifier) when is_binary(identifier) do
-    case Regex.run(~r/^(.+)-(\d+)$/, identifier) do
+    case Regex.run(~r/^(.+)[-#](\d+)$/, identifier) do
       [_, team_key, number] -> {team_key, String.to_integer(number)}
       nil -> {identifier, nil}
     end

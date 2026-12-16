@@ -17,16 +17,16 @@ const visit = (sessionId, visitedAt = 1) => ({
   visitedAt,
 });
 
-test("history keeps the last 20 distinct sessions and moves revisits to the front", () => {
+test("history keeps the last 100 distinct sessions and moves revisits to the front", () => {
   let history = [];
-  for (let i = 0; i < 22; i++)
+  for (let i = 0; i < 102; i++)
     history = addTerminalVisit(history, visit(String(i), i));
   assert.deepEqual(
     history.map((entry) => entry.sessionId),
-    Array.from({ length: 20 }, (_, i) => String(21 - i)),
+    Array.from({ length: 100 }, (_, i) => String(101 - i)),
   );
   history = addTerminalVisit(history, { ...visit("5", 20), name: "Renamed" });
-  assert.equal(history.length, 20);
+  assert.equal(history.length, 100);
   assert.equal(history[0].name, "Renamed");
   assert.equal(history[0].visitedAt, 20);
   assert.equal(history.filter((entry) => entry.sessionId === "5").length, 1);
@@ -56,9 +56,9 @@ test("history survives reloads, rejects invalid entries and tolerates unavailabl
     ["good"],
   );
   value = JSON.stringify(
-    Array.from({ length: 22 }, (_, i) => visit(String(i))),
+    Array.from({ length: 102 }, (_, i) => visit(String(i))),
   );
-  assert.equal(readTerminalHistory().length, 20);
+  assert.equal(readTerminalHistory().length, 100);
   value = "invalid json";
   assert.deepEqual(readTerminalHistory(), []);
   globalThis.localStorage.getItem = () => {

@@ -1,28 +1,34 @@
 defmodule Minions.Integrations.TicketRefresh do
-  @moduledoc "Refreshes saved, incomplete Linear tickets without importing new tickets."
+  @moduledoc "Refreshes saved, incomplete tickets without importing new tickets."
 
   require Ash.Query
-  alias Minions.Workflow.{Actions, LinearConnection, RefreshSettings, Ticket}
+  alias Minions.Workflow.{Actions, JiraConnection, LinearConnection, RefreshSettings, Ticket}
 
   def sync(now \\ DateTime.utc_now()) do
     cutoff = DateTime.add(now, -RefreshSettings.current().ticket_minutes * 60)
 
     tickets =
       Ticket
-      |> Ash.Query.filter(is_nil(synced_at) or synced_at <= ^cutoff)
-      |> Ash.read!()
+      |> Ash.Query.filter(ticket_system.enabled and (is_nil(synced_at) or synced_at <= ^cutoff))
+      |> Ash.read!(load: [:ticket_system])
       |> Enum.reject(&complete?/1)
 
     # Tracked snapshots are shared. Try connected users in order so a ticket that
     # one user cannot access can still refresh through another connection.
-    users =
+    linear_users =
       LinearConnection
       |> Ash.Query.filter(status == "connected")
       |> Ash.read!(authorize?: false, load: [:user])
       |> Enum.map(& &1.user)
 
+    jira_users =
+      JiraConnection
+      |> Ash.read!(authorize?: false, load: [:user])
+      |> Enum.group_by(& &1.ticket_system_id, & &1.user)
+
     failures =
       for ticket <- tickets,
+          users = users_for(ticket.ticket_system, linear_users, jira_users),
           users != [],
           not Enum.any?(users, &refreshed?(&1, ticket)),
           do: ticket.id
@@ -32,6 +38,11 @@ defmodule Minions.Integrations.TicketRefresh do
       ids -> {:error, RuntimeError.exception("Could not refresh #{length(ids)} tracked tickets.")}
     end
   end
+
+  # GitHub Issues uses the repository's local gh identity.
+  defp users_for(%{provider: "github"}, _, _), do: [nil]
+  defp users_for(%{provider: "jira", id: id}, _, accounts), do: Map.get(accounts, id, [])
+  defp users_for(%{provider: "linear"}, users, _), do: users
 
   defp complete?(%{linear_state_type: type}) when type in ["completed", "canceled"], do: true
 
@@ -43,6 +54,6 @@ defmodule Minions.Integrations.TicketRefresh do
   defp complete?(_ticket), do: false
 
   defp refreshed?(user, ticket) do
-    match?({:ok, _}, Actions.run(:refresh_linear_ticket, %{ticket_id: ticket.id}, user))
+    match?({:ok, _}, Actions.run(:refresh_ticket, %{ticket_id: ticket.id}, user))
   end
 end

@@ -687,7 +687,7 @@ export function TmuxSessions() {
       </div>
       <JumpToFilters id="tmux-sessions-jump-to-filters" />
       {(error || shown.isError) && (
-        <p role="alert" className="error">
+        <p role="alert" className="error tmux-session-message">
           {error || shown.error?.message}
         </p>
       )}
@@ -704,7 +704,7 @@ export function TmuxSessions() {
         </div>
       )}
       {shown.isPending ? (
-        <p role="status">
+        <p role="status" className="tmux-session-message">
           {showingClosed
             ? "Loading closed sessions…"
             : "Loading terminal sessions…"}

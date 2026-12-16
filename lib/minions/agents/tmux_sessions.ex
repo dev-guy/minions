@@ -162,7 +162,7 @@ defmodule Minions.Agents.TmuxSessions do
         MapSet.new()
 
       {"error connecting to " <> detail, 1} ->
-        if String.ends_with?(detail, " (No such file or checkout)"),
+        if String.ends_with?(detail, " (No such file or directory)"),
           do: MapSet.new(),
           else: fail("tmux_unavailable", "Could not verify the application's tmux server.")
 

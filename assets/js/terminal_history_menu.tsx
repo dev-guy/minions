@@ -470,7 +470,7 @@ export function TerminalHistoryMenu({ id }: { id: string }) {
                 ? "Loading…"
                 : snapshot.isError
                   ? "Unable to load sessions."
-                  : "No other open sessions."}
+                  : "No open sessions."}
             </p>
           )}
           {others.length > 0 && entries.length === 0 && (

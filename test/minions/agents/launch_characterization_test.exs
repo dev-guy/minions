@@ -8,7 +8,7 @@ defmodule Minions.Agents.LaunchCharacterizationTest do
     File.mkdir_p!(root)
 
     executables =
-      for key <- ~w(claude codex), into: %{} do
+      for key <- ~w(claude codex antigravity), into: %{} do
         path = Path.join(root, "fake-#{key}")
         File.write!(path, "#!/bin/sh\n")
         File.chmod!(path, 0o700)

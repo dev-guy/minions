@@ -40,8 +40,6 @@ defmodule Minions.Agents.Runtime do
   def agent_executable(key),
     do: Minions.Agents.Harnesses.executable(Minions.Agents.Harnesses.get!(key))
 
-  # history-limit is set per session because tmux applies a changed global limit to
-  # every pane; a saved limit therefore reaches sessions started after it.
   def start_shell(session, cwd, history_limit, env \\ []) do
     shell = System.get_env("SHELL") || "/bin/sh"
     executable!(shell)
@@ -130,6 +128,14 @@ defmodule Minions.Agents.Runtime do
   tmux="$1"; socket="$2"; channel="$3"; seconds="$4"; shift 4
   (sleep "$seconds"; "$tmux" -L "$socket" wait-for -S "$channel") >/dev/null 2>&1 &
   "$tmux" -L "$socket" wait-for "$channel"
+  # tmux can report the new layout before it resizes the pane's PTY.
+  # Wait up to half a second for the size the agent will actually see.
+  expected=$("$tmux" -L "$socket" display-message -p -t "$TMUX_PANE" '#{pane_height} #{pane_width}')
+  attempts=10
+  while [ "$attempts" -gt 0 ] && [ -n "$expected" ] && [ "$(stty size)" != "$expected" ]; do
+    sleep 0.05
+    attempts=$((attempts - 1))
+  done
   exec "$@"
   """
 
@@ -207,10 +213,13 @@ defmodule Minions.Agents.Runtime do
   defp new_session(name, cwd, command, window_options, history_limit, env, on_failure) do
     tmux = executable!("tmux")
 
+    # tmux 3.6 reads the limit when it creates the first pane. Set the
+    # default before new-session, then pin it on that session below.
     args =
       ["-L", socket(), "-f", "/dev/null"] ++
         unset_agent_environment(tmux) ++
         ["set-option", "-g", "default-terminal", "xterm-256color", ";"] ++
+        ["set-option", "-g", "history-limit", to_string(history_limit), ";"] ++
         ["new-session", "-d", "-s", name, "-x", "120", "-y", "35", "-c", cwd] ++
         Enum.flat_map(env, fn {key, value} -> ["-e", "#{key}=#{value}"] end) ++
         Enum.map(command, &literal_argument/1) ++
@@ -596,7 +605,7 @@ defmodule Minions.Agents.Runtime do
     # output so xterm.js paints whole frames instead of tearing across socket chunks.
     # appesc: the browser sends Esc as ESC O [, so tmux neither waits to tell Esc
     # from a sequence (500ms while a request is pending) nor reads Esc then a key as Meta.
-    features = "xterm*:hyperlinks:sync" <> if(application_escape, do: ":appesc", else: "")
+    features = "xterm*:RGB:hyperlinks:sync" <> if(application_escape, do: ":appesc", else: "")
     # A fixed index keeps repeat attaches idempotent; tmux reads features when the
     # client attaches below.
     [executable!("tmux"), "-L", socket()] ++

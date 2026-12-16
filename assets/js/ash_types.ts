@@ -915,16 +915,17 @@ export type ScanRootAttributesOnlySchema = {
 // Ticket Schema
 export type TicketResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "archived" | "assignee" | "cycle" | "description" | "id" | "identifier" | "insertedAt" | "linearCreatedAt" | "linearId" | "linearStateType" | "linearStatus" | "parentIdentifier" | "parentTitle" | "syncedAt" | "teamKey" | "ticketNumber" | "title" | "updatedAt" | "url";
+  __primitiveFields: "archived" | "assignee" | "cycle" | "description" | "externalId" | "id" | "identifier" | "insertedAt" | "linearCreatedAt" | "linearId" | "linearStateType" | "linearStatus" | "parentIdentifier" | "parentTitle" | "syncedAt" | "teamKey" | "ticketNumber" | "ticketSystemId" | "title" | "updatedAt" | "url";
   archived: boolean;
   assignee: string | null;
   cycle: string | null;
   description: string | null;
+  externalId: string | null;
   id: UUID;
   identifier: string;
   insertedAt: UtcDateTimeUsec;
   linearCreatedAt: UtcDateTimeUsec | null;
-  linearId: string;
+  linearId: string | null;
   linearStateType: string | null;
   linearStatus: string | null;
   parentIdentifier: string | null;
@@ -932,25 +933,28 @@ export type TicketResourceSchema = {
   syncedAt: UtcDateTimeUsec | null;
   teamKey: string | null;
   ticketNumber: number | null;
+  ticketSystemId: UUID;
   title: string;
   updatedAt: UtcDateTimeUsec;
   url: string | null;
+  ticketSystem: { __type: "Relationship"; __resource: TicketSystemResourceSchema; };
 };
 
 
 
 export type TicketAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "archived" | "assignee" | "cycle" | "description" | "id" | "identifier" | "insertedAt" | "linearCreatedAt" | "linearId" | "linearStateType" | "linearStatus" | "parentIdentifier" | "parentTitle" | "syncedAt" | "teamKey" | "ticketNumber" | "title" | "updatedAt" | "url";
+  __primitiveFields: "archived" | "assignee" | "cycle" | "description" | "externalId" | "id" | "identifier" | "insertedAt" | "linearCreatedAt" | "linearId" | "linearStateType" | "linearStatus" | "parentIdentifier" | "parentTitle" | "syncedAt" | "teamKey" | "ticketNumber" | "ticketSystemId" | "title" | "updatedAt" | "url";
   archived: boolean;
   assignee: string | null;
   cycle: string | null;
   description: string | null;
+  externalId: string | null;
   id: UUID;
   identifier: string;
   insertedAt: UtcDateTimeUsec;
   linearCreatedAt: UtcDateTimeUsec | null;
-  linearId: string;
+  linearId: string | null;
   linearStateType: string | null;
   linearStatus: string | null;
   parentIdentifier: string | null;
@@ -958,9 +962,32 @@ export type TicketAttributesOnlySchema = {
   syncedAt: UtcDateTimeUsec | null;
   teamKey: string | null;
   ticketNumber: number | null;
+  ticketSystemId: UUID;
   title: string;
   updatedAt: UtcDateTimeUsec;
   url: string | null;
+};
+
+
+// TicketSystem Schema
+export type TicketSystemResourceSchema = {
+  __type: "Resource";
+  __primitiveFields: "enabled" | "id" | "provider" | "scope";
+  enabled: boolean;
+  id: UUID;
+  provider: string;
+  scope: string | null;
+};
+
+
+
+export type TicketSystemAttributesOnlySchema = {
+  __type: "Resource";
+  __primitiveFields: "enabled" | "id" | "provider" | "scope";
+  enabled: boolean;
+  id: UUID;
+  provider: string;
+  scope: string | null;
 };
 
 
@@ -3877,6 +3904,20 @@ export type TicketFilterInput = {
     stringStartsWith?: string;
   };
 
+  externalId?: {
+    isNil?: boolean;
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
   id?: {
     eq?: UUID;
     notEq?: UUID;
@@ -3922,6 +3963,7 @@ export type TicketFilterInput = {
   };
 
   linearId?: {
+    isNil?: boolean;
     eq?: string;
     notEq?: string;
     in?: Array<string>;
@@ -4026,6 +4068,16 @@ export type TicketFilterInput = {
     greaterThanOrEqual?: number;
   };
 
+  ticketSystemId?: {
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
+
   title?: {
     eq?: string;
     notEq?: string;
@@ -4050,6 +4102,57 @@ export type TicketFilterInput = {
   };
 
   url?: {
+    isNil?: boolean;
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  ticketSystem?: TicketSystemFilterInput;
+
+};
+export type TicketSystemFilterInput = {
+  and?: Array<TicketSystemFilterInput>;
+  or?: Array<TicketSystemFilterInput>;
+  not?: Array<TicketSystemFilterInput>;
+
+  enabled?: {
+    eq?: boolean;
+    notEq?: boolean;
+    in?: Array<boolean>;
+  };
+
+  id?: {
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
+
+  provider?: {
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  scope?: {
     isNil?: boolean;
     eq?: string;
     notEq?: string;
@@ -4324,8 +4427,11 @@ export type ReviewCycleFilterField = (typeof reviewCycleFilterFields)[number];
 export const scanRootFilterFields = ["enabled", "error", "id", "insertedAt", "path", "scannedAt", "updatedAt"] as const;
 export type ScanRootFilterField = (typeof scanRootFilterFields)[number];
 
-export const ticketFilterFields = ["archived", "assignee", "cycle", "description", "id", "identifier", "insertedAt", "linearCreatedAt", "linearId", "linearStateType", "linearStatus", "parentIdentifier", "parentTitle", "syncedAt", "teamKey", "ticketNumber", "title", "updatedAt", "url"] as const;
+export const ticketFilterFields = ["archived", "assignee", "cycle", "description", "externalId", "id", "identifier", "insertedAt", "linearCreatedAt", "linearId", "linearStateType", "linearStatus", "parentIdentifier", "parentTitle", "syncedAt", "teamKey", "ticketNumber", "ticketSystemId", "title", "updatedAt", "url", "ticketSystem"] as const;
 export type TicketFilterField = (typeof ticketFilterFields)[number];
+
+export const ticketSystemFilterFields = ["enabled", "id", "provider", "scope"] as const;
+export type TicketSystemFilterField = (typeof ticketSystemFilterFields)[number];
 
 export const workItemFilterFields = ["branch", "githubLogin", "id", "insertedAt", "owner", "preparation", "preparationError", "priority", "qaResumeStatus", "repositoryId", "status", "testing", "ticketId", "updatedAt", "additionalTickets", "repository", "ticket"] as const;
 export type WorkItemFilterField = (typeof workItemFilterFields)[number];
@@ -4407,8 +4513,11 @@ export type ReviewCycleSortField = (typeof reviewCycleSortFields)[number];
 export const scanRootSortFields = ["enabled", "error", "id", "insertedAt", "path", "scannedAt", "updatedAt"] as const;
 export type ScanRootSortField = (typeof scanRootSortFields)[number];
 
-export const ticketSortFields = ["archived", "assignee", "cycle", "description", "id", "identifier", "insertedAt", "linearCreatedAt", "linearId", "linearStateType", "linearStatus", "parentIdentifier", "parentTitle", "syncedAt", "teamKey", "ticketNumber", "title", "updatedAt", "url"] as const;
+export const ticketSortFields = ["archived", "assignee", "cycle", "description", "externalId", "id", "identifier", "insertedAt", "linearCreatedAt", "linearId", "linearStateType", "linearStatus", "parentIdentifier", "parentTitle", "syncedAt", "teamKey", "ticketNumber", "ticketSystemId", "title", "updatedAt", "url"] as const;
 export type TicketSortField = (typeof ticketSortFields)[number];
+
+export const ticketSystemSortFields = ["enabled", "id", "provider", "scope"] as const;
+export type TicketSystemSortField = (typeof ticketSystemSortFields)[number];
 
 export const workItemSortFields = ["branch", "githubLogin", "id", "insertedAt", "owner", "preparation", "preparationError", "priority", "qaResumeStatus", "repositoryId", "status", "testing", "ticketId", "updatedAt"] as const;
 export type WorkItemSortField = (typeof workItemSortFields)[number];

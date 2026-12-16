@@ -29,6 +29,10 @@ defmodule Minions.Workflow do
       rpc_action :destroy_model, :destroy
     end
 
+    resource Minions.Workflow.TicketSystem do
+      rpc_action :list_ticket_systems, :read
+    end
+
     resource Minions.Workflow.Ticket do
       rpc_action :list_tickets, :list
       rpc_action :ticket_status_options, :status_options
@@ -124,6 +128,13 @@ defmodule Minions.Workflow do
       rpc_action :agent_action, :agent_action
       rpc_action :configure_review_agent, :configure_review_agent
       rpc_action :check_pr_reviews, :check_pr_reviews
+      rpc_action :set_ticket_system_enabled, :set_ticket_system_enabled
+      rpc_action :configure_jira, :configure_jira
+      rpc_action :disconnect_jira, :disconnect_jira
+      rpc_action :configure_github_issues, :configure_github_issues
+      rpc_action :search_provider_tickets, :search_provider_tickets
+      rpc_action :track_provider_ticket, :track_provider_ticket
+      rpc_action :refresh_ticket, :refresh_ticket
       rpc_action :refresh_linear_ticket, :refresh_linear_ticket
       rpc_action :delete_ticket, :delete_ticket
       rpc_action :set_priority, :set_priority
@@ -239,6 +250,8 @@ defmodule Minions.Workflow do
     resource Minions.Workflow.Commands
     resource Minions.Workflow.Credential
     resource Minions.Workflow.LinearConnection
+    resource Minions.Workflow.TicketSystem
+    resource Minions.Workflow.JiraConnection
     resource Minions.Workflow.Document
     resource Minions.Workflow.DocumentRevision
     resource Minions.Workflow.DocumentImage

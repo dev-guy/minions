@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import * as rpc from "./ash_rpc";
-import { setLinearWorkspace } from "./linear_workspace";
+import { setTicketSystems } from "./linear_workspace";
 import { harnessesKey, listHarnesses } from "./harnesses";
 export { rpc };
 export const headers = () => rpc.buildCSRFHeaders();
@@ -21,6 +21,7 @@ export async function loadDashboardReference() {
     repositories,
     roots,
     integrations,
+    ticketSystems,
     session,
     agentSettingRows,
     reviewCheckRows,
@@ -41,6 +42,13 @@ export async function loadDashboardReference() {
       rpc.listIntegrations({
         ...h,
         fields: ["id", "name", "status", "error", "syncedAt", "workspace"],
+      }),
+    ),
+    unwrap(
+      rpc.listTicketSystems({
+        ...h,
+        fields: ["id", "provider", "scope", "enabled"],
+        sort: ["provider", "scope"],
       }),
     ),
     unwrap(rpc.userSession(h)),
@@ -64,14 +72,12 @@ export async function loadDashboardReference() {
   }));
   // Which harness runs pull request assessments; a migration creates the row.
   const reviewCheck = reviewCheckRows[0] ?? null;
-  setLinearWorkspace(
-    integrations.find((integration) => integration.name === "linear")
-      ?.workspace,
-  );
+  setTicketSystems(ticketSystems);
   return {
     repositories,
     roots,
     integrations,
+    ticketSystems,
     session,
     agentSettings,
     reviewCheck,
@@ -126,6 +132,7 @@ export async function loadWorkspace() {
                 "teamKey",
                 "ticketNumber",
                 "linearId",
+                { ticketSystem: ["id", "provider", "scope"] },
                 "title",
                 "description",
                 "url",
@@ -235,6 +242,7 @@ export async function loadTicketPage(
         "teamKey",
         "ticketNumber",
         "linearId",
+        { ticketSystem: ["id", "provider", "scope"] },
         "title",
         "description",
         "url",
@@ -369,6 +377,7 @@ export async function loadDashboard(
     repositories,
     roots,
     integrations,
+    ticketSystems,
     session,
     agentSettings,
     reviewCheck,
@@ -401,6 +410,7 @@ export async function loadDashboard(
             "teamKey",
             "ticketNumber",
             "linearId",
+            { ticketSystem: ["id", "provider", "scope"] },
             "title",
             "description",
             "url",
@@ -437,6 +447,7 @@ export async function loadDashboard(
     events,
     roots,
     integrations,
+    ticketSystems,
     recommendations,
     session,
     agentSettings,

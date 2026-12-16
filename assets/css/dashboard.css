@@ -5741,6 +5741,9 @@ input[id^="rename-terminal-name-"]::selection {
 .tmux-session-filters {
   margin: 16px 24px;
 }
+.tmux-session-message {
+  padding-inline: 24px;
+}
 .tmux-session-scope-field {
   flex: 0 0 auto;
 }
@@ -8261,4 +8264,46 @@ dialog .pager-jump input:hover {
   .minions-plan-baton {
     display: none;
   }
+}
+
+.ticket-systems label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border: 1px solid #c4d9f1;
+  border-radius: 8px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  transition: background-color 120ms, border-color 120ms;
+}
+.ticket-systems label:has(:checked) {
+  background: #edf5ff;
+  border-color: #90b7e5;
+  color: #214e84;
+}
+.ticket-systems label:hover,
+.ticket-systems label:focus-within {
+  border-color: #245fa5;
+}
+.ticket-systems input[type="checkbox"] {
+  accent-color: #245fa5;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+.ticket-system-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-block: 12px;
+  border-bottom: 1px solid #dbe5f0;
+}
+.ticket-system-row > span:first-child {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+.ticket-system-row small {
+  display: block;
 }

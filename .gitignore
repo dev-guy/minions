@@ -86,6 +86,7 @@ id_ed25519
 
 # Local workspace data and operating system files.
 /.local/
+*.patch
 .DS_Store
 Thumbs.db
 *.swp

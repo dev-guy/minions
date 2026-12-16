@@ -80,8 +80,8 @@ defmodule Minions.LocalGit.Prepare do
         checkout = get(Checkout, reservation.checkout_id)
         ticket = get(Ticket, item.ticket_id)
 
-        if not Regex.match?(~r/^[A-Z][A-Z0-9]*-\d+$/, ticket.identifier),
-          do: fail("invalid_branch", "Ticket identifier must be an uppercase TEAM-number.")
+        unless valid_branch?(ticket),
+          do: fail("invalid_branch", "This ticket identifier cannot be used as a branch name.")
 
         safe!(checkout, ticket.identifier)
         update(item, %{preparation: "running", preparation_error: nil})
@@ -182,6 +182,25 @@ defmodule Minions.LocalGit.Prepare do
           "main_unavailable",
           "Cannot check out local main to update it. If main is open in another worktree, update it there before preparing this branch."
         )
+    end
+  end
+
+  defp valid_branch?(%{linear_id: id, identifier: key}) when is_binary(id),
+    do: Regex.match?(~r/\A[A-Z][A-Z0-9]*-\d+\z/, key)
+
+  defp valid_branch?(ticket) do
+    system = Minions.Workflow.Store.get(Minions.Workflow.TicketSystem, ticket.ticket_system_id)
+
+    case system.provider do
+      "jira" ->
+        Regex.match?(~r/\A[a-z0-9-]+\/[A-Z][A-Z0-9_]*-\d+\z/, ticket.identifier)
+
+      "github" ->
+        Regex.match?(~r/\A[a-z0-9-]+\/[a-z0-9_.-]+#\d+\z/, ticket.identifier) and
+          not String.contains?(ticket.identifier, "..")
+
+      _ ->
+        false
     end
   end
 

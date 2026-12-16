@@ -2,10 +2,11 @@ import React, { useEffect, useRef } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Ticket } from "./api";
+import { providerName } from "./ticket_reference";
 import { TicketLink } from "./ticket_link";
 import { formatDateTime } from "./dates";
 
-// Ticket descriptions come from Linear, so every link leaves the app.
+// Ticket descriptions come from external providers, so every link leaves the app.
 const components: Components = {
   a: ({ href, children }) => (
     <a href={href} target="_blank" rel="noreferrer">
@@ -30,6 +31,7 @@ export default function TicketDescription({
   refresh: () => void;
   close: () => void;
 }) {
+  const provider = providerName(ticket.ticketSystem.provider);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     dialog.current?.showModal();
@@ -59,18 +61,18 @@ export default function TicketDescription({
       </article>
       <div className="dialog-footer">
         <small className="muted ticket-description-synced">
-          Last checked in Linear:{" "}
+          Last checked in {provider}:{" "}
           {ticket.syncedAt ? formatDateTime(ticket.syncedAt) : "Never"}
         </small>
         <button
-          id="refresh-linear-ticket"
+          id="refresh-ticket"
           type="button"
           className="secondary"
           aria-busy={busy}
           disabled={busy}
           onClick={refresh}
         >
-          {busy ? "Working…" : "Refresh from Linear"}
+          {busy ? "Working…" : `Refresh from ${provider}`}
         </button>
         <button
           id="close-ticket-description"

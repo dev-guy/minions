@@ -2,6 +2,9 @@ defmodule Minions.Workflow.Actions do
   import Minions.Workflow.Store
   require Ash.Query
 
+  alias Minions.Integrations.{GitHubIssues, Jira, TicketProviders}
+  alias Minions.Workflow.TicketSystem
+
   alias Minions.Workflow.{
     Ticket,
     Repository,
@@ -103,6 +106,7 @@ defmodule Minions.Workflow.Actions do
   def run(:user_session, _, actor) do
     safely(fn ->
       Minions.Integrations.Linear.session(actor)
+      |> Map.put(:jira_accounts, Jira.accounts(actor))
       |> Map.put(:terminal_settings, %{
         font_family: actor.terminal_font_family,
         font_size: actor.terminal_font_size,
@@ -111,6 +115,44 @@ defmodule Minions.Workflow.Actions do
       })
     end)
   end
+
+  def run(:set_ticket_system_enabled, args, actor) do
+    safely(fn ->
+      unless actor.admin,
+        do: fail("forbidden", "Only administrators can enable or disable shared ticket systems.")
+
+      system = get(TicketSystem, args.ticket_system_id)
+      update(system, %{enabled: args.enabled})
+      %{id: system.id}
+    end)
+  end
+
+  def run(:configure_jira, args, actor), do: safely(fn -> Jira.configure(actor, args) end)
+
+  def run(:disconnect_jira, args, actor),
+    do: safely(fn -> Jira.disconnect(actor, get(TicketSystem, args.ticket_system_id)) end)
+
+  def run(:configure_github_issues, args, actor) do
+    safely(fn ->
+      unless actor.admin,
+        do:
+          fail(
+            "forbidden",
+            "Only administrators can share a repository using the local gh account."
+          )
+
+      GitHubIssues.configure(args.repository)
+    end)
+  end
+
+  def run(:search_provider_tickets, args, actor),
+    do: safely(fn -> TicketProviders.search(actor, args) end)
+
+  def run(:track_provider_ticket, args, actor),
+    do: safely(fn -> TicketProviders.track(actor, args) end)
+
+  def run(:refresh_ticket, args, actor),
+    do: safely(fn -> TicketProviders.refresh(actor, args.ticket_id) end)
 
   def run(:configure_linear_api_key, args, actor),
     do: safely(fn -> Minions.Integrations.Linear.configure_api_key(actor, args.api_key) end)
@@ -196,7 +238,7 @@ defmodule Minions.Workflow.Actions do
       info = Minions.LocalGit.Discovery.validate!(checkout)
 
       choices =
-        case find(Ticket, linear_id: args.issue_id) do
+        case cached_issue(args.issue_id) do
           nil -> []
           ticket -> reusable_work_items(ticket, checkout) |> reservation_choices(info)
         end
@@ -207,7 +249,7 @@ defmodule Minions.Workflow.Actions do
 
   def run(:reserve_linear_checkout, args, actor) do
     safely(fn ->
-      cached = find(Ticket, linear_id: args.issue_id)
+      cached = cached_issue(args.issue_id)
       issue = if is_nil(cached), do: Minions.Integrations.Linear.fetch_issue(actor, args.issue_id)
 
       {:ok, result} =
@@ -311,10 +353,16 @@ defmodule Minions.Workflow.Actions do
         result
       end)
 
+  # Linked non-Linear issues use their local UUID in work-item and checkout pickers.
+  defp cached_issue(issue_id) do
+    find(Ticket, linear_id: issue_id) ||
+      Ticket |> Ash.Query.filter(id == ^issue_id and is_nil(linear_id)) |> Ash.read_one!()
+  end
+
   # Fetches an uncached Linear issue outside the transaction; the returned
   # function tracks it inside the transaction and returns its ticket id.
   defp linear_ticket(actor, issue_id) do
-    cached = find(Ticket, linear_id: issue_id)
+    cached = cached_issue(issue_id)
     issue = if is_nil(cached), do: Minions.Integrations.Linear.fetch_issue(actor, issue_id)
     fn -> (cached || Minions.Integrations.Linear.track_issue(issue)).id end
   end

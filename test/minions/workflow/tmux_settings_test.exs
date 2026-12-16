@@ -39,7 +39,7 @@ defmodule Minions.TmuxSettingsTest do
     on = %{TmuxSettings.defaults() | escape_time: 25}
     argv = Runtime.attach_argv("session", on)
     assert slice?(argv, ["set-option", "-s", "escape-time", "25"])
-    assert slice?(argv, ["terminal-features[9]", "xterm*:hyperlinks:sync:appesc"])
+    assert slice?(argv, ["terminal-features[9]", "xterm*:RGB:hyperlinks:sync:appesc"])
     assert slice?(argv, ["session", "pane-scrollbars", "on"])
 
     for table <- ["copy-mode", "copy-mode-vi"],
@@ -82,7 +82,7 @@ defmodule Minions.TmuxSettingsTest do
            ])
 
     argv = Runtime.attach_argv("session", %{on | application_escape: false, scrollbars: false})
-    assert slice?(argv, ["terminal-features[9]", "xterm*:hyperlinks:sync"])
+    assert slice?(argv, ["terminal-features[9]", "xterm*:RGB:hyperlinks:sync"])
     assert slice?(argv, ["session", "pane-scrollbars", "off"])
   end
 

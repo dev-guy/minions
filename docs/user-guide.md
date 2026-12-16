@@ -18,6 +18,7 @@
   - [A quick tour](#a-quick-tour)
 - [Requirements](#requirements)
 - [Getting started](#getting-started)
+- [Ticket systems](#ticket-systems)
 - [Linear](#linear)
 - [Skills](#skills)
 - [Harness usage](#harness-usage)
@@ -102,8 +103,7 @@ It never commits, pushes or merges pull requests, and it never changes ticket
 statuses. That is left to you and your agents.
 
 minions prefers separate clones to Git worktrees: it creates clones, never
-worktrees, though it lists any worktrees it finds. It supports Linear for
-tickets, not GitHub Issues or Jira.
+worktrees, though it lists any worktrees it finds. It supports Linear, Jira Cloud and GitHub Issues.
 
 minions works with three coding agents, which it calls harnesses: Claude
 Code (`claude`), Codex (`codex`) and Antigravity (`agy`). Use any of them,
@@ -153,14 +153,14 @@ PRs are welcome.
 - **Workspace** lists your checkouts with their reserved ticket, workflow status,
   Git state, pull request, CI checks, approvals and review analysis, as a table
   or as cards.
-- **Tickets** searches Linear and keeps a local snapshot of the tickets you track.
+- **Tickets** searches your enabled ticket systems and keeps a local snapshot of the tickets you track.
 - **Checkouts** finds GitHub checkouts and worktrees under the folders you
   choose to scan.
 - **Pull Requests** lists the pull requests found for your checkouts.
 - **Sessions** shows every tmux session on the machine, including ones minions
   didn't start, and lets you stop sessions and remove stopped ones.
 - **Documents** holds shared rich-text notes.
-- **Settings** connects Linear, GitHub, the terminal and tmux, turns harnesses
+- **Settings** connects Linear, Jira Cloud, GitHub, the terminal and tmux, turns harnesses
   on and off, shows how much of each harness's plan is left, and defines the
   skills, models and prompts your agents use.
 
@@ -172,7 +172,7 @@ checks, approvals and PR assessment on one card.
 ![A Workspace card: ticket, workflow status, repository, branch, pull request, checks, approvals and PR assessment](images/workspace-cards.webp)
 
 **Tickets** shows the tickets you track, with counts at the top. The eye icon in
-the Description column opens the ticket's Linear description.
+the Description column opens the ticket description.
 
 ![The Tickets page: tracked tickets with their status, assignee and checkout](images/tickets.webp)
 
@@ -200,10 +200,10 @@ what it's running.
 | Node.js | Builds the browser assets |
 | PostgreSQL 16+ | Stores tickets, checkouts, sessions and history |
 | Git and the GitHub CLI (`gh`), signed in | Discovers checkouts and reads pull requests |
-| tmux | Hosts agent sessions and browser terminals |
+| [tmux 3.6+](../README.md#run-locally) | Hosts agent sessions and browser terminals. Install it on the Phoenix server and check `tmux -V` before starting minions. |
 | Claude Code, Codex or the Antigravity CLI (`agy`), signed in | The agents minions launches; one is enough |
 | `make`, a C++17 compiler, and a `SHELL` environment variable | Compile the terminal helper (`erlexec`) during `mix setup`; set `REBUILD_ERLEXEC=1` so it is compiled rather than downloaded (see the [README](../README.md#run-locally)) |
-| A Linear account | Ticket search; a personal API key or an OAuth app |
+| A ticket system | Linear, Jira Cloud or GitHub Issues for live search |
 
 ## Getting started
 
@@ -278,9 +278,7 @@ what it's running.
    leaving those off, so nobody can create their own account.
 
 6. **Connect your tools.**
-   - **Settings → Tickets:** connect with a personal API key or OAuth, and use
-     **Workspace** to set your Linear workspace for ticket links. See
-     [Linear](#linear).
+   - In **Settings → Tickets**, [connect ticket systems](#ticket-systems).
    - **Settings → GitHub:** run **Check connection & sync**. minions uses your
      existing `gh` sign-in. To act as different GitHub accounts per repository
      or work item, see [GitHub identities](#github-identities).
@@ -289,9 +287,33 @@ what it's running.
    - **Settings → Skills:** a new installation has no skills. Add your own, or
      import an export from another installation. See [Skills](#skills).
 
-7. **Back up the encryption key.** Saved Linear secrets are encrypted with a key
+7. **Back up the encryption key.** Saved Linear and Jira secrets are encrypted with a key
    in `.local/vault.key`. Keep a copy somewhere safe; without it the saved
    credentials can't be read.
+
+## Ticket systems
+
+Open **Settings → Tickets** to connect one or more sources.
+
+- **Linear** uses your personal API key or OAuth. [Configure the workspace](#linear)
+  to turn unqualified IDs such as `DEV-7` into links.
+- **Jira Cloud** uses your site (for example `acme.atlassian.net`), Atlassian
+  email and API token. Connect each site separately. Your encrypted token is
+  private to your account. Disconnecting removes that token.
+- **GitHub Issues** uses the repository's configured `gh` account or the active
+  login. An administrator adds each `owner/repository`. Everyone on this
+  installation can search those repositories. Pull requests stay in Git.
+
+In **Tickets → Search**, select the systems to search and enter an ID or
+keywords. All enabled systems available to you are selected initially. Each
+system has its own results and next page. Linear filters apply only to Linear.
+Choose **Track ticket** to save a shared snapshot. Tracked tickets, including
+their descriptions, are visible to everyone on this installation.
+
+Use `acme/DEV-7` for Jira or `org/app#7` for GitHub when typing scoped
+references into documents. These IDs also distinguish issues with the same
+number in different systems. Administrators can disable a system to pause
+searches and refreshes while keeping tracked tickets and their links.
 
 ## Linear
 
@@ -342,7 +364,7 @@ the teams you choose, by ticket prefix (the `ENG` in `ENG-123`).
 
 **Credentials and the vault key.** Saved API keys, OAuth tokens and the client
 secret are encrypted with `.local/vault.key`. Back it up; without it, saved
-Linear credentials can't be read and every user has to reconnect.
+Linear and Jira credentials can't be read and every user has to reconnect.
 
 ![Settings → Tickets: Linear's connection method, workspace for ticket links, and OAuth settings](images/settings-linear.webp)
 
@@ -623,13 +645,19 @@ this installation (see [Known issues and caveats](#known-issues-and-caveats)).
 
 - **Web addresses** you paste or type become links. A typed address is linked
   once the cursor leaves it.
-- **Linear ticket IDs** such as `CORE-1234` link to the ticket in Linear
-  automatically.
-- **Hover a link to a ticket or pull request** to see its title, for example
+- **Issue URLs pasted as plain text** get a shorter label. Linear and Jira
+  Cloud show the issue key (such as `CORE-1234`). GitHub Issues shows
+  `owner/repo#1234`. The link keeps the full original address. Jira and GitHub
+  issue links work without an integration. Pasting a link doesn't import the
+  issue or add it to search.
+- **Bare ticket IDs** such as `CORE-1234` still link to the configured Linear
+  workspace. Paste the full URL for another workspace or ticket system.
+- **Hover over a ticket in your configured Linear workspace or a GitHub
+  pull request** to see its title, for example
   `CORE-1234: Fix the login timeout` or `webapp#5442: Remove deprecated
-  options`. Linear ticket links and GitHub pull request links both work, whether
-  you typed, pasted or linked them by hand. Titles come from tickets and pull
-  requests minions already tracks, and otherwise from Linear (with your Linear
+  options`. This works whether you typed, pasted or linked them by hand.
+  Titles come from tickets and pull requests minions already tracks,
+  and otherwise from Linear (with your Linear
   connection) and GitHub (through `gh`, as the repository's
   [GitHub identity](#github-identities) when minions knows the repository).
   Links whose title can't be read show no hover text.
@@ -656,7 +684,7 @@ bookmark or share it; `/plans/<id>/tickets` opens it on its **Tickets** tab.
    above the queue and choose **Save cycles**; an edit in progress isn't
    disturbed.
 3. **Choose its tickets and repositories.** Open the plan's **Tickets** tab and
-   choose a **Repository**. Search Linear by ticket ID or keywords and choose
+   choose a **Repository**. Search by ticket ID or keywords and choose
    **Add** to add the ticket's change in that repository; choose another
    repository and add the same ticket again for each repository it changes. A
    ticket minions doesn't track yet is tracked when you add it, and one you
@@ -1091,7 +1119,7 @@ migrations (`mix ash.codegen`, `mix ash.migrate`).
   (`scram-sha-256`) for it in `pg_hba.conf`.
 - Its password lives in `config/database.secret.exs` (git-ignored, mode `0600`)
   or in `PGUSER`/`PGPASSWORD`.
-- Linear API keys, OAuth tokens and client secrets are encrypted in the database
+- Jira API tokens, Linear API keys, OAuth tokens and client secrets are encrypted in the database
   with AES-GCM (AshCloak). The key is in `.local/vault.key` or `MINIONS_VAULT_KEY`,
   never in the database, so a database dump alone doesn't reveal them.
 - Passwords are stored as bcrypt hashes.
@@ -1216,7 +1244,7 @@ documents and sample prompts.
 
 **Security profile:**
 
-- The browser holds no secrets: no GitHub or Linear tokens, and no database
+- The browser holds no secrets: no saved GitHub, Jira or Linear tokens, and no database
   access. It sees only what RPC actions return; secrets are never included.
 - The session cookie is set by Phoenix, and every RPC call sends the CSRF token.
 - Rich text is stored as Quill's structured format (Delta), not HTML, and React
@@ -1260,7 +1288,7 @@ documents and sample prompts.
   this installation shouldn't see or change.
 - **Most data is shared.** Tickets, checkouts, reservations, pull requests and
   workflow history are visible to all signed-in users, and the Sessions page
-  lists every tmux session on the machine. Only Linear credentials, profile
+  lists every tmux session on the machine. Only Jira and Linear credentials, profile
   settings, and which terminals you can attach to are per user.
 - **Most settings are shared and open to every user.** Any signed-in user can
   change skills, models, prompts, and the tmux and refresh settings, for everyone.
@@ -1275,7 +1303,7 @@ documents and sample prompts.
 - **Sessions end on restart.** Restarting the machine kills tmux, so running
   agent sessions are marked interrupted and must be started again.
 - **The encryption key is not recoverable.** Losing `.local/vault.key` makes
-  saved Linear credentials unreadable; each user has to reconnect Linear.
+  saved Jira and Linear credentials unreadable. Each user has to reconnect.
 
 ## More detail
 
