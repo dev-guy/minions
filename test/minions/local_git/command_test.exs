@@ -47,9 +47,15 @@ defmodule Minions.LocalGit.CommandTest do
 
   # Without EOF, cat would wait until the timeout. The timeout leaves room for a
   # loaded machine; the test is about EOF, not speed.
-  test "argument-only commands receive EOF on stdin" do
-    assert {"stdin-closed", 0} =
-             Command.run("sh", ["-c", "cat; printf 'stdin-closed'"], timeout: 15_000)
+  for opts <- [[], [stderr: :on_failure]] do
+    test "argument-only commands receive EOF on stdin with #{inspect(opts)}" do
+      assert {"stdin-closed", 0} =
+               Command.run(
+                 "sh",
+                 ["-c", "cat; printf 'stdin-closed'"],
+                 [timeout: 15_000] ++ unquote(opts)
+               )
+    end
   end
 
   test "JSON stdout can be captured independently of progress on stderr" do
