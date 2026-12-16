@@ -1,21 +1,24 @@
 import React from "react";
 
-// How many filters are applied, with a circled x that clears them.
+// How many filters (or selections) are applied, with a circled x that clears
+// them.
 export function FilterCountChip({
   id,
   count,
   clearLabel,
   onClear,
+  noun = "filter",
 }: {
   id: string;
   count: number;
   clearLabel: string;
   onClear: () => void;
+  noun?: string;
 }) {
   if (count === 0) return null;
   return (
     <span className="workspace-filter-count filter-count-chip">
-      {count} {count === 1 ? "filter" : "filters"}
+      {count} {count === 1 ? noun : `${noun}s`}
       <button
         id={id}
         type="button"

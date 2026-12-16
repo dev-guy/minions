@@ -3,9 +3,14 @@ import React from "react";
 const views = ["terminal", "settings", "help"] as const;
 export type TerminalView = (typeof views)[number];
 const labels = {
-  terminal: "Session",
-  settings: "Settings",
-  help: "Help",
+  terminal: "Terminal",
+  settings: "Terminal settings",
+  help: "Terminal help",
+};
+const icons = {
+  terminal: "hero-command-line",
+  settings: "hero-cog-6-tooth",
+  help: "hero-question-mark-circle",
 };
 
 export function TerminalViewTabs({
@@ -33,18 +38,12 @@ export function TerminalViewTabs({
             id={`${id}-${tab}-tab`}
             type="button"
             role="tab"
-            title={
-              tab === "terminal"
-                ? "Show session"
-                : tab === "settings"
-                  ? "Terminal settings"
-                  : "Terminal help"
-            }
-            aria-label={tab === "settings" ? "Terminal settings" : undefined}
-            className={tab === "settings" ? "terminal-settings-tab" : undefined}
+            title={labels[tab]}
+            aria-label={labels[tab]}
+            className={`terminal-icon-tab terminal-${tab}-tab`}
             aria-selected={view === tab}
             aria-controls={`${id}-${tab}-panel`}
-            // Each tab is a Tab stop, so Tab steps Session → Settings → Help;
+            // Each tab is a Tab stop, so Tab steps Terminal → Settings → Help;
             // the arrow keys also move between them.
             tabIndex={0}
             onClick={() => onChange(tab)}
@@ -69,11 +68,7 @@ export function TerminalViewTabs({
               document.getElementById(`${id}-${next}-tab`)?.focus();
             }}
           >
-            {tab === "settings" ? (
-              <span className="hero-cog-6-tooth size-4" aria-hidden="true" />
-            ) : (
-              labels[tab]
-            )}
+            <span className={`${icons[tab]} size-4`} aria-hidden="true" />
           </button>
         </React.Fragment>
       ))}

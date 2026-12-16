@@ -15,8 +15,7 @@ export function WorkspaceSummaryStrip({
   approvalPending: boolean;
 }) {
   return (
-    <section className="workspace-summary-strip" aria-label="Workspace now">
-      <h2>Workspace now</h2>
+    <section className="workspace-summary-strip" aria-label="Workspace summary">
       <div
         className="workspace-summary-choices"
         role="group"

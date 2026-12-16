@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { FilterCountChip } from "./filter_count_chip";
 import { fuzzyMatch, fuzzyRank } from "./fuzzy_match";
 
 export type WorkspaceFilterProps = {
@@ -195,8 +196,9 @@ export function WorkspaceSelectFilter({
   );
 }
 
-// A labelled dropdown of checkboxes; none checked shows everything. The
-// selection keeps the options' order so it doesn't depend on clicks.
+// A labelled dropdown of checkboxes; none checked shows everything, and a chip
+// counts the checked ones. The selection keeps the options' order so it
+// doesn't depend on clicks.
 export function WorkspaceMultiSelectFilter({
   field,
   label,
@@ -213,13 +215,6 @@ export function WorkspaceMultiSelectFilter({
   idPrefix?: string;
 }) {
   const id = `${idPrefix}-${field}`;
-  const summary =
-    value.length === 0
-      ? "Any"
-      : value.length === 1
-        ? (options.find((option) => option.value === value[0])?.label ??
-          value[0])
-        : `${value.length} selected`;
   return (
     <div className="workspace-filter-field">
       <span className="workspace-filter-label" id={`${id}-label`}>
@@ -234,9 +229,17 @@ export function WorkspaceMultiSelectFilter({
             id={`${id}-filter-toggle`}
             aria-labelledby={`${id}-label ${id}-filter-toggle`}
           >
-            <span className={value.length ? undefined : "muted"}>
-              {summary}
-            </span>
+            {value.length === 0 ? (
+              <span className="muted">Any</span>
+            ) : (
+              <FilterCountChip
+                id={`clear-${id}-selections`}
+                count={value.length}
+                noun="selection"
+                clearLabel={`Clear ${label.toLowerCase()}`}
+                onClear={() => onChange([])}
+              />
+            )}
           </summary>
           <div className="ticket-search-filter-menu">
             <div

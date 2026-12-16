@@ -2489,9 +2489,17 @@ html:has(.agent-overlay) {
   gap: 4px;
   margin-bottom: 8px;
 }
-/* The session view's Session, Settings and Help tabs are spaced apart. */
+/* The session view's Terminal, Settings and Help tabs sit side by side,
+   sharing borders; the selected tab's border shows on top. */
 .terminal-view-tabs.session-view-tabs {
-  gap: 10px;
+  gap: 0;
+}
+.terminal-view-tabs.session-view-tabs > * + * {
+  margin-left: -1px;
+}
+.app-shell .terminal-view-tabs.session-view-tabs button[aria-selected="true"] {
+  position: relative;
+  z-index: 1;
 }
 .app-shell .terminal-view-tabs button {
   background: #eaf3ff;
@@ -2537,11 +2545,16 @@ html:has(.agent-overlay) {
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-/* The terminal Settings tab is a gear, centred in a tab as tall as its text neighbours. */
-.app-shell .terminal-view-tabs button.terminal-settings-tab {
+/* The session view's Terminal, Settings and Help tabs are icons in rounded
+   rectangles, square at the bottom like tabs. */
+.app-shell .terminal-view-tabs button.terminal-icon-tab {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-width: 40px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px 8px 3px 3px;
 }
 .terminal-settings-tab > [class*="hero-"] {
   transition: transform 0.3s ease;
@@ -4268,6 +4281,47 @@ html:has(.agent-overlay) {
   padding: 0;
   border: 0;
 }
+/* Joined tabs (Checkouts' Active and Removed, Tickets' Tracked and Search):
+   rounded on top, sharing a border, with the selected tab's border on top. */
+.settings-tabs.joined-tabs {
+  gap: 0;
+}
+.app-shell .joined-tabs button {
+  border-radius: 8px 8px 3px 3px;
+}
+.app-shell .joined-tabs button + button {
+  margin-left: -1px;
+}
+.app-shell .joined-tabs button[aria-selected="true"] {
+  position: relative;
+  z-index: 1;
+}
+/* A tab bar attached to the panel below it: no gap, the tabs square at the
+   bottom and overlapping the panel's top border, and the panel's (and its
+   sticky cap's) top-left corner square under the first tab. */
+.app-shell .tabs-attached {
+  align-items: flex-end;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+.app-shell .tabs-attached .joined-tabs,
+.app-shell .tabs-attached.joined-tabs {
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+.app-shell .tabs-attached .joined-tabs button,
+.app-shell .tabs-attached.joined-tabs button {
+  margin-bottom: -1px;
+  border-radius: 8px 8px 0 0;
+}
+.tabs-attached .checkout-picker-actions {
+  margin-bottom: 8px;
+}
+.tabs-attached ~ .panel,
+.tabs-attached ~ [role="tabpanel"] > .panel:first-child,
+.tabs-attached[data-capped]::after {
+  border-top-left-radius: 0;
+}
 .checkouts-button-bar .checkout-picker-actions {
   margin-left: auto;
 }
@@ -4509,10 +4563,6 @@ html:has(.agent-overlay) {
   background: #f2f7fd;
   border: 1px solid #d7e5f5;
   border-radius: 0.75rem;
-}
-.workspace-summary-strip h2 {
-  margin: 0;
-  font-size: 0.875rem;
 }
 .workspace-summary-choices {
   display: flex;
@@ -4844,11 +4894,37 @@ html:has(.agent-overlay) {
   gap: 10px;
   margin-top: 16px;
 }
+/* The applied-filter chip sits on the left, above the search filters. */
+.ticket-search-filter-count {
+  display: flex;
+  margin-top: 12px;
+}
+.ticket-search-filter-count:empty {
+  display: none;
+}
+.ticket-search-filter-count + .ticket-search-filter-bar {
+  margin-top: 8px;
+}
+/* The filters open the panel, above the search box. */
+.ticket-search-panel > .ticket-search-filter-count,
+.ticket-search-panel
+  > .ticket-search-filter-count:empty
+  + .ticket-search-filter-bar,
+.ticket-search-panel > .ticket-search-filter-bar:first-child {
+  margin-top: 0;
+}
+.ticket-search-panel > .ticket-search-filter-bar:not(.ticket-systems) {
+  margin-bottom: 16px;
+}
 .ticket-search-filter-bar > small {
   color: #4b6789;
 }
-.ticket-search-filter {
+.app-shell .ticket-search-filter {
   position: relative;
+  /* Not the general details divider and spacing. */
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
 }
 .ticket-search-filter > summary {
   display: flex;
