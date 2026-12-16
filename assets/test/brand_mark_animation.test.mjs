@@ -14,7 +14,7 @@ const existing = [
   "drop",
   "transporter",
 ];
-const added = ["stretch", "shutter", "x-ray", "ripple"];
+const added = ["stretch", "shutter", "x-ray", "ripple", "shimmer"];
 
 function setup(t, reduce) {
   const moving = new EventTarget();
@@ -50,7 +50,7 @@ function setup(t, reduce) {
   return { mark, moving, timers };
 }
 
-test("logo click supports all four new animations and resets for the next click", (t) => {
+test("logo click supports ripple, shimmer, and other box animations and resets for the next click", (t) => {
   const { mark, moving, timers } = setup(t, false);
   const choices = [...existing, ...added].filter((name) => name !== "peek");
   const css = readFileSync(
@@ -72,7 +72,12 @@ test("logo click supports all four new animations and resets for the next click"
     assert.ok(css.includes(`@keyframes brand-${name}`));
     if (name === "ripple") {
       assert.match(css, /\[data-animation="ripple"\] \.brand-window::after/);
+      assert.match(css, /\[data-animation="ripple"\] \.brand-window::before/);
+      assert.match(css, /animation-delay: 0\.2s/);
       assert.match(css, /@keyframes brand-ripple-light/);
+    }
+    if (name === "shimmer") {
+      assert.match(css, /@keyframes brand-shimmer-sweep/);
     }
     moving.dispatchEvent(new Event("animationend"));
     assert.equal(mark.dataset.animation, undefined);

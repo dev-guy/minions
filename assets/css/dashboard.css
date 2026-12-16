@@ -287,24 +287,30 @@ a:hover {
     filter: grayscale(0.18) hue-rotate(160deg) invert(0.82) contrast(1.65);
   }
 }
-/* A ring starts over the center of the minion and fades at the box edges. */
+/* Two staggered rings travel past the pointer, like a pebble hitting water. */
 .brand-mark[data-animation="ripple"] .brand-window img {
+  /* Keep the image animation alive until both rings have finished. */
   animation: brand-ripple-light 0.96s ease-out;
 }
+.brand-mark[data-animation="ripple"] .brand-window::before,
 .brand-mark[data-animation="ripple"] .brand-window::after {
   content: "";
   position: absolute;
+  z-index: 1;
   top: 50%;
   left: 50%;
   width: 34px;
   height: 34px;
-  border: 1px solid #fff3ac;
+  border: 2px solid #fff8b8;
   border-radius: 50%;
   box-shadow:
-    0 0 3px #fff3ac,
-    inset 0 0 3px #fff3ac;
+    0 0 2px #553800,
+    0 0 3px #ffe58a;
   pointer-events: none;
-  animation: brand-ripple 0.96s ease-out both;
+  animation: brand-ripple 0.7s ease-out both;
+}
+.brand-mark[data-animation="ripple"] .brand-window::after {
+  animation-delay: 0.2s;
 }
 @keyframes brand-ripple {
   0% {
@@ -315,7 +321,7 @@ a:hover {
     opacity: 0.95;
   }
   65% {
-    opacity: 0.48;
+    opacity: 0.7;
   }
   100% {
     opacity: 0;
@@ -328,6 +334,45 @@ a:hover {
   }
   74% {
     filter: none;
+  }
+}
+/* Shimmer is a sweep of light, separate from the expanding ripple. */
+.brand-mark[data-animation="shimmer"] .brand-window img {
+  animation: brand-shimmer 1.15s ease-in-out;
+}
+.brand-mark[data-animation="shimmer"] .brand-window::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 26%,
+    #ffed9d77 41%,
+    #fffbe9df 50%,
+    #ffed9d77 59%,
+    transparent 74%
+  );
+  pointer-events: none;
+  animation: brand-shimmer-sweep 1.05s ease-in-out both;
+}
+@keyframes brand-shimmer {
+  50% {
+    filter: brightness(1.28) saturate(1.16);
+  }
+}
+@keyframes brand-shimmer-sweep {
+  from {
+    opacity: 0;
+    transform: translateX(-95%);
+  }
+  40%,
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(95%);
   }
 }
 .brand-mark[data-animation="drop"] .brand-window img {
@@ -638,7 +683,9 @@ a:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .brand-mark[data-animation="ripple"] .brand-window::after {
+  .brand-mark[data-animation="ripple"] .brand-window::before,
+  .brand-mark[data-animation="ripple"] .brand-window::after,
+  .brand-mark[data-animation="shimmer"] .brand-window::after {
     display: none;
   }
 }
