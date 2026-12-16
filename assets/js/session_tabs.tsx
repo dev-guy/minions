@@ -11,6 +11,7 @@ import {
 } from "./workspace_session_switcher";
 import { NewSessionMenu, type SessionType } from "./new_session_menu";
 import { StopSessionDialog } from "./stop_session_dialog";
+import { tabAfterClosing } from "./session_tab_close";
 
 // Matches Minions.Agents.SessionColor. Each color keeps white text readable.
 export const sessionColors = [
@@ -293,8 +294,7 @@ export function SessionTabs({
   const [stopping, setStopping] = useState<WorkspaceSession | null>(null);
   async function close(session: WorkspaceSession) {
     if (busy) return;
-    const index = tabs.indexOf(session);
-    const next = tabs[index + 1] || tabs[index - 1];
+    const next = tabAfterClosing(tabs, sessionKey(session), sessionKey);
     setBusy(true);
     setError("");
     try {
