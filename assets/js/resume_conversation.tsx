@@ -241,7 +241,8 @@ export function ResumeCheckoutConversation({
   const blocked = !checkout
     ? "This conversation's checkout isn't in your workspace."
     : undefined;
-  const branchHint = checkout && branchSuggestion(conversation, checkout.branch);
+  const branchHint =
+    checkout && branchSuggestion(conversation, checkout.branch);
   // The form's settings start from the harness's, so it waits for them.
   if (!harnesses) return <p role="status">Loading…</p>;
   return (

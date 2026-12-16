@@ -125,7 +125,16 @@ defmodule Minions.MixProject do
         "esbuild minions --minify",
         "phx.digest"
       ],
-      precommit: ["compile --warnings-as-errors", "deps.unlock --unused", "format", "test"],
+      precommit: [
+        "compile --warnings-as-errors",
+        "deps.unlock --unused",
+        "format",
+        "cmd --cd assets npx tsc --noEmit",
+        "cmd --cd assets npx prettier --check js css",
+        "cmd --cd assets npm run test:js",
+        "esbuild minions",
+        "test"
+      ],
       test: ["ash.setup --quiet", "test"]
     ]
   end

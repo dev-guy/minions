@@ -26,12 +26,13 @@ defmodule Minions.LocalGit.Command do
       if Keyword.get(opts, :stderr) == :on_failure,
         do: Path.join(System.tmp_dir!(), "minions-stderr-#{System.unique_integer([:positive])}")
 
+    # These commands receive arguments only, so stdin comes from /dev/null:
+    # a port opened with :in still lets the command inherit the BEAM's stdin,
+    # where tools such as Codex or cat would wait for input indefinitely.
+    redirects = if stderr_file, do: ~s(</dev/null 2>"$MINIONS_STDERR_FILE"), else: "</dev/null"
+
     {executable, args} =
-      if stderr_file,
-        do:
-          {System.find_executable("sh"),
-           ["-c", ~s(exec "$0" "$@" 2>"$MINIONS_STDERR_FILE"), executable | args]},
-        else: {executable, args}
+      {System.find_executable("sh"), ["-c", ~s(exec "$0" "$@" ) <> redirects, executable | args]}
 
     opts =
       if stderr_file,
@@ -70,8 +71,6 @@ defmodule Minions.LocalGit.Command do
             stderr_opts ++
               [
                 :binary,
-                # These commands receive arguments only. Closing stdin prevents tools
-                # such as Codex from waiting for piped prompt input indefinitely.
                 :in,
                 :exit_status,
                 args: args,

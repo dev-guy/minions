@@ -203,10 +203,25 @@ To go back to HTTP, delete the certificate files and point the MCP server at
 Run these before committing:
 
 ```sh
-mix precommit             # compile with warnings as errors, format, test
+mix precommit             # Elixir and JavaScript checks (see below)
 mix ash.codegen --check   # no pending Ash migrations or generated code
-cd assets && npm run typecheck
 ```
+
+Always check the JavaScript too, not just the Elixir. `mix precommit` does this:
+besides compiling, formatting and testing the Elixir code, it typechecks the
+frontend, checks its formatting, runs the JavaScript tests and builds the
+assets. To run only the JavaScript checks:
+
+```sh
+cd assets
+npx tsc --noEmit                 # typecheck
+npx prettier --check js css      # formatting
+npm run test:js                  # all JavaScript tests
+cd .. && mix esbuild minions     # build the assets
+```
+
+Add each new JavaScript test file to the `test:js` script in
+`assets/package.json`, or it will not run.
 
 Use `mix ash.migrate` (not `mix ecto.migrate`) for migrations. `AGENTS.md` has
 the coding conventions for this repository.
