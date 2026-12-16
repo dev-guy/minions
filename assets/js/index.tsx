@@ -1,5 +1,5 @@
 import { ticketSystems } from "./linear_workspace";
-import { SearchSystems, useSearchSystems } from "./ticket_systems";
+import { SearchSystemsFilter, useSearchSystems } from "./ticket_systems";
 import {
   scopedTicketUrl,
   ticketSystemLabel,
@@ -1883,8 +1883,8 @@ function TicketSearchFilter({
         {label}
         <FilterCountChip
           id={`clear-ticket-${kind}-filter`}
-          // One filter, however many values are checked.
-          count={selected.length > 0 ? 1 : 0}
+          count={selected.length}
+          noun="selection"
           clearLabel={`Clear ${label.toLowerCase()} filter`}
           onClear={() => onChange([])}
         />
@@ -2465,8 +2465,8 @@ function App() {
     view,
   );
   const checkoutTabs = [
-    { id: "checkouts", label: "Checkouts" },
-    { id: "removed", label: "Removed Checkouts" },
+    { id: "checkouts", label: "Active" },
+    { id: "removed", label: "Removed" },
   ];
   const [reserveCheckout, setReserveCheckout] = useState<
     Dashboard["checkouts"][number] | null
@@ -6857,7 +6857,7 @@ function App() {
                 <>
                   <div
                     ref={ticketsBar}
-                    className="terminal-view-tabs settings-tabs tickets-tab-bar sticky-tab-bar"
+                    className="terminal-view-tabs settings-tabs tickets-tab-bar sticky-tab-bar joined-tabs tabs-attached"
                     role="tablist"
                     aria-label="Ticket views"
                   >
@@ -6913,10 +6913,110 @@ function App() {
                     hidden={ticketsTab !== "search"}
                   >
                     <section className="panel ticket-search-panel">
-                      <h2>Ticket Search</h2>
-                      <p className="muted">
-                        Find a ticket, then choose to track it.
-                      </p>
+                      {!searchSystems.available.length ? (
+                        <p role="status">
+                          Connect or enable a ticket system in Settings →
+                          Tickets to search.
+                        </p>
+                      ) : (
+                        <>
+                          {includesLinear && (
+                            <div className="ticket-search-filter-count">
+                              <FilterCountChip
+                                id="clear-ticket-search-filters"
+                                count={
+                                  Object.values(ticketSearchFilters).filter(
+                                    (ids) => ids.length > 0,
+                                  ).length
+                                }
+                                clearLabel="Clear filters"
+                                onClear={() => {
+                                  setTicketSearchFilters({
+                                    teamPrefixes: [],
+                                    assigneeIds: [],
+                                    cycleIds: [],
+                                    statusIds: [],
+                                  });
+                                  setTicketSearchActive(true);
+                                  setSearchCursors({});
+                                  setRequestedTerm(ticketTerm.trim());
+                                }}
+                              />
+                            </div>
+                          )}
+                          <div
+                            className="ticket-search-filter-bar"
+                            role="group"
+                            aria-label="Ticket search filters"
+                          >
+                            <SearchSystemsFilter
+                              systems={searchSystems}
+                              onChange={() => setSearchCursors({})}
+                            />
+                            {includesLinear && (
+                              <>
+                                {(
+                                  [
+                                    {
+                                      kind: "team",
+                                      label: "Team",
+                                      field: "teamPrefixes",
+                                    },
+                                    {
+                                      kind: "assignee",
+                                      label: "Assignee",
+                                      field: "assigneeIds",
+                                    },
+                                    {
+                                      kind: "cycle",
+                                      label: "Cycle",
+                                      field: "cycleIds",
+                                    },
+                                    {
+                                      kind: "status",
+                                      label: "Status",
+                                      field: "statusIds",
+                                    },
+                                  ] as const
+                                ).map(({ kind, label, field }) => (
+                                  <TicketSearchFilter
+                                    key={
+                                      kind === "team" || kind === "assignee"
+                                        ? kind
+                                        : `${kind}-${ticketSearchFilters.teamPrefixes.join(",")}`
+                                    }
+                                    kind={kind}
+                                    label={label}
+                                    teamPrefixes={
+                                      ticketSearchFilters.teamPrefixes
+                                    }
+                                    selected={ticketSearchFilters[field]}
+                                    onChange={(ids) => {
+                                      setTicketSearchFilters((current) => ({
+                                        ...current,
+                                        [field]: ids,
+                                        ...(kind === "team"
+                                          ? { cycleIds: [], statusIds: [] }
+                                          : {}),
+                                      }));
+                                      setTicketSearchActive(true);
+                                      setSearchCursors({});
+                                      setRequestedTerm(ticketTerm.trim());
+                                      if (ticketSearchTimer.current)
+                                        clearTimeout(ticketSearchTimer.current);
+                                    }}
+                                  />
+                                ))}
+                                {searchSystems.selected.length > 1 && (
+                                  <small>
+                                    These filters apply only to Linear.
+                                  </small>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </>
+                      )}
                       <form
                         className="actions"
                         onSubmit={(event) => {
@@ -6960,93 +7060,6 @@ function App() {
                           </button>
                         )}
                       </form>
-                      <SearchSystems
-                        systems={searchSystems}
-                        onChange={() => setSearchCursors({})}
-                      />
-                      {includesLinear && (
-                        <div
-                          className="ticket-search-filter-bar"
-                          role="group"
-                          aria-label="Ticket search filters"
-                        >
-                          {(
-                            [
-                              {
-                                kind: "team",
-                                label: "Team",
-                                field: "teamPrefixes",
-                              },
-                              {
-                                kind: "assignee",
-                                label: "Assignee",
-                                field: "assigneeIds",
-                              },
-                              {
-                                kind: "cycle",
-                                label: "Cycle",
-                                field: "cycleIds",
-                              },
-                              {
-                                kind: "status",
-                                label: "Status",
-                                field: "statusIds",
-                              },
-                            ] as const
-                          ).map(({ kind, label, field }) => (
-                            <TicketSearchFilter
-                              key={
-                                kind === "team" || kind === "assignee"
-                                  ? kind
-                                  : `${kind}-${ticketSearchFilters.teamPrefixes.join(",")}`
-                              }
-                              kind={kind}
-                              label={label}
-                              teamPrefixes={ticketSearchFilters.teamPrefixes}
-                              selected={ticketSearchFilters[field]}
-                              onChange={(ids) => {
-                                setTicketSearchFilters((current) => ({
-                                  ...current,
-                                  [field]: ids,
-                                  ...(kind === "team"
-                                    ? { cycleIds: [], statusIds: [] }
-                                    : {}),
-                                }));
-                                setTicketSearchActive(true);
-                                setSearchCursors({});
-                                setRequestedTerm(ticketTerm.trim());
-                                if (ticketSearchTimer.current)
-                                  clearTimeout(ticketSearchTimer.current);
-                              }}
-                            />
-                          ))}
-                          <FilterCountChip
-                            id="clear-ticket-search-filters"
-                            count={
-                              Object.values(ticketSearchFilters).filter(
-                                (ids) => ids.length > 0,
-                              ).length
-                            }
-                            clearLabel="Clear filters"
-                            onClear={() => {
-                              setTicketSearchFilters({
-                                teamPrefixes: [],
-                                assigneeIds: [],
-                                cycleIds: [],
-                                statusIds: [],
-                              });
-                              setTicketSearchActive(true);
-                              setSearchCursors({});
-                              setRequestedTerm(ticketTerm.trim());
-                            }}
-                          />
-                          <small>
-                            {searchSystems.selected.length > 1
-                              ? "These filters apply only to Linear."
-                              : "Select any values in each filter. Selected filters combine."}
-                          </small>
-                        </div>
-                      )}
                       <JumpToFilters id="ticket-search-jump-to-filters" />
                       {ticketSearchActive &&
                         searchTargets.length > 0 &&
@@ -7534,11 +7547,11 @@ function App() {
               {view === "checkouts" && (
                 <>
                   <div
-                    className="checkouts-button-bar sticky-tab-bar"
+                    className="checkouts-button-bar sticky-tab-bar tabs-attached"
                     ref={checkoutsBar}
                   >
                     <div
-                      className="terminal-view-tabs settings-tabs"
+                      className="terminal-view-tabs settings-tabs joined-tabs"
                       role="tablist"
                       aria-label="Checkouts"
                     >
@@ -7591,7 +7604,7 @@ function App() {
                         className="secondary"
                         onClick={() => setAddingCheckout(true)}
                       >
-                        Add checkout
+                        Add
                       </button>
                       <button
                         id="clone-repository"
