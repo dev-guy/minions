@@ -13,6 +13,7 @@ export type WorkspaceSession = {
   prUrl?: string | null;
   // Printed output since about the last snapshot poll.
   outputActive?: boolean;
+  insertedAt: string;
 };
 
 // A plain run is named after its harness; its skill is "plain". Skill runs
@@ -44,6 +45,7 @@ export function useWorkspaceSessions(checkoutId: string) {
         ticket: run.ticket || undefined,
         prUrl: run.inputs.pr_url,
         outputActive: run.output_active,
+        insertedAt: run.inserted_at,
       })),
     ...terminals
       .filter((shell) => !shell.closed)
@@ -54,8 +56,10 @@ export function useWorkspaceSessions(checkoutId: string) {
         status: shell.status,
         color: shell.color,
         outputActive: shell.output_active,
+        insertedAt: shell.inserted_at,
       })),
-  ];
+    // Oldest first, agents and shells together, so a new tab lands on the right.
+  ].sort((a, b) => Date.parse(a.insertedAt) - Date.parse(b.insertedAt));
   return {
     sessions,
     terminals,

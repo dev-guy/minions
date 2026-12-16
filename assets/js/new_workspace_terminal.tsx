@@ -10,6 +10,7 @@ type TerminalSession = {
   name: string;
   status: string;
   closed: boolean;
+  inserted_at: string;
   tmux_name: string;
   tmux_socket: string;
 };
