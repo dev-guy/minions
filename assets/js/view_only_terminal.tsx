@@ -74,8 +74,12 @@ export function ViewOnlyTerminal({
     // widths count one, so later cells land a column off and leave residue.
     terminal.loadAddon(new Unicode11Addon());
     terminal.unicode.activeVersion = "11";
-    const resize = new ResizeObserver(() => fit.fit());
-    resize.observe(container.current!);
+    const element = container.current!;
+    // A hidden panel has no size; fit would shrink the terminal to 2x1.
+    const resize = new ResizeObserver(() => {
+      if (element.clientWidth && element.clientHeight) fit.fit();
+    });
+    resize.observe(element);
     const selection = terminal.onSelectionChange(() =>
       onSelection(terminal.hasSelection()),
     );

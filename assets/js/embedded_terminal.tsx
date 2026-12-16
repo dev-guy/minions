@@ -499,15 +499,16 @@ export function EmbeddedTerminal({
         pendingSelectionRef.current.until = Date.now() + 1000;
       },
     );
+    const element = container.current!;
     const resize = () => {
+      // A hidden panel (e.g. while Settings is open, or after releasing
+      // control) has no size; fit would shrink the terminal to 2x1.
+      if (!element.clientWidth || !element.clientHeight) return;
       const dimensions = fit.proposeDimensions();
-      // A hidden panel (e.g. while Settings is open) measures as NaN.
       if (!dimensions || isNaN(dimensions.cols) || isNaN(dimensions.rows))
         return;
       if (terminal.buffer.active.type === "alternate") {
-        const screen = terminal.element?.querySelector(".xterm-screen");
-        const width = screen?.getBoundingClientRect().width;
-        const cellWidth = width ? width / terminal.cols : 0;
+        const cellWidth = terminal.dimensions?.css.cell.width;
         if (cellWidth && terminal.element) {
           terminal.resize(
             Math.max(2, Math.floor(terminal.element.clientWidth / cellWidth)),
@@ -524,7 +525,6 @@ export function EmbeddedTerminal({
         rows: terminal.rows,
       });
     };
-    const element = container.current!;
     // Capture: xterm stops wheel and mouse events it reports to tmux.
     const scrollGesture = () => checkScrollRef.current();
     element.addEventListener("wheel", scrollGesture, {
