@@ -69,7 +69,12 @@ const components: Components = {
   // The guide's title leads with the Minions logo.
   h1: ({ children, id }) => (
     <h1 id={id} className="user-guide-title">
-      <img src="/images/minion-user-cropped.png" width="36" height="36" alt="" />
+      <img
+        src="/images/minion-user-cropped.png"
+        width="36"
+        height="36"
+        alt=""
+      />
       {children}
     </h1>
   ),

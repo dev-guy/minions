@@ -14,7 +14,15 @@ const existing = [
   "drop",
   "transporter",
 ];
-const added = ["stretch", "shutter", "x-ray", "ripple", "shimmer"];
+const added = [
+  "stretch",
+  "shutter",
+  "x-ray",
+  "ripple",
+  "shimmer",
+  "lineup",
+  "curtain",
+];
 
 function setup(t, reduce) {
   const moving = new EventTarget();
@@ -52,7 +60,11 @@ function setup(t, reduce) {
 
 test("logo click supports ripple, shimmer, and other box animations and resets for the next click", (t) => {
   const { mark, moving, timers } = setup(t, false);
-  const choices = [...existing, ...added].filter((name) => name !== "peek");
+  // Mirrors the code's shuffle bag: the first draw skips the previous animation
+  // (peek), and later draws come from what is left, peek included.
+  const all = [...existing, ...added];
+  let bag = all.filter((name) => name !== "peek");
+  let first = true;
   const css = readFileSync(
     new URL("../css/dashboard.css", import.meta.url),
     "utf8",
@@ -62,7 +74,9 @@ test("logo click supports ripple, shimmer, and other box animations and resets f
 
   for (const name of added) {
     mark.dataset.lastAnimation = "peek";
-    random = (choices.indexOf(name) + 0.5) / choices.length;
+    random = (bag.indexOf(name) + 0.5) / bag.length;
+    bag = (first ? all : bag).filter((entry) => entry !== name);
+    first = false;
     const click = new Event("click", { cancelable: true });
     mark.dispatchEvent(click);
     assert.equal(click.defaultPrevented, true);
@@ -73,8 +87,8 @@ test("logo click supports ripple, shimmer, and other box animations and resets f
     if (name === "ripple") {
       assert.match(css, /\[data-animation="ripple"\] \.brand-window::after/);
       assert.match(css, /\[data-animation="ripple"\] \.brand-window::before/);
-      assert.match(css, /animation-delay: 0\.2s/);
-      assert.match(css, /@keyframes brand-ripple-light/);
+      assert.match(css, /animation-delay: 0\.4s/);
+      assert.match(css, /@keyframes brand-ripple-bob/);
     }
     if (name === "shimmer") {
       assert.match(css, /@keyframes brand-shimmer-sweep/);

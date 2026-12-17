@@ -589,6 +589,25 @@ defmodule Minions.Agents.Runtime do
               ["send-keys", "-X", "stop-selection", ";"],
           do: arg
 
+    # tmux's default search keys open the prompt inside the pane (-P), and
+    # tmux drops every mouse event in a pane while its prompt is open, so
+    # text could not be selected mid-search. The same prompts without -P sit
+    # on the bottom line and let the mouse through.
+    search =
+      for {table, key, flags, label, command} <- [
+            {"copy-mode", "C-r", ["-i", "-I", ~S(#{pane_search_string})], "(search up)",
+             "search-backward-incremental"},
+            {"copy-mode", "C-s", ["-i", "-I", ~S(#{pane_search_string})], "(search down)",
+             "search-forward-incremental"},
+            {"copy-mode-vi", "/", [], "(search down)", "search-forward"},
+            {"copy-mode-vi", "?", [], "(search up)", "search-backward"}
+          ],
+          arg <-
+            ["bind-key", "-T", table, key, "command-prompt"] ++
+              flags ++
+              ["-T", "search", "-p", label, ~s(send-keys -X #{command} -- "%%"), ";"],
+          do: arg
+
     scrollbars =
       for {option, value} <- [
             {"pane-scrollbars", if(scrollbars?, do: "on", else: "off")},
@@ -616,6 +635,7 @@ defmodule Minions.Agents.Runtime do
       ["set-option", "-s", "terminal-features[9]", features, ";"] ++
       drag_end ++
       extend ++
+      search ++
       ["set-option", "-t", name, "mouse", "on", ";"] ++
       scrollbars ++ no_double_click ++ selection ++ ["attach-session", "-t", name]
   end
@@ -634,6 +654,8 @@ defmodule Minions.Agents.Runtime do
   end
 
   def clear_selection(name, return_to_live? \\ false) do
+    if return_to_live?, do: close_search_prompts(name)
+
     case Command.run(executable!("tmux"), [
            "-L",
            socket(),
@@ -643,9 +665,40 @@ defmodule Minions.Agents.Runtime do
            "-X",
            if(return_to_live?, do: "cancel", else: "clear-selection")
          ]) do
-      {_, 0} -> :ok
-      _ -> {:error, "Unable to clear terminal selection."}
+      {_, 0} ->
+        :ok
+
+      _ ->
+        # Esc may already have left copy mode, which is where cancel was going.
+        if return_to_live? and not pane_state(name).scrolled_back,
+          do: :ok,
+          else: {:error, "Unable to clear terminal selection."}
     end
+  end
+
+  # A copy-mode search prompt sits on the client, not the pane, so leaving copy
+  # mode would keep it open, holding the cursor and the next keys. Esc closes
+  # it; with no prompt open it just leaves copy mode, which the caller does
+  # anyway. tmux names no open prompt, so each attached client gets one. In
+  # live mode Esc would reach the program, so nothing is sent then.
+  defp close_search_prompts(name) do
+    tmux = executable!("tmux")
+
+    with %{scrolled_back: true} <- pane_state(name),
+         {clients, 0} <-
+           Command.run(
+             tmux,
+             ["-L", socket(), "list-clients", "-t", name, "-F", ~S(#{client_name})],
+             timeout: 1000
+           ) do
+      for client <- String.split(clients, "\n", trim: true),
+          do:
+            Command.run(tmux, ["-L", socket(), "send-keys", "-c", client, "-K", "Escape"],
+              timeout: 1000
+            )
+    end
+
+    :ok
   end
 
   def clear_history(name) do

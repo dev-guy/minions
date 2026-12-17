@@ -234,6 +234,38 @@ defmodule Minions.Agents.TerminalTest do
     assert scroll_position(ctx.session) == ""
   end
 
+  test "the mouse selects during a scrollback search, and leaving copy mode closes the search",
+       ctx do
+    terminal = start_supervised!({Terminal, ctx.session})
+    Terminal.subscribe(terminal)
+    assert :ok = Terminal.control(terminal)
+    assert_output("TEST_AGENT_READY", "", ctx.session.tmux_name)
+    assert :ok = Terminal.resize(terminal, 90, 28)
+    lines = Enum.map_join(1..80, "", &"history#{&1}\r")
+    assert :ok = Terminal.input(terminal, lines)
+    assert_output("TEST_AGENT_REPLY:history80")
+
+    assert {_, 0} =
+             Minions.LocalGit.Command.run(
+               Runtime.executable!("tmux"),
+               ["-L", Runtime.socket(), "copy-mode", "-u", "-t", ctx.session.tmux_name]
+             )
+
+    # Ctrl-R opens the search prompt; a drag still selects while it is open.
+    assert :ok = Terminal.input(terminal, "\x12history4")
+    assert_output("(search up) history4")
+    assert :ok = Terminal.input(terminal, "\e[<0;2;5M\e[<32;6;7M")
+    assert_output(@selection_highlight)
+    assert :ok = Terminal.input(terminal, "\e[<0;6;7m")
+    drain_output()
+
+    # Back to live output, keys reach the program instead of the search prompt.
+    assert :ok = Terminal.clear_selection(terminal, true)
+    assert scroll_position(ctx.session) == ""
+    assert :ok = Terminal.input(terminal, "after-search\r")
+    assert_output("TEST_AGENT_REPLY:after-search")
+  end
+
   test "an attached viewer can explicitly take control from another connection", ctx do
     terminal = start_supervised!({Terminal, ctx.session})
     Terminal.subscribe(terminal)

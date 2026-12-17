@@ -198,6 +198,9 @@ a:hover {
   height: 33px;
   flex-shrink: 0;
   overflow: hidden;
+  /* A ring rather than a border, so the mark keeps its full 33px. */
+  border-radius: 7px;
+  box-shadow: 0 0 0 2px #facc15;
   cursor: pointer;
 }
 .brand-mark img {
@@ -3609,8 +3612,8 @@ html:has(.agent-overlay) {
   right: 24px;
   width: min(280px, calc(100vw - 32px));
   padding: 16px;
-  background: #fff;
-  border: 1px solid #e0e7dc;
+  background: #f2f7fd;
+  border: 1px solid #c9dcf1;
   border-radius: 12px;
   box-shadow: 0 12px 36px #1e34251c;
 }
@@ -7654,6 +7657,13 @@ dialog button.reminder-dismiss {
   border: 2px solid #345f8e;
   border-radius: 50%;
   background: #f2b233;
+}
+/* Top bar popups: a faint sky tint so their white cards stand out. */
+dialog.agent-inbox-dialog,
+dialog.reminders-dialog,
+dialog.reminder-alert {
+  border-color: #c9dcf1;
+  background: #f2f7fd;
 }
 dialog.agent-inbox-dialog {
   position: fixed;
