@@ -175,6 +175,15 @@ defmodule Minions.Agents.LaunchCharacterizationTest do
       assert Runtime.skill_invocation(run("claude", %{skill: "review", inputs: %{}})) ==
                "/review"
     end
+
+    test "a skill with no command sends its rendered template alone" do
+      inputs = %{"arguments" => "Review PR 7."}
+
+      assert Runtime.skill_invocation(run("claude", %{skill: "", inputs: inputs})) ==
+               "Review PR 7."
+
+      assert Runtime.invocation(run("codex", %{skill: "", inputs: inputs})) == "Review PR 7."
+    end
   end
 
   describe "notification hook arguments" do

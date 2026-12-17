@@ -172,6 +172,16 @@ a:hover {
 .brand-link-intro {
   animation: brand-bounce 0.7s ease-out 0.3s;
 }
+/* The sign-in page's name: the header's yellow, bouncing on load and when clicked. */
+.sign-in-brand-name {
+  display: inline-block;
+  color: #facc15;
+  cursor: pointer;
+  user-select: none;
+}
+.brand-bounce {
+  animation: brand-bounce 0.7s ease-out;
+}
 @keyframes brand-bounce {
   20% {
     transform: translateY(-6px);
@@ -845,6 +855,7 @@ a:hover {
 @media (prefers-reduced-motion: reduce) {
   .brand-link-intro,
   .brand-link:hover,
+  .brand-bounce,
   .brand-window img,
   .brand-puzzle span {
     animation: none !important;

@@ -53,6 +53,17 @@ defmodule Minions.Agents.SkillDefinitionTest do
     assert {:ok, %{sample_prompts: [^prompt]}} = create(%{sample_prompts: [prompt]})
   end
 
+  test "saves a skill with no command when its template is the prompt" do
+    assert {:ok, %{skill: ""}} = create(%{skill: "", template: "Review {{branch}}."})
+
+    assert {:ok, %{skill: ""}} =
+             Ash.create(SkillDefinition, %{key: "other", label: "Other", template: "Go."})
+  end
+
+  test "rejects a skill with neither a command nor a template" do
+    assert {:error, %Ash.Error.Invalid{}} = create(%{skill: "", template: "  "})
+  end
+
   test "rejects definitions whose fields and template disagree" do
     for attrs <- [
           %{template: "{{nope}}"},

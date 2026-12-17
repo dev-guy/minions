@@ -13,6 +13,7 @@ defmodule Minions.Agents.SkillDefinitionValidation do
          :ok <- harnesses(Ash.Changeset.get_attribute(changeset, :harnesses) || []),
          :ok <- unique_names(fields),
          :ok <- each(fields, &field(&1, fields)),
+         :ok <- prompt(Ash.Changeset.get_attribute(changeset, :skill), template),
          :ok <- template(template, Enum.map(fields, & &1.name)),
          :ok <- each(prompts, &sample_prompt/1) do
       :ok
@@ -26,6 +27,15 @@ defmodule Minions.Agents.SkillDefinitionValidation do
     do: {:error, :key, "#{key} is reserved for a built-in action."}
 
   defp key(_), do: :ok
+
+  # With no skill command the template is the whole prompt, so it can't be blank.
+  defp prompt(skill, template) when skill in [nil, ""] do
+    if String.trim(template) == "",
+      do: {:error, :template, "Enter a skill command, a template, or both."},
+      else: :ok
+  end
+
+  defp prompt(_, _), do: :ok
 
   defp harnesses(keys) do
     case Enum.find(keys, &is_nil(Minions.Agents.Harnesses.get(&1))) do

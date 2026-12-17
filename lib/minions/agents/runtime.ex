@@ -759,13 +759,17 @@ defmodule Minions.Agents.Runtime do
     )
   end
 
-  @doc "The skill command and the arguments its template rendered when the run started."
+  @doc """
+  The skill command and the arguments its template rendered when the run started.
+  A skill with no command sends the rendered template alone, as a prompt.
+  """
   def skill_invocation(run), do: skill_invocation(run, Minions.Agents.Harnesses.get!(run.agent))
 
   def skill_invocation(%{skill: skill, inputs: inputs}, harness) do
-    case Map.get(inputs, "arguments") || Map.get(inputs, :arguments) || "" do
-      "" -> harness.skill_prefix <> skill
-      arguments -> harness.skill_prefix <> skill <> " " <> arguments
+    case {skill, Map.get(inputs, "arguments") || Map.get(inputs, :arguments) || ""} do
+      {"", arguments} -> arguments
+      {skill, ""} -> harness.skill_prefix <> skill
+      {skill, arguments} -> harness.skill_prefix <> skill <> " " <> arguments
     end
   end
 end

@@ -142,6 +142,16 @@ const blankField = (index: number): FieldDraft => ({
   placeholder: "",
 });
 
+// A key from a skill's name: lowercase snake_case that starts with a letter and
+// fits the server's key pattern.
+export const keyFromName = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^[^a-z]+/, "")
+    .slice(0, 40)
+    .replace(/_+$/, "");
+
 const orNull = (text: string) => (text.trim() === "" ? null : text);
 const numberOrNull = (text: string) =>
   text.trim() === "" ? null : Number(text);
@@ -604,7 +614,7 @@ export function SkillSettings() {
                         }
                       />
                       <strong>{skill.label}</strong>
-                      <code>${skill.skill}</code>
+                      <code>{skill.skill ? `$${skill.skill}` : "Prompt"}</code>
                       <small className="muted">
                         {skill.fields.length === 1
                           ? "1 field"
@@ -717,6 +727,10 @@ function SkillEditor({
   onSaved: () => Promise<void>;
 }) {
   const [draft, setDraft] = useState(initial);
+  // A new skill's key follows its name until the key is edited by hand.
+  const [keyEdited, setKeyEdited] = useState(
+    Boolean(initial.id || initial.key),
+  );
   const harnesses = useHarnesses();
   // Harnesses that run skills; a skill may run on any of them.
   const skillHarnesses = (harnesses.data ?? []).filter(
@@ -784,7 +798,14 @@ function SkillEditor({
               required
               maxLength={80}
               value={draft.label}
-              onChange={(e) => set("label", e.target.value)}
+              onChange={(e) => {
+                const label = e.target.value;
+                setDraft((previous) => ({
+                  ...previous,
+                  label,
+                  key: keyEdited ? previous.key : keyFromName(label),
+                }));
+              }}
               placeholder="Reviews & feedback"
             />
           </label>
@@ -795,19 +816,22 @@ function SkillEditor({
               required
               pattern="[a-z][a-z0-9_\-]{0,39}"
               value={draft.key}
-              onChange={(e) => set("key", e.target.value)}
+              onChange={(e) => {
+                setKeyEdited(true);
+                set("key", e.target.value);
+              }}
               placeholder="review_pr"
             />
             <small>
-              Names this skill's model settings. Lowercase letters, digits,
-              dashes and underscores; starts with a letter.
+              Filled in from the name. Names this skill's model settings and
+              matches it on import. Lowercase letters, digits, dashes and
+              underscores; starts with a letter.
             </small>
           </label>
           <label htmlFor={`${id}-skill`}>
-            Skill command
+            Skill command <small>Optional</small>
             <input
               id={`${id}-skill`}
-              required
               value={draft.skill}
               onChange={(e) => set("skill", e.target.value)}
               placeholder="my-plugin:review-pr"
@@ -816,7 +840,7 @@ function SkillEditor({
               {skillHarnesses
                 .map((h) => `${h.label} receives ${h.skillPrefix}command`)
                 .join("; ")}
-              .
+              . Leave it empty to send only the template, as a prompt.
             </small>
           </label>
           <fieldset id={`${id}-harnesses`} className="skill-harnesses">
@@ -1194,7 +1218,7 @@ function SkillEditor({
         </fieldset>
 
         <label htmlFor={`${id}-template`}>
-          Arguments template
+          {draft.skill.trim() ? "Arguments template" : "Prompt template"}
           <textarea
             id={`${id}-template`}
             rows={4}
@@ -1206,12 +1230,14 @@ function SkillEditor({
             onChange={(e) => set("template", e.target.value)}
           />
           <small>
-            Sent after the skill command. {"{{name}}"} inserts a value,{" "}
-            {"{{name|filter}}"} transforms it first ({templateFilters}; chain
-            them as {"{{release.latest.tag|bump_patch}}"}), and{" "}
-            {"{{#name}}…{{/name}}"} or {"{{^name}}…{{/name}}"} keep text only
-            when a value is set or not. Field defaults can use workspace values
-            and filters too.
+            {draft.skill.trim()
+              ? "Sent after the skill command."
+              : "Sent as the prompt, since there is no skill command."}{" "}
+            {"{{name}}"} inserts a value, {"{{name|filter}}"} transforms it
+            first ({templateFilters}; chain them as{" "}
+            {"{{release.latest.tag|bump_patch}}"}), and {"{{#name}}…{{/name}}"}{" "}
+            or {"{{^name}}…{{/name}}"} keep text only when a value is set or
+            not. Field defaults can use workspace values and filters too.
           </small>
           <small>
             Fields:{" "}
