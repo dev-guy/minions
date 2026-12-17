@@ -148,13 +148,29 @@ function OwnIdleTimeout({
           {idleTimeoutWarning(value, limits.default_idle_minutes)}
         </span>
       </label>
-      <button
-        id="save-own-idle-timeout"
-        aria-busy={saving}
-        disabled={saving || value === saved}
-      >
-        {saving ? "Saving…" : "Save"}
-      </button>
+      <div className="settings-form-actions">
+        <button
+          id="revert-own-idle-timeout"
+          type="button"
+          className="secondary"
+          title="Revert to your saved idle timeout"
+          disabled={saving || value === saved}
+          onClick={() => {
+            setValue(saved);
+            setError("");
+            setNotice("");
+          }}
+        >
+          Revert
+        </button>
+        <button
+          id="save-own-idle-timeout"
+          aria-busy={saving}
+          disabled={saving || value === saved}
+        >
+          {saving ? "Saving…" : "Save"}
+        </button>
+      </div>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -221,6 +237,10 @@ export function SessionSettings({
             className="agent-form"
             key={JSON.stringify(settings.data)}
             onChange={() => {
+              setError("");
+              setNotice("");
+            }}
+            onReset={() => {
               setError("");
               setNotice("");
             }}
@@ -298,13 +318,24 @@ export function SessionSettings({
               </small>
             </div>
             {admin && (
-              <button
-                id="save-session-settings"
-                aria-busy={saving}
-                disabled={saving}
-              >
-                {saving ? "Saving…" : "Save sign-in settings"}
-              </button>
+              <div className="settings-form-actions">
+                <button
+                  id="revert-session-settings"
+                  type="reset"
+                  className="secondary"
+                  title="Revert to the saved limits"
+                  disabled={saving}
+                >
+                  Revert
+                </button>
+                <button
+                  id="save-session-settings"
+                  aria-busy={saving}
+                  disabled={saving}
+                >
+                  {saving ? "Saving…" : "Save sign-in settings"}
+                </button>
+              </div>
             )}
           </form>
         </>

@@ -58,11 +58,14 @@ export function RefreshIntervals({
   id,
   title,
   fields,
+  status,
   children,
 }: {
   id: string;
   title: string;
   fields: readonly RefreshField[];
+  // A line under the description, such as when the refresh last ran.
+  status?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const settings = useRefreshSettings();
@@ -82,6 +85,7 @@ export function RefreshIntervals({
     >
       <h2 id={`${id}-title`}>{title}</h2>
       <p className="muted">{children}</p>
+      {status}
       {settings.isPending ? (
         <p role="status">Loading refresh settings…</p>
       ) : settings.isError ? (
@@ -102,6 +106,10 @@ export function RefreshIntervals({
             .join(" ")}
           key={JSON.stringify(current)}
           onChange={() => {
+            setError("");
+            setNotice("");
+          }}
+          onReset={() => {
             setError("");
             setNotice("");
           }}
@@ -161,9 +169,20 @@ export function RefreshIntervals({
               </div>
             );
           })}
-          <button id={`${id}-save`} aria-busy={saving} disabled={saving}>
-            {saving ? "Saving…" : "Save"}
-          </button>
+          <div className="settings-form-actions">
+            <button
+              id={`${id}-revert`}
+              type="reset"
+              className="secondary"
+              title="Revert to the saved intervals"
+              disabled={saving}
+            >
+              Revert
+            </button>
+            <button id={`${id}-save`} aria-busy={saving} disabled={saving}>
+              {saving ? "Saving…" : "Save"}
+            </button>
+          </div>
         </form>
       )}
       {error && (

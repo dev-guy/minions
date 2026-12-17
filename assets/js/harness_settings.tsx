@@ -282,6 +282,23 @@ function HarnessRow({
           </span>
         )}
         <button
+          id={`${id}-revert`}
+          type="button"
+          className="secondary"
+          title={`Revert ${harness.label} to its saved settings`}
+          disabled={saving || !dirty}
+          onClick={() => {
+            setLabel(harness.label);
+            setExecutable(harness.executable);
+            setEnabled(harness.enabled);
+            setColor(harness.color);
+            setUsageCommand(harness.usageCommand);
+            setError("");
+          }}
+        >
+          Revert
+        </button>
+        <button
           id={`${id}-save`}
           type="submit"
           disabled={

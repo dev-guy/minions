@@ -59,6 +59,10 @@ export function TmuxSettings() {
             setError("");
             setNotice("");
           }}
+          onReset={() => {
+            setError("");
+            setNotice("");
+          }}
           onSubmit={async (event) => {
             event.preventDefault();
             const values = new FormData(event.currentTarget);
@@ -91,10 +95,7 @@ export function TmuxSettings() {
             }
           }}
         >
-          <label
-            className="tmux-checkbox-setting"
-            htmlFor="tmux-application-escape"
-          >
+          <label className="checkbox-setting" htmlFor="tmux-application-escape">
             <input
               id="tmux-application-escape"
               name="application_escape"
@@ -149,7 +150,7 @@ export function TmuxSettings() {
               Default: 20,000 lines. Set to 0 to disable scrollback.
             </small>
           </div>
-          <label className="tmux-checkbox-setting" htmlFor="tmux-scrollbars">
+          <label className="checkbox-setting" htmlFor="tmux-scrollbars">
             <input
               id="tmux-scrollbars"
               name="scrollbars"
@@ -162,9 +163,24 @@ export function TmuxSettings() {
               <small>Default: on. Shows a scrollbar beside each pane.</small>
             </span>
           </label>
-          <button id="save-tmux-settings" aria-busy={saving} disabled={saving}>
-            {saving ? "Saving…" : "Save"}
-          </button>
+          <div className="settings-form-actions">
+            <button
+              id="revert-tmux-settings"
+              type="reset"
+              className="secondary"
+              title="Revert to the saved tmux settings"
+              disabled={saving}
+            >
+              Revert
+            </button>
+            <button
+              id="save-tmux-settings"
+              aria-busy={saving}
+              disabled={saving}
+            >
+              {saving ? "Saving…" : "Save"}
+            </button>
+          </div>
         </form>
       )}
       {error && (

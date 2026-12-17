@@ -96,8 +96,12 @@ export function RepositoryIdentities({
   if (!repositories.length) return null;
 
   return (
-    <div className="repository-identities">
-      <h3>Repository identities</h3>
+    <section
+      id="settings-repository-identities"
+      className="panel integration-card repository-identities"
+      aria-labelledby="repository-identities-title"
+    >
+      <h2 id="repository-identities-title">Repository identities</h2>
       <p className="muted">
         The gh account that acts for each repository's work items, checkouts and
         agents. A work item can choose its own.
@@ -114,6 +118,6 @@ export function RepositoryIdentities({
             fallback={`gh's active account${active ? ` (${active})` : ""}`}
           />
         ))}
-    </div>
+    </section>
   );
 }

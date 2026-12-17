@@ -24,8 +24,11 @@ const MAX_DELAY_MS = 30_000;
 // show an X-ray silhouette, ripple, shimmer, stand in a police line-up, or appear from behind
 // stage curtains. data-animation clears when the moving copy stops.
 // A click on the minion plays an animation instead of following the surrounding link.
-// Returns a cleanup function.
-export function animateBrandMark(mark: HTMLElement): () => void {
+// With auto false only clicks play them. Returns a cleanup function.
+export function animateBrandMark(
+  mark: HTMLElement,
+  { auto = true }: { auto?: boolean } = {},
+): () => void {
   const moving = mark.querySelector(".brand-window img");
   let timer: number | undefined;
   let bag: (typeof ANIMATIONS)[number][] = [];
@@ -50,6 +53,7 @@ export function animateBrandMark(mark: HTMLElement): () => void {
     mark.dataset.animation = mark.dataset.lastAnimation = animation;
   };
   const schedule = () => {
+    if (!auto) return;
     timer = window.setTimeout(
       play,
       MIN_DELAY_MS + Math.random() * (MAX_DELAY_MS - MIN_DELAY_MS),

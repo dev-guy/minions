@@ -24,7 +24,7 @@ const added = [
   "curtain",
 ];
 
-function setup(t, reduce) {
+function setup(t, reduce, options) {
   const moving = new EventTarget();
   const mark = Object.assign(new EventTarget(), {
     dataset: {},
@@ -49,7 +49,7 @@ function setup(t, reduce) {
       },
     },
   });
-  const cleanup = animateBrandMark(mark);
+  const cleanup = animateBrandMark(mark, options);
   t.after(() => {
     cleanup();
     if (before) Object.defineProperty(globalThis, "window", before);
@@ -107,4 +107,14 @@ test("reduced motion suppresses motion on click and on the timer", (t) => {
   assert.deepEqual(mark.dataset, {});
   mark.dispatchEvent(new Event("click", { cancelable: true }));
   assert.deepEqual(mark.dataset, {});
+});
+
+test("with auto off the logo animates only when clicked", (t) => {
+  const { mark, moving, timers } = setup(t, false, { auto: false });
+  assert.equal(timers.size, 0);
+  mark.dispatchEvent(new Event("click", { cancelable: true }));
+  assert.ok(mark.dataset.animation);
+  moving.dispatchEvent(new Event("animationend"));
+  assert.equal(mark.dataset.animation, undefined);
+  assert.equal(timers.size, 0);
 });

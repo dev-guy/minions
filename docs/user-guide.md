@@ -167,7 +167,9 @@ PRs are welcome.
 - **Documents** holds shared rich-text notes.
 - **Settings** connects Linear, Jira Cloud, GitHub, the terminal and tmux, turns harnesses
   on and off, shows how much of each harness's plan is left, and defines the
-  skills, models and prompts your agents use.
+  skills, models and prompts your agents use. **Settings → General** turns
+  **Minion animations** on or off for everyone (on by default). Off, the sidebar
+  logo animates only when clicked; the sign-in page's always animates.
 
 ### A quick tour
 
@@ -1053,7 +1055,7 @@ applies to everyone using the installation:
   active and while idle, and full checkout scans.
 - **Settings → Tickets → Tracked ticket refresh:** incomplete tracked tickets,
   whichever ticket system they come from.
-- **Settings → GitHub → GitHub refresh:** pull request, review and merge checks.
+- **Settings → GitHub → Refresh:** pull request, review and merge checks.
 - **Settings → Harnesses → Usage checks:** each harness's usage.
 
 Background refreshes run only while someone has used minions in the last five

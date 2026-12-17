@@ -217,15 +217,6 @@ export function TerminalSettings({
           </label>
           <div className="terminal-settings-actions">
             <button
-              id={`${idPrefix}-save-settings`}
-              title="Save terminal settings"
-              type="submit"
-              aria-busy={saving}
-              disabled={saving}
-            >
-              {saving ? "Saving…" : "Save"}
-            </button>
-            <button
               id={`${idPrefix}-revert-settings`}
               title="Revert to saved terminal settings"
               type="reset"
@@ -234,6 +225,15 @@ export function TerminalSettings({
               disabled={saving}
             >
               Revert
+            </button>
+            <button
+              id={`${idPrefix}-save-settings`}
+              title="Save terminal settings"
+              type="submit"
+              aria-busy={saving}
+              disabled={saving}
+            >
+              {saving ? "Saving…" : "Save"}
             </button>
           </div>
         </form>

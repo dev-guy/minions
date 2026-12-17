@@ -146,12 +146,14 @@ function PrAssessmentEditor({
         </p>
         <div className="actions">
           <button
-            id="save-pr-assessment"
-            type="submit"
-            aria-busy={saving}
-            disabled={saving || invalid || prompt === saved}
+            id="restore-default-pr-assessment"
+            type="button"
+            className="secondary"
+            disabled={saving || prompt.trim() === defaultPrompt.trim()}
+            title="Load the built-in prompt into the editor; Save keeps it"
+            onClick={() => editor.current?.setText(defaultPrompt.trim())}
           >
-            {saving ? "Saving…" : "Save"}
+            Restore default
           </button>
           <button
             id="revert-pr-assessment"
@@ -164,14 +166,12 @@ function PrAssessmentEditor({
             Revert
           </button>
           <button
-            id="restore-default-pr-assessment"
-            type="button"
-            className="secondary"
-            disabled={saving || prompt.trim() === defaultPrompt.trim()}
-            title="Load the built-in prompt into the editor; Save keeps it"
-            onClick={() => editor.current?.setText(defaultPrompt.trim())}
+            id="save-pr-assessment"
+            type="submit"
+            aria-busy={saving}
+            disabled={saving || invalid || prompt === saved}
           >
-            Restore default
+            {saving ? "Saving…" : "Save"}
           </button>
         </div>
         {invalid && (
@@ -283,14 +283,6 @@ function PromptEditor({
         </p>
         <div className="actions">
           <button
-            id="save-codex-prompt"
-            type="submit"
-            aria-busy={saving}
-            disabled={saving || invalid || prompt === saved}
-          >
-            {saving ? "Saving…" : "Save"}
-          </button>
-          <button
             id="revert-codex-prompt"
             type="button"
             className="secondary"
@@ -299,6 +291,14 @@ function PromptEditor({
             onClick={() => editor.current?.setText(saved)}
           >
             Revert
+          </button>
+          <button
+            id="save-codex-prompt"
+            type="submit"
+            aria-busy={saving}
+            disabled={saving || invalid || prompt === saved}
+          >
+            {saving ? "Saving…" : "Save"}
           </button>
         </div>
         {invalid && (

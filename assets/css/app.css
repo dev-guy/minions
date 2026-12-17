@@ -146,20 +146,17 @@
   color-scheme: light;
 }
 
-.tmux-checkbox-setting {
+.checkbox-setting {
   display: flex;
   align-items: flex-start;
   gap: 0.6rem;
 }
 
-.tmux-checkbox-setting > input {
-  width: 1rem;
-  height: 1rem;
+.checkbox-setting > input {
   margin-top: 0.2rem;
-  accent-color: #12765e;
 }
 
-.tmux-checkbox-setting > span {
+.checkbox-setting > span {
   display: grid;
   gap: 0.25rem;
 }
