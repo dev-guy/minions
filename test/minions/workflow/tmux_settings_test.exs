@@ -81,6 +81,26 @@ defmodule Minions.TmuxSettingsTest do
              "copy-selection-no-clear"
            ])
 
+    # Search prompts stay out of the pane (no -P) so the mouse still selects.
+    assert slice?(argv, [
+             "bind-key",
+             "-T",
+             "copy-mode",
+             "C-r",
+             "command-prompt",
+             "-i",
+             "-I",
+             "\#{pane_search_string}",
+             "-T",
+             "search",
+             "-p",
+             "(search up)",
+             ~s(send-keys -X search-backward-incremental -- "%%")
+           ])
+
+    for {table, key} <- [{"copy-mode", "C-s"}, {"copy-mode-vi", "/"}, {"copy-mode-vi", "?"}],
+        do: assert(slice?(argv, ["bind-key", "-T", table, key, "command-prompt"]))
+
     argv = Runtime.attach_argv("session", %{on | application_escape: false, scrollbars: false})
     assert slice?(argv, ["terminal-features[9]", "xterm*:RGB:hyperlinks:sync"])
     assert slice?(argv, ["session", "pane-scrollbars", "off"])

@@ -106,11 +106,19 @@ export function NewSessionMenu({
             : "secondary terminal-icon-button"
         }
         aria-label="New session"
-        data-tooltip="New session"
+        data-tooltip="New session (double-click for a shell)"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? `new-session-menu-${id}` : undefined}
         onClick={() => setOpen(!open)}
+        // A double-click skips the menu and starts a shell. Its two clicks
+        // have already opened and closed the menu.
+        onDoubleClick={() => {
+          const shell = types.find((type) => type.id === "shell");
+          if (!shell || shell.disabledReason) return;
+          close(false);
+          onSelect("shell");
+        }}
       >
         <svg
           width="18"

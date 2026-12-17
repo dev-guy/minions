@@ -509,6 +509,11 @@ pane menu (hold the button, move to an item, release). Alt+right-click always
 opens the menu. It offers split, zoom, float, copy line and more; **Kill** and
 **Respawn** act immediately, without asking.
 
+**Searching scrollback.** After scrolling up, **Ctrl-R** searches up and
+**Ctrl-S** searches down (**?** and **/** with vi keys). The search prompt sits
+on the bottom line, and you can still drag to select and copy text while it's
+open. **Enter** keeps the match; **Esc** closes the prompt.
+
 **Dropping files** on a terminal you control pastes their paths at the prompt,
 quoted for the shell, instead of the browser opening them. A dashed outline
 shows where to drop.
@@ -1100,6 +1105,10 @@ background. Saving one tab's intervals leaves the others as they were.
   Reopen the checkout to reattach. Use **Stop session** to end one. See
   [How minions uses tmux](#how-minions-uses-tmux) for fullscreen mode, scrollback
   and the right-click menu.
+- **Double-click + for a shell.** In a checkout's session tabs, clicking **+**
+  opens the **New session** menu; double-clicking it starts a shell straight
+  away, like **Shell** in that menu or its keyboard shortcut (Shift-Cmd-S on a
+  Mac, Ctrl-Shift-S elsewhere).
 - **Use Refresh on a row** to recheck one checkout's Git state and pull request
   right away instead of waiting for the next sync.
 - **Sort by several columns** with Shift-click on the column headers.
