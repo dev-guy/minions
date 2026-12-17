@@ -1,3 +1,4 @@
+import { NumberStepper } from "./number_stepper";
 import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { headers, rpc, unwrap } from "./api";
@@ -255,12 +256,15 @@ export function SessionSettings({
               }
             }}
           >
-            <label htmlFor="session-default-idle">
-              Default idle timeout (minutes)
-              <input
+            <div className="number-stepper-field">
+              <label htmlFor="session-default-idle">
+                Default idle timeout (minutes)
+              </label>
+              <NumberStepper
                 id="session-default-idle"
                 name="default_idle_minutes"
-                type="number"
+                stepLabel="default idle timeout"
+                aria-describedby="session-default-idle-hint"
                 required
                 min={5}
                 max={1440}
@@ -268,16 +272,19 @@ export function SessionSettings({
                 defaultValue={settings.data.default_idle_minutes}
                 disabled={locked}
               />
-              <small>
+              <small id="session-default-idle-hint">
                 Default: 30. Applies to users who haven't chosen their own.
               </small>
-            </label>
-            <label htmlFor="session-max-idle">
-              Maximum idle timeout (minutes)
-              <input
+            </div>
+            <div className="number-stepper-field">
+              <label htmlFor="session-max-idle">
+                Maximum idle timeout (minutes)
+              </label>
+              <NumberStepper
                 id="session-max-idle"
                 name="max_idle_minutes"
-                type="number"
+                stepLabel="maximum idle timeout"
+                aria-describedby="session-max-idle-hint"
                 required
                 min={5}
                 max={1440}
@@ -285,11 +292,11 @@ export function SessionSettings({
                 defaultValue={settings.data.max_idle_minutes}
                 disabled={locked}
               />
-              <small>
+              <small id="session-max-idle-hint">
                 Default: 120. The longest limit any user can choose. Lowering it
                 also shortens existing longer choices.
               </small>
-            </label>
+            </div>
             {admin && (
               <button
                 id="save-session-settings"

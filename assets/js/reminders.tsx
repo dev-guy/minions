@@ -1,3 +1,4 @@
+import { NumberStepper } from "./number_stepper";
 import React, { useEffect, useRef, useState } from "react";
 import { IconButton } from "./icon_button";
 import { useTopBarPopup } from "./top_bar_popups";
@@ -104,9 +105,9 @@ function DurationInput({
 }) {
   return (
     <span className="reminder-duration">
-      <input
+      <NumberStepper
         id={id}
-        type="number"
+        stepLabel={`${label} amount`}
         min={1}
         max={9999}
         step={1}

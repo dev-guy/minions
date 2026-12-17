@@ -1,3 +1,4 @@
+import { NumberStepper } from "./number_stepper";
 import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { headers, rpc, unwrap } from "./api";
@@ -93,12 +94,13 @@ export function InboxSettings() {
               ["purge_interval_hours", "Run the purge every (hours)", 1, 168],
             ] as const
           ).map(([name, label, min, max]) => (
-            <label key={name} htmlFor={`inbox-${name}`}>
-              {label}
-              <input
+            <div key={name} className="number-stepper-field">
+              <label htmlFor={`inbox-${name}`}>{label}</label>
+              <NumberStepper
                 id={`inbox-${name}`}
                 name={name}
-                type="number"
+                stepLabel={label}
+                aria-describedby={`inbox-${name}-hint`}
                 required
                 min={min}
                 max={max}
@@ -106,10 +108,10 @@ export function InboxSettings() {
                 defaultValue={settings.data[name]}
                 disabled={saving}
               />
-              <small>
+              <small id={`inbox-${name}-hint`}>
                 {min}–{max.toLocaleString()}
               </small>
-            </label>
+            </div>
           ))}
           <button id="save-inbox-settings" aria-busy={saving} disabled={saving}>
             {saving ? "Saving…" : "Save"}

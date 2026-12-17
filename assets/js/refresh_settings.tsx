@@ -1,3 +1,4 @@
+import { NumberStepper } from "./number_stepper";
 import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { headers, rpc, unwrap } from "./api";
@@ -140,12 +141,13 @@ export function RefreshIntervals({
           {fields.map((name) => {
             const [label, min, max] = FIELDS[name];
             return (
-              <label key={name} htmlFor={`${id}-${name}`}>
-                {label}
-                <input
+              <div key={name} className="number-stepper-field">
+                <label htmlFor={`${id}-${name}`}>{label}</label>
+                <NumberStepper
                   id={`${id}-${name}`}
                   name={name}
-                  type="number"
+                  stepLabel={label}
+                  aria-describedby={`${id}-${name}-hint`}
                   required
                   min={min}
                   max={max}
@@ -153,10 +155,10 @@ export function RefreshIntervals({
                   defaultValue={settings.data[name]}
                   disabled={saving}
                 />
-                <small>
+                <small id={`${id}-${name}-hint`}>
                   {min}–{max.toLocaleString()}
                 </small>
-              </label>
+              </div>
             );
           })}
           <button id={`${id}-save`} aria-busy={saving} disabled={saving}>

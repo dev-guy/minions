@@ -1,3 +1,4 @@
+import { NumberStepper } from "./number_stepper";
 import React, { useRef, useState } from "react";
 import { useHarnesses } from "./harnesses";
 import { IconButton } from "./icon_button";
@@ -1021,30 +1022,30 @@ function SkillEditor({
                 <div className="skill-editor-grid">
                   {field.kind === "integer" && (
                     <>
-                      <label htmlFor={`${fid}-min`}>
-                        Minimum
-                        <input
+                      <div className="number-stepper-field">
+                        <label htmlFor={`${fid}-min`}>Minimum</label>
+                        <NumberStepper
                           id={`${fid}-min`}
-                          type="number"
+                          stepLabel="minimum"
                           step={1}
                           value={field.min}
                           onChange={(e) =>
                             setField(index, { min: e.target.value })
                           }
                         />
-                      </label>
-                      <label htmlFor={`${fid}-max`}>
-                        Maximum
-                        <input
+                      </div>
+                      <div className="number-stepper-field">
+                        <label htmlFor={`${fid}-max`}>Maximum</label>
+                        <NumberStepper
                           id={`${fid}-max`}
-                          type="number"
+                          stepLabel="maximum"
                           step={1}
                           value={field.max}
                           onChange={(e) =>
                             setField(index, { max: e.target.value })
                           }
                         />
-                      </label>
+                      </div>
                     </>
                   )}
                   {(field.kind === "text" || field.kind === "pattern") && (
