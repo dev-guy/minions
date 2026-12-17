@@ -94,6 +94,7 @@ import {
 import { TerminalSettings } from "./terminal_settings";
 import { RefreshIntervals, useRefreshSettings } from "./refresh_settings";
 import { InboxSettings } from "./inbox_settings";
+import { GeneralSettings, useGeneralSettings } from "./general_settings";
 import { AgentProfileSettings } from "./agent_profiles";
 import { HarnessSettings } from "./harness_settings";
 import { ReviewCheckAgent } from "./review_check_agent";
@@ -2322,17 +2323,18 @@ function CheckoutJumpBar({
 
 const settingsTabs = [
   { id: "guide", label: "User guide" },
+  { id: "general", label: "General" },
   { id: "roots", label: "Directories" },
-  { id: "tickets", label: "Tickets" },
   { id: "git", label: "GitHub" },
-  { id: "terminal", label: "Terminal" },
-  { id: "tmux", label: "tmux" },
-  { id: "session", label: "Sign-in" },
   { id: "harnesses", label: "Harnesses" },
-  { id: "skills", label: "Skills" },
+  { id: "inbox", label: "Inbox" },
   { id: "models", label: "Models" },
   { id: "prompt", label: "Prompts" },
-  { id: "inbox", label: "Inbox" },
+  { id: "session", label: "Sign-in" },
+  { id: "skills", label: "Skills" },
+  { id: "terminal", label: "Terminal" },
+  { id: "tickets", label: "Tickets" },
+  { id: "tmux", label: "tmux" },
 ] as const;
 type SettingsTab = (typeof settingsTabs)[number]["id"];
 const SETTINGS_TAB_IDS = settingsTabs.map((tab) => tab.id);
@@ -2354,6 +2356,7 @@ function App() {
   const cache = useQueryClient();
   // The wordmark bounces once when the app starts.
   const [brandIntro, setBrandIntro] = useState(true);
+  const generalSettings = useGeneralSettings();
   const skills = useSkillDefinitions();
   const topbarRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -2549,6 +2552,7 @@ function App() {
       checkout: useStoredFilter("minions.pull-requests-filter.checkout"),
       git: useStoredFilter("minions.pull-requests-filter.git"),
       status: useStoredFilter("minions.pull-requests-filter.status"),
+      reservation: useStoredFilter("minions.pull-requests-filter.reservation"),
     },
     here.visit,
   );
@@ -2568,6 +2572,8 @@ function App() {
     pullRequestsFilters.filters.git;
   const [pullRequestsStatusFilter, setPullRequestsStatusFilter] =
     pullRequestsFilters.filters.status;
+  const [pullRequestsReservationFilter, setPullRequestsReservationFilter] =
+    pullRequestsFilters.filters.reservation;
   const [pullRequestSorts, setPullRequestSorts] = useState<
     ColumnSort<PullRequestSortKey>[]
   >([{ key: "number", descending: true }]);
@@ -3096,6 +3102,7 @@ function App() {
     pullRequestsRepositoryFilter,
     pullRequestsGitFilter,
     pullRequestsStatusFilter,
+    pullRequestsReservationFilter,
   ];
   useEffect(() => {
     if (view !== "pullRequests" || !pullRequestTarget || !d) return;
@@ -3863,6 +3870,11 @@ function App() {
     // A saved value that is no longer a choice is ignored.
     const gitFilter = knownGitFilter(pullRequestsGitFilter);
     const prStatusFilter = knownPrStatusFilter(pullRequestsStatusFilter);
+    const reservationFilter = ["reserved", "unreserved"].includes(
+      pullRequestsReservationFilter,
+    )
+      ? pullRequestsReservationFilter
+      : "";
     const repositoryNames = [
       ...new Set(rows.flatMap((row) => row.values.repository || [])),
     ].sort((a, b) => a.localeCompare(b));
@@ -3905,6 +3917,11 @@ function App() {
       .filter((row) => matchesGitFilter(row.dir, gitFilter))
       .filter((row) =>
         matchesPrStatusFilter(row.dir, row.values.status, prStatusFilter),
+      )
+      .filter(
+        (row) =>
+          !reservationFilter ||
+          !!row.item === (reservationFilter === "reserved"),
       )
       .sort(
         (a, b) =>
@@ -3956,7 +3973,8 @@ function App() {
       branchFilter ||
       repositoryFilter ||
       gitFilter ||
-      prStatusFilter
+      prStatusFilter ||
+      reservationFilter
     );
     return (
       <section className="panel checkout-panel pull-requests-panel">
@@ -3982,6 +4000,7 @@ function App() {
                   repositoryFilter,
                   gitFilter,
                   prStatusFilter,
+                  reservationFilter,
                 ].filter(Boolean).length
               }
               clearLabel="Clear filters"
@@ -3994,6 +4013,7 @@ function App() {
                 setPullRequestsRepositoryFilter("");
                 setPullRequestsGitFilter("");
                 setPullRequestsStatusFilter("");
+                setPullRequestsReservationFilter("");
               }}
             />
           </div>
@@ -4046,6 +4066,25 @@ function App() {
                 value: name,
                 label: name,
               }))}
+            />
+            <WorkspaceChoiceFilter
+              idPrefix="pull-requests"
+              field="reservation"
+              label="Reservation"
+              value={reservationFilter}
+              onChange={setPullRequestsReservationFilter}
+              options={[
+                {
+                  value: "reserved",
+                  label: "Reserved",
+                  title: "Show pull requests whose checkout is reserved",
+                },
+                {
+                  value: "unreserved",
+                  label: "Unreserved",
+                  title: "Show pull requests whose checkout isn't reserved",
+                },
+              ]}
             />
             <WorkspaceChoiceFilter
               idPrefix="pull-requests"
@@ -4103,9 +4142,9 @@ function App() {
                   <th className="checkout-actions-cell">Actions</th>
                   {sortHeader("number", "Pull request")}
                   {sortHeader("title", "Title")}
+                  {sortHeader("ticket", "Tickets")}
                   {sortHeader("checkout", "Checkout")}
                   <th>Checkout notes</th>
-                  {sortHeader("ticket", "Tickets")}
                   {sortHeader("branch", "Branch")}
                   {sortHeader("gitStatus", "Git status")}
                   {sortHeader("status", "Status")}
@@ -4175,6 +4214,21 @@ function App() {
                         {row.title || <span className="muted">—</span>}
                       </td>
                       <td>
+                        {row.tickets.length ? (
+                          <div className="stack-tight">
+                            {row.tickets.map((ticket) => (
+                              <TicketLink
+                                key={ticket.id}
+                                ticket={ticket}
+                                icon
+                              />
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
+                      </td>
+                      <td>
                         <span className="external-link-actions">
                           <a
                             id={`pull-request-checkout-${row.dir.id}`}
@@ -4203,21 +4257,6 @@ function App() {
                           comment={row.dir.comment}
                           wrap
                         />
-                      </td>
-                      <td>
-                        {row.tickets.length ? (
-                          <div className="stack-tight">
-                            {row.tickets.map((ticket) => (
-                              <TicketLink
-                                key={ticket.id}
-                                ticket={ticket}
-                                icon
-                              />
-                            ))}
-                          </div>
-                        ) : (
-                          <span className="muted">—</span>
-                        )}
                       </td>
                       <td>
                         {row.dir.repositoryId && row.dir.branch ? (
@@ -5675,7 +5714,7 @@ function App() {
                       </td>
                     ),
                     pr: (
-                      <td className="review-check-cell">
+                      <td className="review-check-cell pull-request-cell">
                         <div className="stack-tight">
                           {dir.prUrl ? (
                             <PullRequestLink href={dir.prUrl} icon>
@@ -6622,7 +6661,7 @@ function App() {
           >
             {appName}
           </a>
-          <BrandMark />
+          <BrandMark animate={generalSettings.animate_logo} />
         </div>
         <nav aria-label="Main navigation">
           {(
@@ -7867,7 +7906,6 @@ function App() {
                     hidden={settingsTab !== "harnesses"}
                     tabIndex={0}
                   >
-                    <HarnessSettings />
                     <RefreshIntervals
                       id="harness-usage-refresh"
                       title="Usage checks"
@@ -7876,9 +7914,10 @@ function App() {
                       Applies to everyone using this application. Each check
                       starts every enabled harness briefly to read its usage
                       command, such as <code>/usage</code>, and shows the result
-                      in its Usage box above. Checks run while someone is signed
+                      in its Usage box below. Checks run while someone is signed
                       in.
                     </RefreshIntervals>
+                    <HarnessSettings />
                   </div>
                   <div
                     id="settings-models-panel"
@@ -7929,6 +7968,16 @@ function App() {
                     />
                   </div>
                   <div
+                    id="settings-general-panel"
+                    className="settings-panel"
+                    role="tabpanel"
+                    aria-labelledby="settings-general-tab"
+                    hidden={settingsTab !== "general"}
+                    tabIndex={0}
+                  >
+                    <GeneralSettings />
+                  </div>
+                  <div
                     id="settings-inbox-panel"
                     className="settings-panel"
                     role="tabpanel"
@@ -7973,7 +8022,7 @@ function App() {
                             >
                               <div className="section-heading">
                                 <h2>
-                                  {name === "linear" ? "Linear" : "GitHub"}
+                                  {name === "linear" ? "Linear" : "Connection"}
                                 </h2>
                                 <Badge
                                   tone={
@@ -7985,11 +8034,12 @@ function App() {
                                   {integration?.status || "Not connected"}
                                 </Badge>
                               </div>
-                              <p>
-                                {name === "linear"
-                                  ? "Search Linear on demand and choose tickets to track."
-                                  : "Observe PRs, review decisions, and merges using your existing gh login."}
-                              </p>
+                              {name === "linear" && (
+                                <p>
+                                  Search Linear on demand and choose tickets to
+                                  track.
+                                </p>
+                              )}
                               {name === "linear" && (
                                 <p className="muted">
                                   Choose a personal API key or OAuth. Active
@@ -8009,11 +8059,6 @@ function App() {
                                     ? `linear.app/${integration.workspace}`
                                     : "not set"}
                                 </p>
-                              )}
-                              {name !== "linear" && (
-                                <small>
-                                  Last sync: {date(integration?.syncedAt)}
-                                </small>
                               )}
                               {integration?.error && (
                                 <p className="error">{integration.error}</p>
@@ -8089,11 +8134,6 @@ function App() {
                                   </button>
                                 )}
                               </div>
-                              {name === "github" && (
-                                <RepositoryIdentities
-                                  repositories={d.repositories}
-                                />
-                              )}
                               {name === "github" && (
                                 <p className="footnote">
                                   If needed, run <code>gh auth login</code> in
@@ -8235,8 +8275,33 @@ function App() {
                             />
                           </section>
                         )}
+                        {name === "github" && (
+                          <RefreshIntervals
+                            id="github-refresh"
+                            title="Refresh"
+                            fields={["github_minutes"]}
+                            status={
+                              <small id="github-last-sync" className="muted">
+                                Last sync:{" "}
+                                {date(
+                                  d.integrations.find(
+                                    (i) => i.name === "github",
+                                  )?.syncedAt,
+                                )}
+                              </small>
+                            }
+                          >
+                            Applies to everyone using this application. Pull
+                            request, review and merge checks run in the
+                            background while someone is signed in and use a new
+                            interval within a minute.
+                          </RefreshIntervals>
+                        )}
+                        {name === "github" && (
+                          <RepositoryIdentities repositories={d.repositories} />
+                        )}
                       </div>
-                      {tab === "tickets" ? (
+                      {tab === "tickets" && (
                         <RefreshIntervals
                           id="ticket-refresh"
                           title="Tracked ticket refresh"
@@ -8249,17 +8314,6 @@ function App() {
                           canceled. Refreshes run in the background while
                           someone is signed in and use a new interval within a
                           minute.
-                        </RefreshIntervals>
-                      ) : (
-                        <RefreshIntervals
-                          id="github-refresh"
-                          title="GitHub refresh"
-                          fields={["github_minutes"]}
-                        >
-                          Applies to everyone using this application. Pull
-                          request, review and merge checks run in the background
-                          while someone is signed in and use a new interval
-                          within a minute.
                         </RefreshIntervals>
                       )}
                     </div>

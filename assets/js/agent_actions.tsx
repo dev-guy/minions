@@ -582,20 +582,18 @@ export function AgentDialog({
               )}
               {choices.length > 1 && (
                 <div className="agent-review-mode agent-choice">
-                  {[...choices]
-                    .sort((a, b) => a.label.localeCompare(b.label))
-                    .map((choice) => (
-                      <label key={choice.key}>
-                        <input
-                          type="radio"
-                          id={`agent-${choice.key}-${formId}`}
-                          name={`agent-${formId}`}
-                          checked={agent === choice.key}
-                          onChange={() => chooseAgent(choice.key)}
-                        />{" "}
-                        {choice.label}
-                      </label>
-                    ))}
+                  {choices.map((choice) => (
+                    <label key={choice.key}>
+                      <input
+                        type="radio"
+                        id={`agent-${choice.key}-${formId}`}
+                        name={`agent-${formId}`}
+                        checked={agent === choice.key}
+                        onChange={() => chooseAgent(choice.key)}
+                      />{" "}
+                      {choice.label}
+                    </label>
+                  ))}
                 </div>
               )}
             </fieldset>

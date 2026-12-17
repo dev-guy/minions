@@ -3,11 +3,15 @@ import { animateBrandMark } from "./brand_mark_animation";
 
 // The sidebar minion. The box is baked into the image, so a copy clipped to the box's window
 // moves over a backdrop that hides the still minion beneath it.
-export function BrandMark() {
+// With animate false it animates only when clicked.
+export function BrandMark({ animate = true }: { animate?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(
-    () => (ref.current ? animateBrandMark(ref.current) : undefined),
-    [],
+    () =>
+      ref.current
+        ? animateBrandMark(ref.current, { auto: animate })
+        : undefined,
+    [animate],
   );
   return (
     <span className="brand-mark" ref={ref}>

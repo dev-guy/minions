@@ -2932,6 +2932,64 @@ export async function validateDisconnectJira(
 }
 
 
+export type InferGeneralSettingsResult = Record<string, any>;
+
+export type GeneralSettingsResult = | { success: true; data: InferGeneralSettingsResult; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Execute generic action on Commands
+ *
+ * @ashActionType :action
+ */
+export async function generalSettings(
+  config: {
+  tenant?: string;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<GeneralSettingsResult> {
+  const payload = {
+    action: "general_settings",
+    ...(config.tenant !== undefined && { tenant: config.tenant })
+  };
+
+  return executeActionRpcRequest<GeneralSettingsResult>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Execute generic action on Commands
+ *
+ * @ashActionType :action
+ * @validation true
+ */
+export async function validateGeneralSettings(
+  config: {
+  tenant?: string;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "general_settings",
+    ...(config.tenant !== undefined && { tenant: config.tenant })
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
 export type InferGithubAccountsResult = Record<string, any>;
 
 export type GithubAccountsResult = | { success: true; data: InferGithubAccountsResult; }
@@ -5992,6 +6050,72 @@ export async function validateUpdateCheckoutComment(
 ): Promise<ValidationResult> {
   const payload = {
     action: "update_checkout_comment",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
+export type UpdateGeneralSettingsInput = {
+  animateLogo: boolean;
+};
+
+export type InferUpdateGeneralSettingsResult = Record<string, any>;
+
+export type UpdateGeneralSettingsResult = | { success: true; data: InferUpdateGeneralSettingsResult; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Execute generic action on Commands
+ *
+ * @ashActionType :action
+ */
+export async function updateGeneralSettings(
+  config: {
+  tenant?: string;
+  input: UpdateGeneralSettingsInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<UpdateGeneralSettingsResult> {
+  const payload = {
+    action: "update_general_settings",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
+  };
+
+  return executeActionRpcRequest<UpdateGeneralSettingsResult>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Execute generic action on Commands
+ *
+ * @ashActionType :action
+ * @validation true
+ */
+export async function validateUpdateGeneralSettings(
+  config: {
+  tenant?: string;
+  input: UpdateGeneralSettingsInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "update_general_settings",
     ...(config.tenant !== undefined && { tenant: config.tenant }),
     input: config.input
   };

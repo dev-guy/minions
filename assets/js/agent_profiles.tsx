@@ -291,6 +291,20 @@ function ProfileForm({
       </div>
       <div className="agent-profile-actions">
         <button
+          id={`${formId}-revert`}
+          type="button"
+          className="secondary"
+          title="Revert to the saved model and effort"
+          disabled={saving || !dirty}
+          onClick={() => {
+            setModel(saved.model);
+            setEffort(saved.effort);
+            setError("");
+          }}
+        >
+          Revert
+        </button>
+        <button
           id={`${formId}-save`}
           type="submit"
           disabled={saving || !dirty || !model.trim()}

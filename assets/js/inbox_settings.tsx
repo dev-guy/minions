@@ -57,6 +57,10 @@ export function InboxSettings() {
             setError("");
             setNotice("");
           }}
+          onReset={() => {
+            setError("");
+            setNotice("");
+          }}
           onSubmit={async (event) => {
             event.preventDefault();
             const values = new FormData(event.currentTarget);
@@ -113,9 +117,24 @@ export function InboxSettings() {
               </small>
             </div>
           ))}
-          <button id="save-inbox-settings" aria-busy={saving} disabled={saving}>
-            {saving ? "Saving…" : "Save"}
-          </button>
+          <div className="settings-form-actions">
+            <button
+              id="revert-inbox-settings"
+              type="reset"
+              className="secondary"
+              title="Revert to the saved purging settings"
+              disabled={saving}
+            >
+              Revert
+            </button>
+            <button
+              id="save-inbox-settings"
+              aria-busy={saving}
+              disabled={saving}
+            >
+              {saving ? "Saving…" : "Save"}
+            </button>
+          </div>
         </form>
       )}
       {settings.data && (
