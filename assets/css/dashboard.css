@@ -2973,6 +2973,10 @@ html:has(.agent-overlay) {
   gap: 8px;
   font-weight: 600;
 }
+/* A checkbox sits to the left of its label, on the same line. */
+.agent-form > label:has(> input[type="checkbox"]) {
+  flex-direction: row;
+}
 .agent-form > label small {
   font-weight: 400;
   color: #61717d;
