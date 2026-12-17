@@ -25,7 +25,9 @@ import {
   TerminalSettings,
   type TerminalPreferences,
 } from "./terminal_settings";
-import { type Dashboard } from "./api";
+import { loadWorkspace, type Dashboard } from "./api";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ReserveExisting } from "./reserve_existing";
 import { EmbeddedTerminal } from "./embedded_terminal";
 import { WorkItemStatusSelect } from "./work_item_status";
 import { registerSessionPanel, showingSession } from "./session_panel";
@@ -111,6 +113,18 @@ export function WorkspaceTerminals({
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const cache = useQueryClient();
+  const [addingTicket, setAddingTicket] = useState(false);
+  // Shares the dashboard's workspace query, so a reservation made here
+  // reaches the parent's props too.
+  const workspace = useQuery({
+    queryKey: ["dashboard", "workspace"],
+    queryFn: loadWorkspace,
+    enabled: addingTicket,
+  });
+  const reservedItem = workItemId
+    ? workspace.data?.items.find((item) => item.id === workItemId)
+    : undefined;
   // Before the path names a session, the view is kept here.
   const [localView, setLocalView] = useState<TerminalView>("terminal");
   const here = useLocationPath();
@@ -314,6 +328,19 @@ export function WorkspaceTerminals({
 
   return (
     <>
+      {/* A reserved checkout waits for its work item before the dialog opens. */}
+      {addingTicket && (!workItemId || reservedItem) && (
+        <ReserveExisting
+          checkout={
+            workItemId
+              ? undefined
+              : { ...checkout, branch: checkout.branch ?? null }
+          }
+          workItem={reservedItem}
+          close={() => setAddingTicket(false)}
+          done={() => void cache.invalidateQueries({ queryKey: ["dashboard"] })}
+        />
+      )}
       {launchKind && (
         <AgentDialog
           workItemId={workItemId}
@@ -407,6 +434,21 @@ export function WorkspaceTerminals({
                       )}
                       ticket={agent ? agent.ticket || ticket : ticket}
                       prUrl={checkout.prUrl || agent?.prUrl}
+                      afterTicket={
+                        <IconButton
+                          id={`terminal-add-ticket-${checkout.id}`}
+                          icon="hero-plus"
+                          plain
+                          label={
+                            workItemId
+                              ? "Add a ticket to this checkout's work item"
+                              : "Reserve this checkout for a ticket"
+                          }
+                          tooltip="Add ticket"
+                          disabled={busy}
+                          onClick={() => setAddingTicket(true)}
+                        />
+                      }
                       trailing={
                         tmuxInfo && (
                           <span className="terminal-title-icons">

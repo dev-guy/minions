@@ -547,6 +547,7 @@ defmodule Minions.Workflow.Commands do
 
     action :add_workspace_checkout, :map do
       argument :path, :string, allow_nil?: false
+      argument :title, :string, constraints: [max_length: 120]
 
       run fn input, context ->
         Minions.Workflow.Actions.run(:add_workspace_checkout, input.arguments, context.actor)

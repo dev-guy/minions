@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Tree, type NodeRendererProps, type TreeApi } from "react-arborist";
+import { TicketLink } from "./ticket_link";
 import { rpc, headers, unwrap, type Dashboard, type Ticket } from "./api";
 
 type Folder = {
@@ -72,6 +73,10 @@ export function TicketWorkspace({
   const [children, setChildren] = useState<Record<string, Folder[]>>({});
   const [repositoryId, setRepositoryId] = useState("");
   const [folderName, setFolderName] = useState("");
+  // Add mode: the new checkout's name, the selected folder's name by default.
+  const [checkoutTitle, setCheckoutTitle] = useState(
+    initialPath.split("/").filter(Boolean).at(-1) ?? "",
+  );
   const [cloneName, setCloneName] = useState("");
   const [cloneNameEdited, setCloneNameEdited] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -80,7 +85,9 @@ export function TicketWorkspace({
   const [error, setError] = useState("");
   const [choices, setChoices] = useState<Choice[] | null>(null);
   const [choice, setChoice] = useState("");
-  // Ticket mode: a checkout id of the chosen repository, or "new" to clone.
+  // Ticket mode: reuse an existing checkout or clone a repository.
+  const [source, setSource] = useState<"" | "existing" | "clone">("");
+  // Ticket mode: the chosen checkout's id, or "new" while cloning.
   const [target, setTarget] = useState("");
   // The folder a ticket clone created, reused if a work item choice follows.
   const [createdPath, setCreatedPath] = useState("");
@@ -105,7 +112,7 @@ export function TicketWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const repositoryCheckouts = dashboard.checkouts
-    .filter((c) => c.repositoryId === repositoryId && !c.removedAt)
+    .filter((c) => !c.removedAt)
     .sort((a, b) => a.path.localeCompare(b.path));
   const reservationTicket = (checkoutId: string) => {
     const reservation = dashboard.reservations.find(
@@ -124,7 +131,22 @@ export function TicketWorkspace({
     if (!c.available) return c.error || "Unavailable";
     return null;
   };
-  const ticketCloning = !!ticket && target === "new";
+  // Free checkouts first, so the ones a ticket can take lead the list.
+  const listedCheckouts = [...repositoryCheckouts].sort(
+    (a, b) =>
+      Number(!!checkoutUnavailable(a)) - Number(!!checkoutUnavailable(b)),
+  );
+  const freeCount = listedCheckouts.filter(
+    (c) => !checkoutUnavailable(c),
+  ).length;
+  const ticketCloning = !!ticket && source === "clone";
+  const samePath = (a: string, b: string) =>
+    a.replace(/\/+$/, "") === b.replace(/\/+$/, "");
+  // Add mode refuses a folder that is already a checkout.
+  const existingCheckout =
+    mode === "add" && !ticket && path
+      ? dashboard.checkouts.find((c) => !c.removedAt && samePath(c.path, path))
+      : undefined;
   const adding = !ticket && mode === "add";
   const checkingOut = !ticket && mode === "checkout";
   // Cloning picks a parent folder, never an existing destination.
@@ -178,6 +200,7 @@ export function TicketWorkspace({
     if (busy || next === path) return;
     setPath(next);
     setError("");
+    setCheckoutTitle(next.split("/").filter(Boolean).at(-1) ?? "");
     if (!cloning && !ticket) setRepositoryId("");
     setChoices(null);
     setChoice("");
@@ -250,7 +273,9 @@ export function TicketWorkspace({
     !!current &&
     (cloning
       ? safeCloneParent && !!repositoryId && validCloneName(cloneName)
-      : adding || current.kind !== "nonempty") &&
+      : adding
+        ? !existingCheckout && !!checkoutTitle.trim()
+        : current.kind !== "nonempty") &&
     !checkout.isFetching &&
     !checkout.isError;
   const ticketValid = !ticket
@@ -259,7 +284,7 @@ export function TicketWorkspace({
       ? !!createdPath ||
         (safeCloneParent &&
           !!repositoryId &&
-          validCloneName(cloneName) &&
+          (current?.kind === "empty" || validCloneName(cloneName)) &&
           !checkout.isFetching &&
           !checkout.isError)
       : !!repositoryCheckouts.find(
@@ -267,7 +292,6 @@ export function TicketWorkspace({
         );
   function chooseTicketRepository(id: string) {
     setRepositoryId(id);
-    setTarget("");
     setChoices(null);
     setChoice("");
     setCreatedPath("");
@@ -279,6 +303,13 @@ export function TicketWorkspace({
           : "",
       );
   }
+  const chooseSource = (next: "existing" | "clone") => {
+    setSource(next);
+    setTarget(next === "clone" ? "new" : "");
+    setChoices(null);
+    setChoice("");
+    setError("");
+  };
   const chooseTarget = (next: string) => {
     setTarget(next);
     setChoices(null);
@@ -304,17 +335,25 @@ export function TicketWorkspace({
     >
       <h2 id="ticket-workspace-title">
         {ticket
-          ? `Choose a checkout · ${ticket.identifier}`
+          ? "Choose a checkout"
           : adding
             ? "Add checkout"
             : checkingOut
               ? "Checkout repository"
               : "Clone repository"}
       </h2>
-      {ticket && <p>{ticket.title}</p>}
+      {ticket && (
+        <div className="ticket-workspace-ticket" id="ticket-workspace-ticket">
+          <span className="ticket-workspace-ticket-label">For ticket</span>
+          <span className="ticket-workspace-ticket-name">
+            <TicketLink ticket={ticket} icon to={false} />
+            <span>{ticket.title}</span>
+          </span>
+        </div>
+      )}
       <p>
         {ticket
-          ? "Choose a repository, then one of its checkouts, or clone it into a new folder."
+          ? "Work in a checkout you already have, or clone a repository into a folder under one of your directories."
           : adding
             ? "Select a folder beneath a registered root. Git is optional."
             : checkingOut
@@ -375,38 +414,94 @@ export function TicketWorkspace({
       )}
       {ticket && (
         <>
-          <label
-            className="workspace-repository-choice"
-            htmlFor="ticket-workspace-repository"
+          <fieldset
+            id="ticket-workspace-source"
+            className="ticket-workspace-source"
+            disabled={busy || !!createdPath}
           >
-            Repository
-            <select
-              id="ticket-workspace-repository"
-              value={repositoryId}
-              disabled={busy || !!createdPath}
-              onChange={(event) => chooseTicketRepository(event.target.value)}
+            <legend>How do you want to work on this ticket?</legend>
+            <label htmlFor="ticket-workspace-source-existing">
+              <input
+                id="ticket-workspace-source-existing"
+                type="radio"
+                name="ticket-workspace-source"
+                checked={source === "existing"}
+                onChange={() => chooseSource("existing")}
+              />
+              <span>
+                <strong>Use an existing checkout</strong>
+                <small>
+                  {freeCount === 1
+                    ? "1 checkout is unreserved."
+                    : `${freeCount} checkouts are unreserved.`}
+                </small>
+              </span>
+            </label>
+            <label htmlFor="ticket-workspace-source-clone">
+              <input
+                id="ticket-workspace-source-clone"
+                type="radio"
+                name="ticket-workspace-source"
+                checked={source === "clone"}
+                onChange={() => chooseSource("clone")}
+              />
+              <span>
+                <strong>Clone a repository</strong>
+                <small>
+                  Into a new or empty folder under your directories.
+                </small>
+              </span>
+            </label>
+          </fieldset>
+          {source === "clone" && (
+            <label
+              className="workspace-repository-choice"
+              htmlFor="ticket-workspace-repository"
             >
-              <option value="">Choose a repository</option>
-              {repositories.map((repository) => (
-                <option key={repository.id} value={repository.id}>
-                  {repository.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          {repositoryId && (
+              Repository
+              <select
+                id="ticket-workspace-repository"
+                value={repositoryId}
+                disabled={busy || !!createdPath}
+                onChange={(event) => chooseTicketRepository(event.target.value)}
+              >
+                <option value="">Choose a repository</option>
+                {repositories.map((repository) => (
+                  <option key={repository.id} value={repository.id}>
+                    {repository.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {source === "existing" && (
             <fieldset
               id="ticket-workspace-checkouts"
               className="ticket-workspace-checkouts"
               disabled={busy || !!createdPath}
             >
-              <legend>Checkout</legend>
-              {repositoryCheckouts.map((c) => {
+              <legend>
+                Checkout
+                {listedCheckouts.length > 0 && (
+                  <span className="checkout-free-count">
+                    {freeCount} unreserved ·{" "}
+                    {listedCheckouts.length - freeCount} unavailable
+                  </span>
+                )}
+              </legend>
+              {listedCheckouts.map((c) => {
                 const unavailable = checkoutUnavailable(c);
+                const reservedBy = reservationTicket(c.id);
                 return (
                   <label
                     key={c.id}
-                    className="workspace-reuse-choice"
+                    className={[
+                      "workspace-reuse-choice",
+                      reservedBy && "checkout-reserved",
+                      unavailable && "checkout-unavailable",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
                     id={`ticket-workspace-checkout-${c.id}`}
                   >
                     <input
@@ -421,41 +516,43 @@ export function TicketWorkspace({
                       <strong>
                         {c.title || c.path.split("/").filter(Boolean).at(-1)}
                       </strong>
+                      {c.repositoryId
+                        ? ` · ${repositories.find((r) => r.id === c.repositoryId)?.name ?? ""}`
+                        : ""}
                       {c.branch ? ` · ${c.branch}` : ""}
                       {c.dirty ? " · uncommitted changes" : ""}
                       <small>
                         <code>{c.path}</code>
                       </small>
-                      {unavailable && (
-                        <small>
-                          {reservationTicket(c.id) && (
-                            <>
-                              <span
-                                className="hero-lock-closed size-3"
-                                aria-hidden="true"
-                              />{" "}
-                            </>
-                          )}
-                          {unavailable}
-                        </small>
+                      {unavailable && !reservedBy && (
+                        <small>{unavailable}</small>
+                      )}
+                    </span>
+                    <span
+                      className={`checkout-state checkout-state-${reservedBy ? "reserved" : unavailable ? "unavailable" : "free"}`}
+                    >
+                      {reservedBy ? (
+                        <>
+                          <span
+                            className="hero-lock-closed size-3"
+                            aria-hidden="true"
+                          />
+                          Reserved · {reservedBy}
+                        </>
+                      ) : unavailable ? (
+                        "Unavailable"
+                      ) : (
+                        "Unreserved"
                       )}
                     </span>
                   </label>
                 );
               })}
               {!repositoryCheckouts.length && (
-                <p className="muted">This repository has no checkouts yet.</p>
+                <p className="muted">
+                  No checkouts yet. Clone a repository instead.
+                </p>
               )}
-              <label className="workspace-reuse-choice">
-                <input
-                  type="radio"
-                  name="ticket-workspace-checkout"
-                  value="new"
-                  checked={target === "new"}
-                  onChange={() => chooseTarget("new")}
-                />
-                Clone into a new folder
-              </label>
             </fieldset>
           )}
         </>
@@ -464,7 +561,9 @@ export function TicketWorkspace({
         <>
           {pickingCloneParent && (
             <p className="muted">
-              Pick a parent folder. Minions will create a new folder inside it.
+              {ticketCloning
+                ? "Pick a folder. An empty folder is cloned into directly; otherwise the clone goes in a new folder inside it. New folder makes one. Git checkouts and reserved folders aren't listed."
+                : "Pick a parent folder. Minions will create a new folder inside it."}
             </p>
           )}
           {pickingCloneParent && data.length === 0 ? (
@@ -506,7 +605,30 @@ export function TicketWorkspace({
           <code>{path}</code>
         </p>
       )}
-      {(cloning || ticketCloning) && (
+      {adding && path && existingCheckout && (
+        <p role="status" id="add-checkout-exists">
+          This folder is already the checkout{" "}
+          <strong>{existingCheckout.title || existingCheckout.path}</strong>.
+          Choose another folder.
+        </p>
+      )}
+      {adding && path && !existingCheckout && (
+        <label
+          className="workspace-repository-choice"
+          htmlFor="add-checkout-title"
+        >
+          Checkout name
+          <input
+            id="add-checkout-title"
+            value={checkoutTitle}
+            maxLength={120}
+            required
+            disabled={busy}
+            onChange={(event) => setCheckoutTitle(event.target.value)}
+          />
+        </label>
+      )}
+      {(cloning || (ticketCloning && current?.kind !== "empty")) && (
         <label
           className="workspace-repository-choice"
           htmlFor="workspace-clone-name"
@@ -526,7 +648,12 @@ export function TicketWorkspace({
       {(cloning || ticketCloning) && path && (
         <p className="workspace-checkout-path">
           <strong>Clones into</strong>
-          <code>{createdPath || `${path}/${cloneName.trim() || "…"}`}</code>
+          <code>
+            {createdPath ||
+              (ticketCloning && current?.kind === "empty"
+                ? path
+                : `${path}/${cloneName.trim() || "…"}`)}
+          </code>
         </p>
       )}
       {(!ticket || ticketCloning) && checkout.isFetching && (
@@ -563,75 +690,6 @@ export function TicketWorkspace({
               checkout. Choose another folder or create a new one.
             </p>
           )}
-          {!cloning && (
-            <button
-              id="new-workspace-folder"
-              type="button"
-              className="secondary"
-              aria-busy={busy}
-              disabled={busy}
-              onClick={() => setCreating((value) => !value)}
-            >
-              New folder
-            </button>
-          )}
-          {!cloning && creating && (
-            <form
-              id="create-workspace-folder-form"
-              className="workspace-new-folder"
-              onSubmit={async (event) => {
-                event.preventDefault();
-                setBusy(true);
-                setError("");
-                try {
-                  const created = await unwrap(
-                    rpc.createWorkspaceCheckout({
-                      headers: headers(),
-                      input: { parent: path, name: folderName },
-                    }),
-                  );
-                  const listing = (await unwrap(
-                    rpc.browseWorkspaceCheckout({
-                      headers: headers(),
-                      input: { path },
-                    }),
-                  )) as Checkout;
-                  setChildren((current) => ({
-                    ...current,
-                    [path]: listing.children,
-                  }));
-                  // Selection moves to the newly created folder after its parent refreshes.
-                  setPath(created.path as string);
-                  setRepositoryId("");
-                  setChoices(null);
-                  setChoice("");
-                  setCreating(false);
-                  setFolderName("");
-                } catch (error) {
-                  setError(
-                    error instanceof Error
-                      ? error.message
-                      : "Could not create folder",
-                  );
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              <label htmlFor="workspace-new-folder-name">Folder name</label>
-              <input
-                id="workspace-new-folder-name"
-                value={folderName}
-                required
-                disabled={busy}
-                onChange={(event) => setFolderName(event.target.value)}
-                autoFocus
-              />
-              <button aria-busy={busy} disabled={busy || !folderName.trim()}>
-                Create folder
-              </button>
-            </form>
-          )}
           {!adding && !cloning && current.kind === "empty" && (
             <label
               className="workspace-repository-choice"
@@ -655,6 +713,84 @@ export function TicketWorkspace({
           )}
         </>
       )}
+      {/* Clones choose a parent folder; plain picks choose the folder itself. */}
+      {(!ticket || ticketCloning) &&
+        !createdPath &&
+        current &&
+        !checkout.isError &&
+        !checkout.isFetching &&
+        (!pickingCloneParent || safeCloneParent) && (
+          <>
+            <button
+              id="new-workspace-folder"
+              type="button"
+              className="secondary"
+              aria-busy={busy}
+              disabled={busy}
+              onClick={() => setCreating((value) => !value)}
+            >
+              New folder
+            </button>
+            {creating && (
+              <form
+                id="create-workspace-folder-form"
+                className="workspace-new-folder"
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  setBusy(true);
+                  setError("");
+                  try {
+                    const created = await unwrap(
+                      rpc.createWorkspaceCheckout({
+                        headers: headers(),
+                        input: { parent: path, name: folderName },
+                      }),
+                    );
+                    const listing = (await unwrap(
+                      rpc.browseWorkspaceCheckout({
+                        headers: headers(),
+                        input: { path },
+                      }),
+                    )) as Checkout;
+                    setChildren((current) => ({
+                      ...current,
+                      [path]: listing.children,
+                    }));
+                    // Selection moves to the newly created folder after its parent refreshes.
+                    setPath(created.path as string);
+                    // A clone keeps its repository; the new folder is its parent.
+                    if (!pickingCloneParent) setRepositoryId("");
+                    setChoices(null);
+                    setChoice("");
+                    setCreating(false);
+                    setFolderName("");
+                  } catch (error) {
+                    setError(
+                      error instanceof Error
+                        ? error.message
+                        : "Could not create folder",
+                    );
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                <label htmlFor="workspace-new-folder-name">Folder name</label>
+                <input
+                  id="workspace-new-folder-name"
+                  value={folderName}
+                  required
+                  disabled={busy}
+                  onChange={(event) => setFolderName(event.target.value)}
+                  autoFocus
+                />
+                <button aria-busy={busy} disabled={busy || !folderName.trim()}>
+                  Create folder
+                </button>
+              </form>
+            )}
+          </>
+        )}
       {choices && (
         <fieldset disabled={busy} id="workspace-reuse-choices">
           <legend>Choose a workspace for this ticket</legend>
@@ -750,7 +886,7 @@ export function TicketWorkspace({
                 await unwrap(
                   rpc.addWorkspaceCheckout({
                     headers: headers(),
-                    input: { path },
+                    input: { path, title: checkoutTitle.trim() },
                   }),
                 );
                 done();
@@ -785,7 +921,11 @@ export function TicketWorkspace({
               }
               let targetPath =
                 repositoryCheckouts.find((c) => c.id === target)?.path ?? "";
-              if (target === "new") {
+              // An empty folder is cloned into by startTicketWorkspace itself.
+              const intoSelected =
+                target === "new" && !createdPath && current?.kind === "empty";
+              if (intoSelected) targetPath = path;
+              else if (target === "new") {
                 targetPath = createdPath;
                 if (!targetPath) {
                   const created = await unwrap(
@@ -808,12 +948,15 @@ export function TicketWorkspace({
                   input: {
                     ticketId: ticket.id,
                     path: targetPath,
+                    repositoryId: intoSelected ? repositoryId : undefined,
                     workItemId: choice && choice !== "new" ? choice : undefined,
                     createNew: choice === "new",
                   },
                 }),
               );
               if (result.requires_work_item_choice) {
+                // The clone now exists; the next submission reuses it.
+                if (intoSelected) setCreatedPath(targetPath);
                 setChoices(result.work_items as Choice[]);
                 setChoice("");
                 // A clone may now exist: inspect again before the next submission.
