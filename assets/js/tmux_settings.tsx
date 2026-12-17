@@ -1,3 +1,4 @@
+import { NumberStepper } from "./number_stepper";
 import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { headers, rpc, unwrap } from "./api";
@@ -109,12 +110,13 @@ export function TmuxSettings() {
               </small>
             </span>
           </label>
-          <label htmlFor="tmux-escape-time">
-            Escape time (ms)
-            <input
+          <div className="number-stepper-field">
+            <label htmlFor="tmux-escape-time">Escape time (ms)</label>
+            <NumberStepper
               id="tmux-escape-time"
               name="escape_time"
-              type="number"
+              stepLabel="escape time"
+              aria-describedby="tmux-escape-time-hint"
               required
               min={0}
               max={2000}
@@ -122,17 +124,20 @@ export function TmuxSettings() {
               defaultValue={settings.data.escape_time}
               disabled={saving}
             />
-            <small>
+            <small id="tmux-escape-time-hint">
               Default: 10. How long tmux waits after Esc to tell it from a key
               sequence, when the unambiguous Esc key is off.
             </small>
-          </label>
-          <label htmlFor="tmux-history-limit">
-            Scrollback buffer (lines)
-            <input
+          </div>
+          <div className="number-stepper-field">
+            <label htmlFor="tmux-history-limit">
+              Scrollback buffer (lines)
+            </label>
+            <NumberStepper
               id="tmux-history-limit"
               name="history_limit"
-              type="number"
+              stepLabel="scrollback buffer"
+              aria-describedby="tmux-history-limit-hint"
               required
               min={0}
               max={1_000_000}
@@ -140,10 +145,10 @@ export function TmuxSettings() {
               defaultValue={settings.data.history_limit}
               disabled={saving}
             />
-            <small>
+            <small id="tmux-history-limit-hint">
               Default: 20,000 lines. Set to 0 to disable scrollback.
             </small>
-          </label>
+          </div>
           <label className="tmux-checkbox-setting" htmlFor="tmux-scrollbars">
             <input
               id="tmux-scrollbars"

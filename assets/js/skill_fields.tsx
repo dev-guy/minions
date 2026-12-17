@@ -1,3 +1,4 @@
+import { NumberStepper } from "./number_stepper";
 import React from "react";
 import { ClearButton } from "./clear_button";
 import {
@@ -201,9 +202,9 @@ function SkillFieldInput({
     case "integer":
       return (
         <ControlField id={id} field={field} clear={clear} help={help}>
-          <input
+          <NumberStepper
             id={id}
-            type="number"
+            stepLabel={field.label}
             step={1}
             min={field.min ?? undefined}
             max={field.max ?? undefined}

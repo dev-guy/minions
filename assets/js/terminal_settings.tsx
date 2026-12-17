@@ -1,3 +1,4 @@
+import { NumberStepper } from "./number_stepper";
 import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { headers, rpc, unwrap } from "./api";
@@ -174,12 +175,12 @@ export function TerminalSettings({
               ))}
             </select>
           </label>
-          <label htmlFor={`${idPrefix}-font-size`}>
-            Font size (px)
-            <input
+          <div className="number-stepper-field">
+            <label htmlFor={`${idPrefix}-font-size`}>Font size (px)</label>
+            <NumberStepper
               id={`${idPrefix}-font-size`}
               name="fontSize"
-              type="number"
+              stepLabel="font size"
               min={minSavedFontSize}
               max={maxSavedFontSize}
               step={1}
@@ -187,7 +188,7 @@ export function TerminalSettings({
               defaultValue={settings.data.font_size}
               disabled={saving}
             />
-          </label>
+          </div>
           <label htmlFor={`${idPrefix}-cursor-style`}>
             Cursor
             <select
