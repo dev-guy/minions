@@ -7147,6 +7147,39 @@ function App() {
                                         className="actions ticket-search-result"
                                         key={ticket.id}
                                       >
+                                        <button
+                                          aria-busy={busy}
+                                          disabled={busy}
+                                          onClick={() => {
+                                            if (trackedId) {
+                                              showTrackedTicket(
+                                                ticket.identifier,
+                                              );
+                                              return;
+                                            }
+                                            void run(async () => {
+                                              await unwrap(
+                                                rpc.trackProviderTicket({
+                                                  headers: headers(),
+                                                  input: {
+                                                    ticketSystemId: system.id,
+                                                    reference: ticket.id,
+                                                  },
+                                                }),
+                                              );
+                                              void cache.invalidateQueries({
+                                                queryKey: ["ticket-search"],
+                                              });
+                                              showTrackedTicket(
+                                                ticket.identifier,
+                                              );
+                                            }, "Ticket added to workspace");
+                                          }}
+                                        >
+                                          {trackedId
+                                            ? "Show tracked ticket"
+                                            : "Track"}
+                                        </button>
                                         <TicketLink
                                           ticket={{
                                             ...ticket,
@@ -7198,39 +7231,6 @@ function App() {
                                             </dl>
                                           )}
                                         </div>
-                                        <button
-                                          aria-busy={busy}
-                                          disabled={busy}
-                                          onClick={() => {
-                                            if (trackedId) {
-                                              showTrackedTicket(
-                                                ticket.identifier,
-                                              );
-                                              return;
-                                            }
-                                            void run(async () => {
-                                              await unwrap(
-                                                rpc.trackProviderTicket({
-                                                  headers: headers(),
-                                                  input: {
-                                                    ticketSystemId: system.id,
-                                                    reference: ticket.id,
-                                                  },
-                                                }),
-                                              );
-                                              void cache.invalidateQueries({
-                                                queryKey: ["ticket-search"],
-                                              });
-                                              showTrackedTicket(
-                                                ticket.identifier,
-                                              );
-                                            }, "Ticket added to workspace");
-                                          }}
-                                        >
-                                          {trackedId
-                                            ? "Show tracked ticket"
-                                            : "Track ticket"}
-                                        </button>
                                         {trackedId && (
                                           <button
                                             type="button"

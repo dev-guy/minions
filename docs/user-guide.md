@@ -314,7 +314,7 @@ Open **Settings → Tickets** to connect one or more sources.
 In **Tickets → Search**, select the systems to search and enter an ID or
 keywords. All enabled systems available to you are selected initially. Each
 system has its own results and next page. Linear filters apply only to Linear.
-Choose **Track ticket** to save a shared snapshot. Tracked tickets, including
+Choose **Track** to save a shared snapshot. Tracked tickets, including
 their descriptions, are visible to everyone on this installation.
 
 Use `acme/DEV-7` for Jira or `org/app#7` for GitHub when typing scoped
@@ -1064,7 +1064,7 @@ background. Saving one tab's intervals leaves the others as they were.
 
 ## Typical workflow
 
-1. Find a ticket under **Tickets** and choose **Track ticket**.
+1. Find a ticket under **Tickets** and choose **Track**.
 2. Choose **Choose a repository or checkout** on its row. Pick the repository,
    then reserve one of its free checkouts or clone it into a new folder. To
    clone, pick a parent folder and name the new folder; folders inside Git
