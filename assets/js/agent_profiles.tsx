@@ -53,7 +53,9 @@ function harnessProfiles(
           .map((skill) => ({
             profile: skill.key,
             title: skill.label,
-            description: `Runs ${harness.skillPrefix}${skill.skill}.`,
+            description: skill.skill
+              ? `Runs ${harness.skillPrefix}${skill.skill}.`
+              : "Sends its prompt template.",
           }))
       : []),
   ];

@@ -908,7 +908,7 @@ export type CreateSkillDefinitionInput = {
   key: string;
   label: string;
   description?: string;
-  skill: string;
+  skill?: string;
   template?: string;
   fields?: Array<SkillFieldInputSchema>;
   requires?: Array<"pr" | "ticket">;

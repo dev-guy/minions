@@ -25,9 +25,30 @@ defmodule MinionsWeb.SignInLive do
             <img src={~p"/images/minion-user.png"} width="52" height="45" alt="" />
           </span>
         </span>
-        <span class="text-3xl leading-none font-semibold tracking-tight text-gray-900 dark:text-white">
+        <span
+          id="sign-in-brand-name"
+          class="sign-in-brand-name brand-bounce text-3xl leading-none font-semibold tracking-tight"
+          phx-hook=".BrandBounce"
+          phx-update="ignore"
+        >
           minions
         </span>
+        <script :type={Phoenix.LiveView.ColocatedHook} name=".BrandBounce">
+          // Bounces once on load (the brand-bounce class) and again on each click.
+          export default {
+            mounted() {
+              this.el.addEventListener("animationend", () =>
+                this.el.classList.remove("brand-bounce"),
+              )
+              this.el.addEventListener("click", () => {
+                this.el.classList.remove("brand-bounce")
+                // Reflow so the removed animation restarts when the class returns.
+                void this.el.offsetWidth
+                this.el.classList.add("brand-bounce")
+              })
+            },
+          }
+        </script>
       </div>
       <.live_component
         module={SignIn}

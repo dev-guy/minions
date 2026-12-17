@@ -35,7 +35,8 @@ defmodule Minions.Agents.ActionRun do
 
   attributes do
     uuid_primary_key :id
-    attribute :skill, :string, allow_nil?: false
+    # "plain" for a plain run; empty for a skill that sends only its template.
+    attribute :skill, :string, allow_nil?: false, constraints: [allow_empty?: true]
 
     # The harness key. Kept as written, so a run outlives a disabled harness.
     attribute :agent, :string, allow_nil?: false

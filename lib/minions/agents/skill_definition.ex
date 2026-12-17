@@ -1,7 +1,8 @@
 defmodule Minions.Agents.SkillDefinition do
   @moduledoc """
   A skill action users launch from a workspace: the skill command, its form fields,
-  the template that turns field values into the skill's arguments, what the
+  the template that turns field values into the skill's arguments (or, with no
+  skill command, into the whole prompt), what the
   workspace must have before it starts, and the harnesses it runs on. Its key also
   names its settings profile on each harness.
   """
@@ -74,10 +75,12 @@ defmodule Minions.Agents.SkillDefinition do
       default: "",
       constraints: [allow_empty?: true, max_length: 2000]
 
+    # Empty means no skill command: the rendered template alone is the prompt.
     attribute :skill, :string,
       public?: true,
       allow_nil?: false,
-      constraints: [match: ~r/^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,119}$/]
+      default: "",
+      constraints: [allow_empty?: true, match: ~r/^(?:[A-Za-z0-9][A-Za-z0-9._:\/-]{0,119})?$/]
 
     attribute :template, :string,
       public?: true,
