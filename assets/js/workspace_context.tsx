@@ -23,6 +23,8 @@ export type WorkspaceContext = {
   // Makes the checkout name a link, e.g. to its Workspace row.
   checkoutLink?: React.ComponentProps<typeof CheckoutPath>["link"];
   leading?: React.ReactNode;
+  // Sits right after the ticket and its copy button.
+  afterTicket?: React.ReactNode;
   trailing?: React.ReactNode;
 };
 
@@ -34,6 +36,7 @@ export function WorkspaceContextHeader({
   refreshable = true,
   checkoutLink,
   leading,
+  afterTicket,
   trailing,
 }: WorkspaceContext) {
   const prNumber = prUrl?.match(/\/pull\/(\d+)(?:[/?#]|$)/)?.[1];
@@ -54,6 +57,8 @@ export function WorkspaceContextHeader({
           ) : (
             <span className="muted">No ticket</span>
           )}
+          {/* Inside the label so it sits as close as the ticket's copy button. */}
+          {afterTicket}
         </IconLabeled>
         <span className="workspace-context-pr">
           {prUrl ? (

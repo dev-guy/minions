@@ -389,6 +389,26 @@ defmodule Minions.WorkspaceCheckoutsTest do
              )
   end
 
+  test "an added checkout takes the given name and its folder can't be added twice",
+       context do
+    path = Path.join(context.root, "named")
+    File.mkdir!(path)
+
+    assert {:ok, %{id: id}} =
+             Actions.run(
+               :add_workspace_checkout,
+               %{path: path, title: "  My notes  "},
+               context.actor
+             )
+
+    assert Store.get(Minions.Workflow.Checkout, id).title == "My notes"
+
+    assert {:error, %{code: "checkout_exists"}} =
+             Actions.run(:add_workspace_checkout, %{path: path, title: "Other"}, context.actor)
+
+    assert Store.get(Minions.Workflow.Checkout, id).title == "My notes"
+  end
+
   test "plain folders can be added, refreshed and rescanned without Git", context do
     path = Path.join(context.root, "notes")
     File.mkdir!(path)
@@ -412,7 +432,8 @@ defmodule Minions.WorkspaceCheckoutsTest do
     assert File.read!(Path.join(path, "notes.txt")) == "Keep this file"
     refute File.exists?(Path.join(path, ".git"))
 
-    assert {:ok, %{id: ^id}} = Actions.run(:add_workspace_checkout, %{path: path}, context.actor)
+    assert {:error, %{code: "checkout_exists"}} =
+             Actions.run(:add_workspace_checkout, %{path: path}, context.actor)
 
     assert {:error, %{code: "repository_required"}} =
              Actions.run(:reserve_existing_checkout, %{

@@ -104,15 +104,26 @@ defmodule Minions.LocalGit.WorkspaceCheckouts do
     end
   end
 
-  def add(path) do
+  # `title` names the new checkout; blank falls back to the folder's name.
+  def add(path, title \\ nil) do
     path = directory!(path)
     entries!(path)
+    title = title && String.trim(title)
+    title = if title in [nil, ""], do: nil, else: title
 
     :global.trans({{__MODULE__, path}, self()}, fn ->
-      case Discovery.inspect_checkout(path) do
-        nil -> register_checkout!(path)
-        info -> register!(info)
-      end
+      existing = find(Checkout, path: path)
+
+      if existing && is_nil(existing.removed_at),
+        do: fail("checkout_exists", "This folder is already a checkout.")
+
+      checkout =
+        case Discovery.inspect_checkout(path) do
+          nil -> register_checkout!(path)
+          info -> register!(info)
+        end
+
+      if title, do: update(checkout, %{title: title}), else: checkout
     end)
   end
 

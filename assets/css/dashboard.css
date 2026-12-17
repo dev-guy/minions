@@ -1250,7 +1250,6 @@ a:hover {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.topbar .sync-indicator,
 .topbar .muted {
   color: #dce9f8;
 }
@@ -1262,22 +1261,6 @@ a:hover {
 .crumb {
   padding: 0 15px;
   color: #b1b9af;
-}
-.sync-indicator {
-  color: #4b6789;
-  font-size: 11px;
-}
-.dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #b9c1b8;
-  margin-right: 8px;
-  vertical-align: top;
-}
-.dot.green {
-  background: #489d71;
 }
 .content {
   margin: 0;
@@ -1977,6 +1960,8 @@ dialog {
   margin: auto;
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
+  /* Scrolling past either end stays in the dialog, not the page behind it. */
+  overscroll-behavior: contain;
   border: 1px solid #d8e1d2;
   border-radius: 12px;
   padding: 28px;
@@ -1985,6 +1970,10 @@ dialog {
   box-shadow: 0 25px 80px #182c2740;
   color: #344632;
   background: white;
+}
+/* The page behind a modal dialog stays put while the dialog is open. */
+html:has(dialog:modal) {
+  overflow: hidden;
 }
 dialog::backdrop {
   background: #1c2b2755;
@@ -2213,9 +2202,6 @@ dialog label.checkout-conversations-toggle input {
   }
   .work-card {
     padding: 20px;
-  }
-  .sync-indicator {
-    font-size: 10px;
   }
   .root-row {
     align-items: flex-start;
@@ -5434,6 +5420,76 @@ input[id^="rename-terminal-name-"]::selection {
   width: min(700px, calc(100vw - 32px));
   background: #fffdf2;
 }
+/* The ticket a checkout is chosen for, labeled so its title isn't read as
+   instructions. */
+.ticket-workspace-ticket {
+  display: grid;
+  gap: 2px;
+  margin-block: 4px 14px;
+  padding: 10px 14px;
+  border: 1px solid #e6dfb8;
+  border-left: 4px solid #d8b94a;
+  border-radius: 8px;
+  background: #fff8db;
+}
+/* Existing checkout or clone: two side-by-side choice cards. */
+.ticket-workspace-source {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin-block: 12px 16px;
+  border: 0;
+  padding: 0;
+}
+.ticket-workspace-source legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.ticket-workspace-source label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid #c4d9f1;
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+.ticket-workspace-source label:hover {
+  background: #f3f8fe;
+}
+.ticket-workspace-source label:has(input:checked) {
+  border-color: #4b7fc0;
+  background: #eef5ff;
+  box-shadow: 0 0 0 1px #4b7fc0;
+}
+.ticket-workspace-source input {
+  margin-top: 3px;
+}
+.ticket-workspace-source small {
+  display: block;
+  font-weight: 400;
+  color: #5f6f5c;
+}
+.ticket-workspace-ticket-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #8a7430;
+}
+.ticket-workspace-ticket-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-weight: 600;
+  color: #2f3d2d;
+}
 /* Ticket description modal: Linear's Markdown, scrolled within the dialog. */
 .ticket-description-dialog {
   width: min(760px, calc(100vw - 32px));
@@ -5600,8 +5656,104 @@ input[id^="rename-terminal-name-"]::selection {
 .ticket-workspace-checkouts .workspace-reuse-choice:hover {
   background: #f3f8fe;
 }
+/* Rows select by click; the radio stays for keyboard and screen readers but
+   the highlight shows the choice. */
+.ticket-workspace-checkouts .workspace-reuse-choice {
+  position: relative;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.ticket-workspace-checkouts .workspace-reuse-choice > input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  pointer-events: none;
+}
+.ticket-workspace-checkouts .workspace-reuse-choice:has(input:checked),
+.ticket-workspace-checkouts .workspace-reuse-choice:has(input:checked):hover {
+  background: #e3efff;
+  border-color: #4b7fc0;
+  box-shadow: inset 3px 0 0 #4b7fc0;
+}
+.ticket-workspace-checkouts .workspace-reuse-choice:has(input:focus-visible) {
+  outline: 2px solid #4b7fc0;
+  outline-offset: 1px;
+}
 .ticket-workspace-checkouts code {
   word-break: break-all;
+}
+.ticket-workspace-checkouts {
+  overscroll-behavior: contain;
+}
+.ticket-workspace-checkouts legend {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.checkout-free-count {
+  font-size: 12px;
+  font-weight: 400;
+  color: #6b7f68;
+}
+.ticket-workspace-checkouts .workspace-reuse-choice {
+  padding: 6px 8px;
+}
+.ticket-workspace-checkouts
+  .workspace-reuse-choice
+  > span:not(.checkout-state) {
+  flex: 1;
+  min-width: 0;
+}
+/* Reserved and unavailable checkouts read as taken: muted, not clickable. */
+.ticket-workspace-checkouts .checkout-unavailable {
+  background: repeating-linear-gradient(
+    -45deg,
+    #f7f7f4,
+    #f7f7f4 6px,
+    #f1f1ec 6px,
+    #f1f1ec 12px
+  );
+  color: #7c8579;
+  cursor: not-allowed;
+}
+.ticket-workspace-checkouts .checkout-unavailable:hover {
+  background: repeating-linear-gradient(
+    -45deg,
+    #f7f7f4,
+    #f7f7f4 6px,
+    #f1f1ec 6px,
+    #f1f1ec 12px
+  );
+}
+.ticket-workspace-checkouts .checkout-unavailable strong {
+  color: #5f6a5c;
+}
+.checkout-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  align-self: center;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.checkout-state-free {
+  background: #eff7ee;
+  color: #4c7c45;
+}
+.checkout-state-reserved {
+  background: #fff3dc;
+  color: #92560e;
+  box-shadow: inset 0 0 0 1px #f5d9a8;
+}
+.checkout-state-unavailable {
+  background: #fef2f2;
+  color: #b91c1c;
 }
 
 .terminal-history > summary[aria-disabled="true"] {
@@ -6623,6 +6775,36 @@ input[id^="rename-terminal-name-"]::selection {
     transition: none;
   }
 }
+/* Refresh spins while the dashboard reloads instead of tilting on hover. */
+.app-shell button.header-refresh-button:hover > span {
+  transform: rotate(90deg);
+}
+.app-shell button.header-refresh-button[aria-busy="true"] > span {
+  animation: icon-spin 0.9s linear infinite;
+}
+/* A failed load marks the button; its tooltip gives the detail. */
+.app-shell button.header-refresh-button {
+  position: relative;
+}
+.app-shell button.header-refresh-button[data-failed]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #dc2626;
+  box-shadow: 0 0 0 2px #2f5d8a;
+}
+.app-shell button.header-refresh-button:disabled {
+  cursor: progress;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell button.header-refresh-button[aria-busy="true"] > span {
+    animation: none;
+  }
+}
 .app-shell button.reminders-button:hover {
   background: #c4ddfb;
   box-shadow: 0 0 0 3px #ffffff30;
@@ -7081,6 +7263,11 @@ dialog button.reminder-dismiss {
   align-items: center;
   gap: 5px;
   min-width: 0;
+}
+/* The session header's + sits as close to the ticket's copy button as that
+   button sits to the ticket link; both icon buttons carry 6px of padding. */
+.workspace-context-links .icon-labeled > [id^="terminal-add-ticket-"] {
+  margin-left: -7px;
 }
 .link-icon {
   flex: none;

@@ -467,6 +467,10 @@ restarting the minions server only detaches you. The agent keeps working, and
 reopening the checkout reattaches to the same session. Restarting the machine
 ends tmux and every session in it; minions marks those sessions interrupted.
 
+**Adding a ticket from a session.** The **+** beside the ticket in a session
+panel's header reserves the checkout for a ticket when nothing is reserved
+there, or adds another ticket to the reserved work item when one is.
+
 **Attaching from your own terminal.** Each session panel shows its attach
 command, for example:
 
@@ -1065,9 +1069,11 @@ background. Saving one tab's intervals leaves the others as they were.
 ## Typical workflow
 
 1. Find a ticket under **Tickets** and choose **Track**.
-2. Choose **Choose a repository or checkout** on its row. Pick the repository,
-   then reserve one of its free checkouts or clone it into a new folder. To
-   clone, pick a parent folder and name the new folder; folders inside Git
+2. Choose **Choose a repository or checkout** on its row, then either **Use an
+   existing checkout** and reserve a free one, or **Clone a repository**. To
+   clone, choose the repository and a folder under one of your directories:
+   an empty folder is cloned into directly, otherwise the clone goes in a new
+   folder you name inside it, and **New folder** creates one; folders inside Git
    checkouts and reserved folders aren't offered as parents. If you haven't
    added a directory or minions hasn't found a repository yet, the dialog
    offers **Add directory** and **Scan directories**. Then prepare the

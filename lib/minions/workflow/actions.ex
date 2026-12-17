@@ -54,7 +54,7 @@ defmodule Minions.Workflow.Actions do
 
   def run(:add_workspace_checkout, args, _actor) do
     safely(fn ->
-      checkout = Minions.LocalGit.WorkspaceCheckouts.add(args.path)
+      checkout = Minions.LocalGit.WorkspaceCheckouts.add(args.path, Map.get(args, :title))
       %{id: checkout.id, path: checkout.path}
     end)
   end

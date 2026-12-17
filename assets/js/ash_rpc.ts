@@ -1538,6 +1538,7 @@ export async function validateAddWorkItemTicket(
 
 export type AddWorkspaceCheckoutInput = {
   path: string;
+  title?: string | null;
 };
 
 export type InferAddWorkspaceCheckoutResult = Record<string, any>;
