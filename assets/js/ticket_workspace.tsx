@@ -50,6 +50,15 @@ function FolderRow({ node, style }: NodeRendererProps<Folder>) {
   );
 }
 
+// Whether `path` is `parent` or a folder beneath it.
+const isWithin = (path: string, parent: string) => {
+  const base = parent.replace(/\/+$/, "");
+  return path === base || path.startsWith(`${base}/`);
+};
+
+// The last segment of a folder path, the default checkout name.
+const baseName = (path: string) => path.split("/").filter(Boolean).at(-1) ?? "";
+
 export function TicketWorkspace({
   ticket,
   mode = "create",
@@ -74,9 +83,7 @@ export function TicketWorkspace({
   const [repositoryId, setRepositoryId] = useState("");
   const [folderName, setFolderName] = useState("");
   // Add mode: the new checkout's name, the selected folder's name by default.
-  const [checkoutTitle, setCheckoutTitle] = useState(
-    initialPath.split("/").filter(Boolean).at(-1) ?? "",
-  );
+  const [checkoutTitle, setCheckoutTitle] = useState(baseName(initialPath));
   const [cloneName, setCloneName] = useState("");
   const [cloneNameEdited, setCloneNameEdited] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -196,11 +203,40 @@ export function TicketWorkspace({
         mostRecent: path,
       });
   }, [path, children]);
+  // The tree opens to the folder it starts on: its ancestors' children load, then they open.
+  const [revealPath, setRevealPath] = useState(initialPath);
+  useEffect(() => {
+    if (!initialPath) return;
+    const root = roots.find((r) => isWithin(initialPath, r.path));
+    if (!root) return setRevealPath("");
+    const rootPath = root.path.replace(/\/+$/, "");
+    const segments = initialPath
+      .slice(rootPath.length)
+      .split("/")
+      .filter(Boolean)
+      .slice(0, -1);
+    // The root's node keeps its configured path; folders beneath it are joined paths.
+    const ancestors = [
+      root.path,
+      ...segments.map(
+        (_, index) => `${rootPath}/${segments.slice(0, index + 1).join("/")}`,
+      ),
+    ];
+    void Promise.all(ancestors.map(loadFolders));
+    // Only the starting folder; later navigation is the user's.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!revealPath || !tree.current?.get(revealPath)) return;
+    tree.current.openParents(revealPath);
+    void tree.current.scrollTo(revealPath, "center");
+    setRevealPath("");
+  }, [children, revealPath]);
   const selectPath = (next: string) => {
     if (busy || next === path) return;
     setPath(next);
     setError("");
-    setCheckoutTitle(next.split("/").filter(Boolean).at(-1) ?? "");
+    setCheckoutTitle(baseName(next));
     if (!cloning && !ticket) setRepositoryId("");
     setChoices(null);
     setChoice("");
@@ -339,7 +375,7 @@ export function TicketWorkspace({
           : adding
             ? "Add checkout"
             : checkingOut
-              ? "Checkout repository"
+              ? "Clone"
               : "Clone repository"}
       </h2>
       {ticket && (
@@ -357,7 +393,7 @@ export function TicketWorkspace({
           : adding
             ? "Select a folder beneath a registered root. Git is optional."
             : checkingOut
-              ? "Choose a repository to check out into the selected directory. Use an empty folder or create a new one below."
+              ? "Choose a repository to clone into the selected directory. Use an empty folder or create a new one below."
               : "Choose a repository, the folder to put it in, and a name for the new folder."}
       </p>
       {showDirectoryHelp && (
@@ -690,6 +726,35 @@ export function TicketWorkspace({
               checkout. Choose another folder or create a new one.
             </p>
           )}
+          {adding && !existingCheckout && current.kind === "empty" && (
+            <label
+              className="workspace-repository-choice"
+              htmlFor="add-checkout-repository"
+            >
+              This folder isn't a Git checkout. Choose a repository to clone
+              into it, or add the folder as it is.
+              <select
+                id="add-checkout-repository"
+                value={repositoryId}
+                disabled={busy}
+                onChange={(event) => setRepositoryId(event.target.value)}
+              >
+                <option value="">Don't clone a repository</option>
+                {repositories.map((repository) => (
+                  <option key={repository.id} value={repository.id}>
+                    {repository.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {adding && !existingCheckout && current.kind === "nonempty" && (
+            <p role="status" id="add-checkout-not-git">
+              This folder isn't a Git checkout and already contains files, so a
+              repository can't be cloned into it. Choose an empty folder to
+              clone into, or add this folder as it is.
+            </p>
+          )}
           {!adding && !cloning && current.kind === "empty" && (
             <label
               className="workspace-repository-choice"
@@ -758,6 +823,7 @@ export function TicketWorkspace({
                     }));
                     // Selection moves to the newly created folder after its parent refreshes.
                     setPath(created.path as string);
+                    setCheckoutTitle(baseName(created.path as string));
                     // A clone keeps its repository; the new folder is its parent.
                     if (!pickingCloneParent) setRepositoryId("");
                     setChoices(null);
@@ -886,7 +952,14 @@ export function TicketWorkspace({
                 await unwrap(
                   rpc.addWorkspaceCheckout({
                     headers: headers(),
-                    input: { path, title: checkoutTitle.trim() },
+                    input: {
+                      path,
+                      title: checkoutTitle.trim(),
+                      repositoryId:
+                        current?.kind === "empty" && repositoryId
+                          ? repositoryId
+                          : undefined,
+                    },
                   }),
                 );
                 done();
@@ -978,25 +1051,27 @@ export function TicketWorkspace({
           }}
         >
           {busy
-            ? cloning
+            ? cloning || (adding && current?.kind === "empty" && repositoryId)
               ? "Cloning…"
               : "Working…"
             : cloning
               ? "Clone repository"
               : adding
-                ? "Add checkout"
+                ? current?.kind === "empty" && repositoryId
+                  ? "Clone and add checkout"
+                  : "Add checkout"
                 : ticket
                   ? ticketCloning
                     ? "Clone and reserve"
-                    : "Reserve checkout"
+                    : "Reserve"
                   : current?.kind === "empty"
                     ? ticket
                       ? "Clone and reserve"
                       : checkingOut
-                        ? "Checkout repository"
+                        ? "Clone"
                         : "Clone repository"
                     : ticket
-                      ? "Reserve checkout"
+                      ? "Reserve"
                       : "Add checkout"}
         </button>
       </div>

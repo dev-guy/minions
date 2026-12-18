@@ -1539,6 +1539,7 @@ export async function validateAddWorkItemTicket(
 export type AddWorkspaceCheckoutInput = {
   path: string;
   title?: string | null;
+  repositoryId?: UUID | null;
 };
 
 export type InferAddWorkspaceCheckoutResult = Record<string, any>;

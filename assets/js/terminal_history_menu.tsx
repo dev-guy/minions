@@ -1097,6 +1097,9 @@ function useCheckoutName() {
   };
 }
 
+// Letters of a sidebar session's checkout name that are never cut.
+const MIN_CHECKOUT_LETTERS = 4;
+
 // A sidebar session's label: its checkout, then its name, each cut short
 // with an ellipsis when the sidebar is too narrow for it. The checkout is cut
 // here rather than by CSS, whose ellipsis leaves the box at its flex width and
@@ -1127,7 +1130,12 @@ function SidebarSessionLabel({
         if (element.scrollWidth <= available) low = mid;
         else high = mid - 1;
       }
-      element.textContent = `${checkout.slice(0, low).trimEnd()}…`;
+      // At least the first few letters stay, so checkouts remain recognizable;
+      // the terminal name gives up the room instead.
+      element.textContent =
+        checkout.length <= MIN_CHECKOUT_LETTERS
+          ? checkout
+          : `${checkout.slice(0, Math.max(low, MIN_CHECKOUT_LETTERS)).trimEnd()}…`;
       element.style.flex = "none";
     };
     const observer = new ResizeObserver(fit);

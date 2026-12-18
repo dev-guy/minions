@@ -18,7 +18,7 @@ defmodule MinionsWeb.SignInLive do
   def render(assigns) do
     ~H"""
     <div class="min-h-screen flex flex-col items-center justify-center gap-8 px-4 py-12 dark:bg-gray-900">
-      <div id="sign-in-brand" class="flex items-center justify-center gap-3">
+      <div id="sign-in-brand" class="flex items-baseline justify-center gap-3">
         <span id="sign-in-brand-mark" class="brand-mark" phx-hook="BrandMark" phx-update="ignore">
           <img src={~p"/images/minion-user.png"} width="52" height="45" alt="" />
           <span class="brand-window" aria-hidden="true">
