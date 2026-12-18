@@ -58,6 +58,7 @@ defmodule MinionsWeb.Router do
     post "/users", UserController, :create
     post "/users/:id/password", UserController, :set_password
     post "/session/activity", AuthController, :activity
+    get "/session/csrf", AuthController, :csrf_token
     post "/rpc/run", AshTypescriptRpcController, :run
     post "/rpc/validate", AshTypescriptRpcController, :validate
     post "/documents/:document_id/images", DocumentImageController, :create

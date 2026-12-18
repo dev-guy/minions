@@ -36,6 +36,8 @@ defmodule MinionsWeb.IdleTimeout do
 
   def touch(conn), do: put_session(conn, @key, now())
 
+  # A token refresh is not user activity.
+  defp touch_page_load(%{method: "GET", path_info: ["session", "csrf"]} = conn), do: conn
   defp touch_page_load(%{method: "GET"} = conn), do: touch(conn)
   defp touch_page_load(conn), do: conn
 
