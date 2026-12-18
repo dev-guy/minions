@@ -7,7 +7,7 @@ import { TicketLink } from "./ticket_link";
 import { formatDateTime } from "./dates";
 
 // Ticket descriptions come from external providers, so every link leaves the app.
-const components: Components = {
+export const components: Components = {
   a: ({ href, children }) => (
     <a href={href} target="_blank" rel="noreferrer">
       {children}

@@ -96,6 +96,7 @@ import {
 import { TmuxSettings } from "./tmux_settings";
 import { PullRequestLink } from "./pull_request_link";
 import { TicketLink } from "./ticket_link";
+import { TicketDescriptionButton } from "./ticket_description_button";
 import { BrandMark } from "./brand_mark";
 import {
   WorkspaceContextHeader,
@@ -2979,16 +2980,10 @@ function App() {
       header: "Description",
       cell: (row) =>
         row.first && (
-          <IconButton
+          <TicketDescriptionButton
             id={`view-ticket-description-${row.ticket.id}`}
-            icon="hero-eye"
-            label={`View the description of ${row.ticket.identifier}`}
-            tooltip={
-              row.ticket.description
-                ? "View description"
-                : "View ticket (no description)"
-            }
-            onClick={() => setDescriptionTicketId(row.ticket.id)}
+            ticket={row.ticket}
+            onOpen={() => setDescriptionTicketId(row.ticket.id)}
           />
         ),
     },
@@ -3820,11 +3815,19 @@ function App() {
                         {row.tickets.length ? (
                           <div className="stack-tight">
                             {row.tickets.map((ticket) => (
-                              <TicketLink
+                              <span
+                                className="ticket-with-description"
                                 key={ticket.id}
-                                ticket={ticket}
-                                icon
-                              />
+                              >
+                                <TicketLink ticket={ticket} icon />
+                                <TicketDescriptionButton
+                                  id={`pull-request-ticket-description-${row.dir.id}-${ticket.id}`}
+                                  ticket={ticket}
+                                  onOpen={() =>
+                                    setDescriptionTicketId(ticket.id)
+                                  }
+                                />
+                              </span>
                             ))}
                           </div>
                         ) : (
@@ -5032,7 +5035,16 @@ function App() {
                                     <span aria-hidden="true">↗</span>
                                   </a>
                                 ) : (
-                                  "—"
+                                  <button
+                                    id={`clone-repository-${dir.id}`}
+                                    type="button"
+                                    className="secondary small"
+                                    disabled={!dir.available}
+                                    title="Clone a repository into this folder"
+                                    onClick={() => setCloneTarget(dir)}
+                                  >
+                                    Clone repository
+                                  </button>
                                 )}
                               </span>
                               {name && (
@@ -5448,17 +5460,6 @@ function App() {
                     actions: (
                       <td className="checkout-actions-cell">
                         <div className="stack-tight checkout-actions">
-                          {!dir.repositoryId && (
-                            <button
-                              id={`clone-repository-${dir.id}`}
-                              type="button"
-                              className="secondary small"
-                              disabled={!dir.available}
-                              onClick={() => setCloneTarget(dir)}
-                            >
-                              Checkout
-                            </button>
-                          )}
                           {historyButton(
                             `checkout-${dir.id}`,
                             historicalItems.map((i) => i.id),
@@ -5606,6 +5607,11 @@ function App() {
             <div className="stack-tight">
               <div className="actions">
                 <TicketLink ticket={ticket} icon={location === "checkout"} />
+                <TicketDescriptionButton
+                  id={`work-item-ticket-description-${location}-${item.id}-${ticket.id}`}
+                  ticket={ticket}
+                  onOpen={() => setDescriptionTicketId(ticket.id)}
+                />
                 {ticket.id === item.ticketId && <Badge>Primary</Badge>}
               </div>
               <button
@@ -5992,7 +5998,7 @@ function App() {
                 })
               }
             >
-              Reserve checkout
+              Reserve
             </button>
           ) : (
             <>
@@ -6405,8 +6411,13 @@ function App() {
             </div>
           )}
           {query.isPending ? (
-            <div className="empty">
-              <h2>Loading your workspace…</h2>
+            <div
+              id="workspace-loader"
+              className="workspace-loader"
+              role="status"
+            >
+              <span className="workspace-spinner" aria-hidden="true" />
+              <span className="sr-only">Loading your workspace…</span>
             </div>
           ) : !d ? (
             <div className="empty">

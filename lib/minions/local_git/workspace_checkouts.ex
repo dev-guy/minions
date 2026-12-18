@@ -105,7 +105,8 @@ defmodule Minions.LocalGit.WorkspaceCheckouts do
   end
 
   # `title` names the new checkout; blank falls back to the folder's name.
-  def add(path, title \\ nil) do
+  # With `repository_id`, an empty folder that isn't a Git checkout gets that repository cloned into it.
+  def add(path, title \\ nil, repository_id \\ nil) do
     path = directory!(path)
     entries!(path)
     title = title && String.trim(title)
@@ -118,9 +119,10 @@ defmodule Minions.LocalGit.WorkspaceCheckouts do
         do: fail("checkout_exists", "This folder is already a checkout.")
 
       checkout =
-        case Discovery.inspect_checkout(path) do
-          nil -> register_checkout!(path)
-          info -> register!(info)
+        case {Discovery.inspect_checkout(path), repository_id} do
+          {nil, nil} -> register_checkout!(path)
+          {nil, repository_id} -> clone!(path, repository_id)
+          {info, _} -> register!(info)
         end
 
       if title, do: update(checkout, %{title: title}), else: checkout

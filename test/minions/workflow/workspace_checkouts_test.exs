@@ -409,6 +409,50 @@ defmodule Minions.WorkspaceCheckoutsTest do
     assert Store.get(Minions.Workflow.Checkout, id).title == "My notes"
   end
 
+  test "adding an empty folder with a repository clones it and keeps the given name",
+       context do
+    source = checkout(context.root)
+
+    repo =
+      Store.create(Repository, %{
+        name: "example/added",
+        remote: "https://github.com/example/added.git"
+      })
+
+    redirect_remote(source, repo.remote)
+    path = Path.join(context.root, "added")
+    File.mkdir!(path)
+
+    assert {:ok, %{id: id, path: ^path}} =
+             Commands
+             |> Ash.ActionInput.for_action(
+               :add_workspace_checkout,
+               %{path: path, title: "Added", repository_id: repo.id},
+               actor: context.actor
+             )
+             |> Ash.run_action()
+
+    added = Store.get(Minions.Workflow.Checkout, id)
+    assert added.repository_id == repo.id
+    assert added.kind == "clone"
+    assert added.title == "Added"
+    assert %{kind: "checkout", repository: "example/added"} = WorkspaceCheckouts.browse(path)
+
+    occupied = Path.join(context.root, "occupied")
+    File.mkdir!(occupied)
+    File.write!(Path.join(occupied, "notes.txt"), "keep")
+
+    assert {:error, %{code: "directory_not_empty"}} =
+             Actions.run(
+               :add_workspace_checkout,
+               %{path: occupied, repository_id: repo.id},
+               context.actor
+             )
+
+    assert File.read!(Path.join(occupied, "notes.txt")) == "keep"
+    refute File.exists?(Path.join(occupied, ".git"))
+  end
+
   test "plain folders can be added, refreshed and rescanned without Git", context do
     path = Path.join(context.root, "notes")
     File.mkdir!(path)
@@ -496,5 +540,24 @@ defmodule Minions.WorkspaceCheckoutsTest do
 
     Command.git!(path, ["remote", "add", "origin", "https://github.com/example/picker.git"])
     path
+  end
+
+  # Points `remote` at the local `source` repository for the rest of the test.
+  defp redirect_remote(source, remote) do
+    variables = %{
+      "GIT_CONFIG_COUNT" => "1",
+      "GIT_CONFIG_KEY_0" => "url.file://#{source}.insteadOf",
+      "GIT_CONFIG_VALUE_0" => remote
+    }
+
+    previous = Map.new(variables, fn {key, _} -> {key, System.get_env(key)} end)
+    System.put_env(variables)
+
+    on_exit(fn ->
+      Enum.each(previous, fn
+        {key, nil} -> System.delete_env(key)
+        {key, value} -> System.put_env(key, value)
+      end)
+    end)
   end
 end

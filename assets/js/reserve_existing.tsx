@@ -73,11 +73,13 @@ export function ReserveExisting({
     ReservationWorkItem[] | null
   >(null);
   const [workItemChoice, setWorkItemChoice] = useState("");
+  const [workItemMode, setWorkItemMode] = useState<"" | "existing" | "new">("");
   const selectTicket = (id: string, node: TicketPickerNode | null = null) => {
     setPendingIssue(node);
     setIssueId(id);
     setChoiceOverride(null);
     setWorkItemChoice("");
+    setWorkItemMode("");
   };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -166,6 +168,7 @@ export function ReserveExisting({
               if (result.requires_work_item_choice) {
                 setChoiceOverride(result.work_items as ReservationWorkItem[]);
                 setWorkItemChoice("");
+                setWorkItemMode("");
                 return;
               }
             }
@@ -197,7 +200,7 @@ export function ReserveExisting({
             ? "Choose one of this work item's other tickets, or find any ticket. The current primary ticket stays on the work item as an additional ticket. The branch, PR, and reservation are unchanged."
             : workItem
               ? "Additional tickets share this work item's branch, PR, and workflow. The ticket continues to name the branch."
-              : "Choose a ticket to reserve this checkout. If the ticket has unreserved workspaces for this repository, choose one to continue or create a new workspace."}
+              : "Choose a ticket to reserve this checkout. If the ticket has unreserved work items for this repository, use an existing one or add a new one."}
         </p>
         {workItem && primary && workItem.additionalTickets.length > 0 && (
           <fieldset className="stack-tight" disabled={busy}>
@@ -292,55 +295,82 @@ export function ReserveExisting({
         )}
         {existingWorkItems && (
           <fieldset className="reservation-work-item-choices" disabled={busy}>
-            <legend>Choose a workspace for this ticket</legend>
-            <p>
-              These workspaces are unreserved. Choose one to keep its branch,
-              pull request, status, and history. Terminal sessions stay with
-              their original checkout.
-            </p>
-            {existingWorkItems.map((item) => (
-              <div className="reservation-work-item-option" key={item.id}>
-                <label htmlFor={`reuse-work-item-${item.id}`}>
-                  <input
-                    id={`reuse-work-item-${item.id}`}
-                    type="radio"
-                    name="work-item-choice"
-                    value={item.id}
-                    checked={workItemChoice === item.id}
-                    disabled={!!item.unavailable_reason}
-                    onChange={() => setWorkItemChoice(item.id)}
-                  />
-                  <span>
-                    <strong>{item.branch || "No recorded branch"}</strong> ·{" "}
-                    {labels[item.status] || item.status}
-                  </span>
-                  {workItemChoice === item.id && (
-                    <span className="work-item-selected">Selected</span>
-                  )}
-                </label>
-                <div className="reservation-work-item-meta">
-                  {item.pull_request ? (
-                    <PullRequestLink
-                      href={item.pull_request.url}
-                      title={item.pull_request.title}
-                    >
-                      PR #{item.pull_request.number} · {item.pull_request.state}
-                    </PullRequestLink>
-                  ) : (
-                    <span className="muted">No pull request</span>
-                  )}
-                  <small>Created {date(item.inserted_at)}</small>
-                </div>
-                {item.unavailable_reason && <p>{item.unavailable_reason}</p>}
-                {item.branch_mismatch && (
-                  <p className="muted">
-                    This checkout is on {checkout?.branch || "a detached HEAD"}.
-                    The workspace's branch stays unchanged; no Git files or
-                    branches are changed by reserving.
-                  </p>
+            <label
+              className="reservation-work-item-option"
+              htmlFor="reserve-existing-work-item"
+            >
+              <input
+                id="reserve-existing-work-item"
+                type="radio"
+                name="work-item-mode"
+                value="existing"
+                checked={workItemMode === "existing"}
+                disabled={existingWorkItems.every(
+                  (item) => !!item.unavailable_reason,
                 )}
-              </div>
-            ))}
+                onChange={() => {
+                  setWorkItemMode("existing");
+                  setWorkItemChoice("");
+                }}
+              />
+              <span>Use an existing work item</span>
+            </label>
+            {workItemMode === "existing" && (
+              <p>
+                These work items are unreserved. Choose one to keep its branch,
+                pull request, status, and history. Terminal sessions stay with
+                their original checkout.
+              </p>
+            )}
+            {workItemMode === "existing" &&
+              existingWorkItems.map((item) => (
+                <div
+                  className="reservation-work-item-option reservation-work-item-nested"
+                  key={item.id}
+                >
+                  <label htmlFor={`reuse-work-item-${item.id}`}>
+                    <input
+                      id={`reuse-work-item-${item.id}`}
+                      type="radio"
+                      name="work-item-choice"
+                      value={item.id}
+                      checked={workItemChoice === item.id}
+                      disabled={!!item.unavailable_reason}
+                      onChange={() => setWorkItemChoice(item.id)}
+                    />
+                    <span>
+                      <strong>{item.branch || "No recorded branch"}</strong> ·{" "}
+                      {labels[item.status] || item.status}
+                    </span>
+                    {workItemChoice === item.id && (
+                      <span className="work-item-selected">Selected</span>
+                    )}
+                  </label>
+                  <div className="reservation-work-item-meta">
+                    {item.pull_request ? (
+                      <PullRequestLink
+                        href={item.pull_request.url}
+                        title={item.pull_request.title}
+                      >
+                        PR #{item.pull_request.number} ·{" "}
+                        {item.pull_request.state}
+                      </PullRequestLink>
+                    ) : (
+                      <span className="muted">No pull request</span>
+                    )}
+                    <small>Created {date(item.inserted_at)}</small>
+                  </div>
+                  {item.unavailable_reason && <p>{item.unavailable_reason}</p>}
+                  {item.branch_mismatch && (
+                    <p className="muted">
+                      This checkout is on{" "}
+                      {checkout?.branch || "a detached HEAD"}. The work item's
+                      branch stays unchanged; no Git files or branches are
+                      changed by reserving.
+                    </p>
+                  )}
+                </div>
+              ))}
             <label
               className="reservation-work-item-option"
               htmlFor="reserve-new-work-item"
@@ -348,15 +378,15 @@ export function ReserveExisting({
               <input
                 id="reserve-new-work-item"
                 type="radio"
-                name="work-item-choice"
+                name="work-item-mode"
                 value="new"
-                checked={workItemChoice === "new"}
-                onChange={() => setWorkItemChoice("new")}
+                checked={workItemMode === "new"}
+                onChange={() => {
+                  setWorkItemMode("new");
+                  setWorkItemChoice("new");
+                }}
               />
-              <span>Create a new workspace for this ticket</span>
-              {workItemChoice === "new" && (
-                <span className="work-item-selected">Selected</span>
-              )}
+              <span>Add a work item</span>
             </label>
           </fieldset>
         )}
@@ -394,9 +424,9 @@ export function ReserveExisting({
                 : workItem
                   ? "Add ticket"
                   : workItemChoice === "new"
-                    ? "Create workspace and reserve"
+                    ? "Add work item and reserve"
                     : existingWorkItems
-                      ? "Use workspace and reserve"
+                      ? "Use work item and reserve"
                       : "Reserve"}
           </button>
         </div>
