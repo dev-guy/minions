@@ -32,6 +32,10 @@ defmodule MinionsWeb.AuthController do
   def activity(conn, _params),
     do: conn |> MinionsWeb.IdleTimeout.touch() |> send_resp(204, "")
 
+  # A tab whose token went stale (the session was replaced in another tab) fetches the
+  # current one here; GET requests skip the CSRF check.
+  def csrf_token(conn, _params), do: json(conn, %{token: get_csrf_token()})
+
   def sign_out(conn, params) do
     if user = conn.assigns[:current_user] do
       MinionsWeb.Endpoint.broadcast("agents:user:#{user.id}", "disconnect", %{})
