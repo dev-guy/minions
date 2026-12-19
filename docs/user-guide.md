@@ -207,9 +207,9 @@ what it's running.
 | Node.js | Builds the browser assets |
 | PostgreSQL 16+ | Stores tickets, checkouts, sessions and history |
 | Git and the GitHub CLI (`gh`), signed in | Discovers checkouts and reads pull requests |
-| [tmux 3.6+](../README.md#run-locally) | Hosts agent sessions and browser terminals. Install it on the Phoenix server and check `tmux -V` before starting minions. |
+| [tmux 3.6+](../README.md#installing-tmux) | Hosts agent sessions and browser terminals. Install it on the Phoenix server and check `tmux -V` before starting minions. |
 | Claude Code, Codex or the Antigravity CLI (`agy`), signed in | The agents minions launches; one is enough |
-| `make`, a C++17 compiler, and a `SHELL` environment variable | Compile the terminal helper (`erlexec`) during `mix setup`; set `REBUILD_ERLEXEC=1` so it is compiled rather than downloaded (see the [README](../README.md#run-locally)) |
+| `make`, a C++17 compiler, and a `SHELL` environment variable | Compile the terminal helper (`erlexec`) from source by default during `mix setup` |
 | A ticket system | Linear, Jira Cloud or GitHub Issues for live search |
 
 ## Getting started

@@ -41,6 +41,12 @@ defmodule Minions.MixProject do
   #
   # Type `mix help deps` for examples and options.
   defp deps do
+    rebuild_erlexec =
+      case System.get_env("REBUILD_ERLEXEC", "1") do
+        "0" -> ""
+        value -> value
+      end
+
     [
       {:picosat_elixir, "~> 0.2"},
       {:sourceror, "~> 1.8", only: [:dev, :test]},
@@ -87,7 +93,7 @@ defmodule Minions.MixProject do
       {:jason, "~> 1.2"},
       {:dns_cluster, "~> 0.3"},
       {:bandit, "~> 1.5"},
-      {:erlexec, "~> 2.6"}
+      {:erlexec, "~> 2.6", system_env: [{"REBUILD_ERLEXEC", rebuild_erlexec}]}
     ]
   end
 

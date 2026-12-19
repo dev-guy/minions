@@ -38,7 +38,7 @@ tmux -V
 | Setting | Purpose |
 | --- | --- |
 | `SHELL` | You should already have this |
-| `REBUILD_ERLEXEC` | Optional. Set to 0 to avoid building `erlexec` |
+| `REBUILD_ERLEXEC` | Optional. Defaults to `1` (build from source). Set to `0` or an empty value to allow a precompiled helper |
 | `PGUSER`, `PGPASSWORD` | Optional. Overrides the credentials in `config/database.secret.exs` |
 | `PORT` | Optional. Server port, default `4000` |
 | `SECRET_KEY_BASE` | Optional. Read from `.local/secret_key_base` if not set. Signs browser sessions |
@@ -56,9 +56,10 @@ If you lose `.local/vault.key`, Jira and Linear credentials must be reestablishe
 
 ## Building
 
-Add `export REBUILD_ERLEXEC=0` to your shell profile to
-avoid building the terminal helper `erlexec` which requires a C compiler, but
-beware that an incompatible helper might be used.
+Minions defaults `REBUILD_ERLEXEC` to `1` when Mix builds erlexec. This builds
+the terminal helper from source for the version in `mix.lock`. To let erlexec
+try downloading a precompiled helper, set `REBUILD_ERLEXEC=0` or pass an empty
+value. A downloaded helper may be incompatible with the locked version.
 
 1. Start PostgreSQL on loopback port `5499`. Minions uses this port for both
    development and tests. Check that PostgreSQL is listening with
@@ -83,10 +84,9 @@ beware that an incompatible helper might be used.
    Replace the example password with the one you just set for the role.
 
 3. Install dependencies, build assets, and prepare the development and test
-   databases. Set the build variable in your current shell as well.
+   databases.
 
    ```sh
-   export REBUILD_ERLEXEC=1
    mix setup
    MIX_ENV=test mix ash.setup
    ```
