@@ -50,7 +50,8 @@ defmodule Minions.MixProject do
     [
       {:picosat_elixir, "~> 0.2"},
       {:sourceror, "~> 1.8", only: [:dev, :test]},
-      {:ash_typescript, "~> 0.19"},
+      {:ash_typescript, "~> 0.20.0"},
+      {:ash_rpc, "~> 0.2.0"},
       {:usage_rules, "~> 1.0", only: [:dev]},
       {:ash_cloak, "~> 0.5"},
       {:cloak, "~> 1.0"},

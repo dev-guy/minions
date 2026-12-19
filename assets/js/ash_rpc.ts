@@ -14,7 +14,7 @@ export interface ActionConfig {
   // Request data
   input?: Record<string, any> | undefined;
   identity?: any;
-  fields?: Array<string | Record<string, any>> | undefined; // Field selection
+  fields?: ReadonlyArray<string | Record<string, any>> | undefined; // Field selection
   filter?: Record<string, any> | undefined; // Filter options (for reads)
   sort?: string | string[] | undefined; // Sort options
   page?:
@@ -30,6 +30,7 @@ export interface ActionConfig {
         after?: string;
         before?: string;
       }
+    | false // No pagination: always a plain list
     | undefined;
 
   // Metadata
@@ -205,10 +206,10 @@ export async function executeValidationRpcRequest<T>(
 export type CheckHarnessUsageFields = UnifiedFieldSelection<HarnessResourceSchema>[];
 
 export type InferCheckHarnessUsageResult<
-  Fields extends CheckHarnessUsageFields | undefined,
+  Fields extends Readonly<CheckHarnessUsageFields> | undefined,
 > = InferResult<HarnessResourceSchema, Fields>;
 
-export type CheckHarnessUsageResult<Fields extends CheckHarnessUsageFields | undefined = undefined> = | { success: true; data: InferCheckHarnessUsageResult<Fields>; }
+export type CheckHarnessUsageResult<Fields extends Readonly<CheckHarnessUsageFields> | undefined = undefined> = | { success: true; data: InferCheckHarnessUsageResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -218,7 +219,7 @@ export type CheckHarnessUsageResult<Fields extends CheckHarnessUsageFields | und
  *
  * @ashActionType :update
  */
-export async function checkHarnessUsage<Fields extends CheckHarnessUsageFields | undefined = undefined>(
+export async function checkHarnessUsage<Fields extends Readonly<CheckHarnessUsageFields> | undefined = undefined>(
   config: {
   tenant?: string;
   identity: UUID;
@@ -271,23 +272,23 @@ export async function validateCheckHarnessUsage(
 
 
 export type ConfigureHarnessInput = {
-  label?: string;
-  executable?: string;
-  enabled?: boolean;
-  position?: number;
-  defaultModel?: string | null;
-  defaultEffort?: string;
-  color?: string;
-  usageCommand?: string;
+  label?: string | undefined;
+  executable?: string | undefined;
+  enabled?: boolean | undefined;
+  position?: number | undefined;
+  defaultModel?: string | null | undefined;
+  defaultEffort?: string | undefined;
+  color?: string | undefined;
+  usageCommand?: string | undefined;
 };
 
 export type ConfigureHarnessFields = UnifiedFieldSelection<HarnessResourceSchema>[];
 
 export type InferConfigureHarnessResult<
-  Fields extends ConfigureHarnessFields | undefined,
+  Fields extends Readonly<ConfigureHarnessFields> | undefined,
 > = InferResult<HarnessResourceSchema, Fields>;
 
-export type ConfigureHarnessResult<Fields extends ConfigureHarnessFields | undefined = undefined> = | { success: true; data: InferConfigureHarnessResult<Fields>; }
+export type ConfigureHarnessResult<Fields extends Readonly<ConfigureHarnessFields> | undefined = undefined> = | { success: true; data: InferConfigureHarnessResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -297,7 +298,7 @@ export type ConfigureHarnessResult<Fields extends ConfigureHarnessFields | undef
  *
  * @ashActionType :update
  */
-export async function configureHarness<Fields extends ConfigureHarnessFields | undefined = undefined>(
+export async function configureHarness<Fields extends Readonly<ConfigureHarnessFields> | undefined = undefined>(
   config: {
   tenant?: string;
   identity: UUID;
@@ -355,10 +356,10 @@ export async function validateConfigureHarness(
 
 export type ListHarnessesFields = UnifiedFieldSelection<HarnessResourceSchema>[];
 export type InferListHarnessesResult<
-  Fields extends ListHarnessesFields,
+  Fields extends Readonly<ListHarnessesFields>,
 > = Array<InferResult<HarnessResourceSchema, Fields>>;
 
-export type ListHarnessesResult<Fields extends ListHarnessesFields> = | { success: true; data: InferListHarnessesResult<Fields>; }
+export type ListHarnessesResult<Fields extends Readonly<ListHarnessesFields>> = | { success: true; data: InferListHarnessesResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -368,7 +369,7 @@ export type ListHarnessesResult<Fields extends ListHarnessesFields> = | { succes
  *
  * @ashActionType :read
  */
-export async function listHarnesses<Fields extends ListHarnessesFields>(
+export async function listHarnesses<Fields extends Readonly<ListHarnessesFields>>(
   config: {
   tenant?: string;
   fields: Fields;
@@ -423,10 +424,10 @@ export async function validateListHarnesses(
 export type CloseAgentNotificationFields = UnifiedFieldSelection<AgentNotificationResourceSchema>[];
 
 export type InferCloseAgentNotificationResult<
-  Fields extends CloseAgentNotificationFields | undefined,
+  Fields extends Readonly<CloseAgentNotificationFields> | undefined,
 > = InferResult<AgentNotificationResourceSchema, Fields>;
 
-export type CloseAgentNotificationResult<Fields extends CloseAgentNotificationFields | undefined = undefined> = | { success: true; data: InferCloseAgentNotificationResult<Fields>; }
+export type CloseAgentNotificationResult<Fields extends Readonly<CloseAgentNotificationFields> | undefined = undefined> = | { success: true; data: InferCloseAgentNotificationResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -436,7 +437,7 @@ export type CloseAgentNotificationResult<Fields extends CloseAgentNotificationFi
  *
  * @ashActionType :update
  */
-export async function closeAgentNotification<Fields extends CloseAgentNotificationFields | undefined = undefined>(
+export async function closeAgentNotification<Fields extends Readonly<CloseAgentNotificationFields> | undefined = undefined>(
   config: {
   tenant?: string;
   identity: UUID;
@@ -491,10 +492,10 @@ export async function validateCloseAgentNotification(
 export type CloseAgentNotificationSeenInTerminalFields = UnifiedFieldSelection<AgentNotificationResourceSchema>[];
 
 export type InferCloseAgentNotificationSeenInTerminalResult<
-  Fields extends CloseAgentNotificationSeenInTerminalFields | undefined,
+  Fields extends Readonly<CloseAgentNotificationSeenInTerminalFields> | undefined,
 > = InferResult<AgentNotificationResourceSchema, Fields>;
 
-export type CloseAgentNotificationSeenInTerminalResult<Fields extends CloseAgentNotificationSeenInTerminalFields | undefined = undefined> = | { success: true; data: InferCloseAgentNotificationSeenInTerminalResult<Fields>; }
+export type CloseAgentNotificationSeenInTerminalResult<Fields extends Readonly<CloseAgentNotificationSeenInTerminalFields> | undefined = undefined> = | { success: true; data: InferCloseAgentNotificationSeenInTerminalResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -504,7 +505,7 @@ export type CloseAgentNotificationSeenInTerminalResult<Fields extends CloseAgent
  *
  * @ashActionType :update
  */
-export async function closeAgentNotificationSeenInTerminal<Fields extends CloseAgentNotificationSeenInTerminalFields | undefined = undefined>(
+export async function closeAgentNotificationSeenInTerminal<Fields extends Readonly<CloseAgentNotificationSeenInTerminalFields> | undefined = undefined>(
   config: {
   tenant?: string;
   identity: UUID;
@@ -618,7 +619,7 @@ export type ListAgentNotificationHistoryFields = UnifiedFieldSelection<AgentNoti
 
 
 export type InferListAgentNotificationHistoryResult<
-  Fields extends ListAgentNotificationHistoryFields | undefined,
+  Fields extends Readonly<ListAgentNotificationHistoryFields> | undefined,
   Page extends ListAgentNotificationHistoryConfig["page"] = undefined
 > = ConditionalPaginatedResult<Page, Array<InferResult<AgentNotificationResourceSchema, Fields>>, {
   results: Array<InferResult<AgentNotificationResourceSchema, Fields>>;
@@ -631,7 +632,7 @@ export type InferListAgentNotificationHistoryResult<
 
 export type ListAgentNotificationHistoryConfig = {
   tenant?: string;
-  fields: ListAgentNotificationHistoryFields;
+  fields: Readonly<ListAgentNotificationHistoryFields>;
   filter?: AgentNotificationFilterInput;
   sort?: SortString<AgentNotificationSortField> | SortString<AgentNotificationSortField>[];
   page?: {
@@ -640,13 +641,13 @@ export type ListAgentNotificationHistoryConfig = {
     after?: never;
     before?: never;
     count?: boolean;
-  };
+  } | false;
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 };
 
-export type ListAgentNotificationHistoryResult<Fields extends ListAgentNotificationHistoryFields, Page extends ListAgentNotificationHistoryConfig["page"] = undefined> = | { success: true; data: InferListAgentNotificationHistoryResult<Fields, Page>; }
+export type ListAgentNotificationHistoryResult<Fields extends Readonly<ListAgentNotificationHistoryFields>, Page extends ListAgentNotificationHistoryConfig["page"] = undefined> = | { success: true; data: InferListAgentNotificationHistoryResult<Fields, Page>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -656,7 +657,7 @@ export type ListAgentNotificationHistoryResult<Fields extends ListAgentNotificat
  *
  * @ashActionType :read
  */
-export async function listAgentNotificationHistory<Fields extends ListAgentNotificationHistoryFields, Config extends ListAgentNotificationHistoryConfig = ListAgentNotificationHistoryConfig>(
+export async function listAgentNotificationHistory<Fields extends Readonly<ListAgentNotificationHistoryFields>, Config extends ListAgentNotificationHistoryConfig = ListAgentNotificationHistoryConfig>(
   config: Config & { fields: Fields }
 ): Promise<ListAgentNotificationHistoryResult<Fields, Config["page"]>> {
   const payload = {
@@ -665,7 +666,7 @@ export async function listAgentNotificationHistory<Fields extends ListAgentNotif
     ...(config.fields !== undefined && { fields: config.fields }),
     ...(config.filter && { filter: config.filter }),
     ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
-    ...(config.page && { page: config.page })
+    ...(config.page !== undefined && { page: config.page })
   };
 
   return executeActionRpcRequest<ListAgentNotificationHistoryResult<Fields, Config["page"]>>(
@@ -704,10 +705,10 @@ export async function validateListAgentNotificationHistory(
 export type MarkAgentNotificationSeenFields = UnifiedFieldSelection<AgentNotificationResourceSchema>[];
 
 export type InferMarkAgentNotificationSeenResult<
-  Fields extends MarkAgentNotificationSeenFields | undefined,
+  Fields extends Readonly<MarkAgentNotificationSeenFields> | undefined,
 > = InferResult<AgentNotificationResourceSchema, Fields>;
 
-export type MarkAgentNotificationSeenResult<Fields extends MarkAgentNotificationSeenFields | undefined = undefined> = | { success: true; data: InferMarkAgentNotificationSeenResult<Fields>; }
+export type MarkAgentNotificationSeenResult<Fields extends Readonly<MarkAgentNotificationSeenFields> | undefined = undefined> = | { success: true; data: InferMarkAgentNotificationSeenResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -717,7 +718,7 @@ export type MarkAgentNotificationSeenResult<Fields extends MarkAgentNotification
  *
  * @ashActionType :update
  */
-export async function markAgentNotificationSeen<Fields extends MarkAgentNotificationSeenFields | undefined = undefined>(
+export async function markAgentNotificationSeen<Fields extends Readonly<MarkAgentNotificationSeenFields> | undefined = undefined>(
   config: {
   tenant?: string;
   identity: UUID;
@@ -772,10 +773,10 @@ export async function validateMarkAgentNotificationSeen(
 export type MarkAgentNotificationUnreadFields = UnifiedFieldSelection<AgentNotificationResourceSchema>[];
 
 export type InferMarkAgentNotificationUnreadResult<
-  Fields extends MarkAgentNotificationUnreadFields | undefined,
+  Fields extends Readonly<MarkAgentNotificationUnreadFields> | undefined,
 > = InferResult<AgentNotificationResourceSchema, Fields>;
 
-export type MarkAgentNotificationUnreadResult<Fields extends MarkAgentNotificationUnreadFields | undefined = undefined> = | { success: true; data: InferMarkAgentNotificationUnreadResult<Fields>; }
+export type MarkAgentNotificationUnreadResult<Fields extends Readonly<MarkAgentNotificationUnreadFields> | undefined = undefined> = | { success: true; data: InferMarkAgentNotificationUnreadResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -785,7 +786,7 @@ export type MarkAgentNotificationUnreadResult<Fields extends MarkAgentNotificati
  *
  * @ashActionType :update
  */
-export async function markAgentNotificationUnread<Fields extends MarkAgentNotificationUnreadFields | undefined = undefined>(
+export async function markAgentNotificationUnread<Fields extends Readonly<MarkAgentNotificationUnreadFields> | undefined = undefined>(
   config: {
   tenant?: string;
   identity: UUID;
@@ -839,10 +840,10 @@ export async function validateMarkAgentNotificationUnread(
 
 export type ListAgentNotificationsNeedingAttentionFields = UnifiedFieldSelection<AgentNotificationResourceSchema>[];
 export type InferListAgentNotificationsNeedingAttentionResult<
-  Fields extends ListAgentNotificationsNeedingAttentionFields,
+  Fields extends Readonly<ListAgentNotificationsNeedingAttentionFields>,
 > = Array<InferResult<AgentNotificationResourceSchema, Fields>>;
 
-export type ListAgentNotificationsNeedingAttentionResult<Fields extends ListAgentNotificationsNeedingAttentionFields> = | { success: true; data: InferListAgentNotificationsNeedingAttentionResult<Fields>; }
+export type ListAgentNotificationsNeedingAttentionResult<Fields extends Readonly<ListAgentNotificationsNeedingAttentionFields>> = | { success: true; data: InferListAgentNotificationsNeedingAttentionResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -852,7 +853,7 @@ export type ListAgentNotificationsNeedingAttentionResult<Fields extends ListAgen
  *
  * @ashActionType :read
  */
-export async function listAgentNotificationsNeedingAttention<Fields extends ListAgentNotificationsNeedingAttentionFields>(
+export async function listAgentNotificationsNeedingAttention<Fields extends Readonly<ListAgentNotificationsNeedingAttentionFields>>(
   config: {
   tenant?: string;
   fields: Fields;
@@ -907,25 +908,25 @@ export async function validateListAgentNotificationsNeedingAttention(
 export type CreateSkillDefinitionInput = {
   key: string;
   label: string;
-  description?: string;
-  skill?: string;
-  template?: string;
-  fields?: Array<SkillFieldInputSchema>;
-  requires?: Array<"pr" | "ticket">;
-  branchNot?: Array<string>;
-  samplePrompts?: Array<string>;
-  harnesses?: Array<string>;
-  position?: number;
-  enabled?: boolean;
+  description?: string | undefined;
+  skill?: string | undefined;
+  template?: string | undefined;
+  fields?: Array<SkillFieldInputSchema> | undefined;
+  requires?: Array<"pr" | "ticket"> | undefined;
+  branchNot?: Array<string> | undefined;
+  samplePrompts?: Array<string> | undefined;
+  harnesses?: Array<string> | undefined;
+  position?: number | undefined;
+  enabled?: boolean | undefined;
 };
 
 export type CreateSkillDefinitionFields = UnifiedFieldSelection<SkillDefinitionResourceSchema>[];
 
 export type InferCreateSkillDefinitionResult<
-  Fields extends CreateSkillDefinitionFields | undefined,
+  Fields extends Readonly<CreateSkillDefinitionFields> | undefined,
 > = InferResult<SkillDefinitionResourceSchema, Fields>;
 
-export type CreateSkillDefinitionResult<Fields extends CreateSkillDefinitionFields | undefined = undefined> = | { success: true; data: InferCreateSkillDefinitionResult<Fields>; }
+export type CreateSkillDefinitionResult<Fields extends Readonly<CreateSkillDefinitionFields> | undefined = undefined> = | { success: true; data: InferCreateSkillDefinitionResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -935,7 +936,7 @@ export type CreateSkillDefinitionResult<Fields extends CreateSkillDefinitionFiel
  *
  * @ashActionType :create
  */
-export async function createSkillDefinition<Fields extends CreateSkillDefinitionFields | undefined = undefined>(
+export async function createSkillDefinition<Fields extends Readonly<CreateSkillDefinitionFields> | undefined = undefined>(
   config: {
   tenant?: string;
   input: CreateSkillDefinitionInput;
@@ -1049,10 +1050,10 @@ export async function validateDestroySkillDefinition(
 
 export type ListSkillDefinitionsFields = UnifiedFieldSelection<SkillDefinitionResourceSchema>[];
 export type InferListSkillDefinitionsResult<
-  Fields extends ListSkillDefinitionsFields,
+  Fields extends Readonly<ListSkillDefinitionsFields>,
 > = Array<InferResult<SkillDefinitionResourceSchema, Fields>>;
 
-export type ListSkillDefinitionsResult<Fields extends ListSkillDefinitionsFields> = | { success: true; data: InferListSkillDefinitionsResult<Fields>; }
+export type ListSkillDefinitionsResult<Fields extends Readonly<ListSkillDefinitionsFields>> = | { success: true; data: InferListSkillDefinitionsResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -1062,7 +1063,7 @@ export type ListSkillDefinitionsResult<Fields extends ListSkillDefinitionsFields
  *
  * @ashActionType :read
  */
-export async function listSkillDefinitions<Fields extends ListSkillDefinitionsFields>(
+export async function listSkillDefinitions<Fields extends Readonly<ListSkillDefinitionsFields>>(
   config: {
   tenant?: string;
   fields: Fields;
@@ -1115,27 +1116,27 @@ export async function validateListSkillDefinitions(
 
 
 export type UpdateSkillDefinitionInput = {
-  key?: string;
-  label?: string;
-  description?: string;
-  skill?: string;
-  template?: string;
-  fields?: Array<SkillFieldInputSchema>;
-  requires?: Array<"pr" | "ticket">;
-  branchNot?: Array<string>;
-  samplePrompts?: Array<string>;
-  harnesses?: Array<string>;
-  position?: number;
-  enabled?: boolean;
+  key?: string | undefined;
+  label?: string | undefined;
+  description?: string | undefined;
+  skill?: string | undefined;
+  template?: string | undefined;
+  fields?: Array<SkillFieldInputSchema> | undefined;
+  requires?: Array<"pr" | "ticket"> | undefined;
+  branchNot?: Array<string> | undefined;
+  samplePrompts?: Array<string> | undefined;
+  harnesses?: Array<string> | undefined;
+  position?: number | undefined;
+  enabled?: boolean | undefined;
 };
 
 export type UpdateSkillDefinitionFields = UnifiedFieldSelection<SkillDefinitionResourceSchema>[];
 
 export type InferUpdateSkillDefinitionResult<
-  Fields extends UpdateSkillDefinitionFields | undefined,
+  Fields extends Readonly<UpdateSkillDefinitionFields> | undefined,
 > = InferResult<SkillDefinitionResourceSchema, Fields>;
 
-export type UpdateSkillDefinitionResult<Fields extends UpdateSkillDefinitionFields | undefined = undefined> = | { success: true; data: InferUpdateSkillDefinitionResult<Fields>; }
+export type UpdateSkillDefinitionResult<Fields extends Readonly<UpdateSkillDefinitionFields> | undefined = undefined> = | { success: true; data: InferUpdateSkillDefinitionResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -1145,7 +1146,7 @@ export type UpdateSkillDefinitionResult<Fields extends UpdateSkillDefinitionFiel
  *
  * @ashActionType :update
  */
-export async function updateSkillDefinition<Fields extends UpdateSkillDefinitionFields | undefined = undefined>(
+export async function updateSkillDefinition<Fields extends Readonly<UpdateSkillDefinitionFields> | undefined = undefined>(
   config: {
   tenant?: string;
   identity: UUID;
@@ -1205,7 +1206,7 @@ export type ListAgentSettingsFields = UnifiedFieldSelection<AgentSettingsResourc
 
 
 export type InferListAgentSettingsResult<
-  Fields extends ListAgentSettingsFields | undefined,
+  Fields extends Readonly<ListAgentSettingsFields> | undefined,
   Page extends ListAgentSettingsConfig["page"] = undefined
 > = ConditionalPaginatedResultMixed<Page, Array<InferResult<AgentSettingsResourceSchema, Fields>>, {
   results: Array<InferResult<AgentSettingsResourceSchema, Fields>>;
@@ -1228,26 +1229,30 @@ export type InferListAgentSettingsResult<
 
 export type ListAgentSettingsConfig = {
   tenant?: string;
-  fields: ListAgentSettingsFields;
+  fields: Readonly<ListAgentSettingsFields>;
   filter?: AgentSettingsFilterInput;
   sort?: SortString<AgentSettingsSortField> | SortString<AgentSettingsSortField>[];
   page?: (
     {
       limit?: number;
       offset?: number;
+      after?: never;
+      before?: never;
       count?: boolean;
     } | {
       limit?: number;
       after?: string;
       before?: string;
+      offset?: never;
+      count?: boolean;
     }
-  );
+  ) | false;
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 };
 
-export type ListAgentSettingsResult<Fields extends ListAgentSettingsFields, Page extends ListAgentSettingsConfig["page"] = undefined> = | { success: true; data: InferListAgentSettingsResult<Fields, Page>; }
+export type ListAgentSettingsResult<Fields extends Readonly<ListAgentSettingsFields>, Page extends ListAgentSettingsConfig["page"] = undefined> = | { success: true; data: InferListAgentSettingsResult<Fields, Page>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -1257,7 +1262,7 @@ export type ListAgentSettingsResult<Fields extends ListAgentSettingsFields, Page
  *
  * @ashActionType :read
  */
-export async function listAgentSettings<Fields extends ListAgentSettingsFields, Config extends ListAgentSettingsConfig = ListAgentSettingsConfig>(
+export async function listAgentSettings<Fields extends Readonly<ListAgentSettingsFields>, Config extends ListAgentSettingsConfig = ListAgentSettingsConfig>(
   config: Config & { fields: Fields }
 ): Promise<ListAgentSettingsResult<Fields, Config["page"]>> {
   const payload = {
@@ -1266,7 +1271,7 @@ export async function listAgentSettings<Fields extends ListAgentSettingsFields, 
     ...(config.fields !== undefined && { fields: config.fields }),
     ...(config.filter && { filter: config.filter }),
     ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
-    ...(config.page && { page: config.page })
+    ...(config.page !== undefined && { page: config.page })
   };
 
   return executeActionRpcRequest<ListAgentSettingsResult<Fields, Config["page"]>>(
@@ -1306,7 +1311,7 @@ export type ListCheckoutsFields = UnifiedFieldSelection<CheckoutResourceSchema>[
 
 
 export type InferListCheckoutsResult<
-  Fields extends ListCheckoutsFields | undefined,
+  Fields extends Readonly<ListCheckoutsFields> | undefined,
   Page extends ListCheckoutsConfig["page"] = undefined
 > = ConditionalPaginatedResultMixed<Page, Array<InferResult<CheckoutResourceSchema, Fields>>, {
   results: Array<InferResult<CheckoutResourceSchema, Fields>>;
@@ -1329,26 +1334,30 @@ export type InferListCheckoutsResult<
 
 export type ListCheckoutsConfig = {
   tenant?: string;
-  fields: ListCheckoutsFields;
+  fields: Readonly<ListCheckoutsFields>;
   filter?: CheckoutFilterInput;
   sort?: SortString<CheckoutSortField> | SortString<CheckoutSortField>[];
   page?: (
     {
       limit?: number;
       offset?: number;
+      after?: never;
+      before?: never;
       count?: boolean;
     } | {
       limit?: number;
       after?: string;
       before?: string;
+      offset?: never;
+      count?: boolean;
     }
-  );
+  ) | false;
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 };
 
-export type ListCheckoutsResult<Fields extends ListCheckoutsFields, Page extends ListCheckoutsConfig["page"] = undefined> = | { success: true; data: InferListCheckoutsResult<Fields, Page>; }
+export type ListCheckoutsResult<Fields extends Readonly<ListCheckoutsFields>, Page extends ListCheckoutsConfig["page"] = undefined> = | { success: true; data: InferListCheckoutsResult<Fields, Page>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -1358,7 +1367,7 @@ export type ListCheckoutsResult<Fields extends ListCheckoutsFields, Page extends
  *
  * @ashActionType :read
  */
-export async function listCheckouts<Fields extends ListCheckoutsFields, Config extends ListCheckoutsConfig = ListCheckoutsConfig>(
+export async function listCheckouts<Fields extends Readonly<ListCheckoutsFields>, Config extends ListCheckoutsConfig = ListCheckoutsConfig>(
   config: Config & { fields: Fields }
 ): Promise<ListCheckoutsResult<Fields, Config["page"]>> {
   const payload = {
@@ -1367,7 +1376,7 @@ export async function listCheckouts<Fields extends ListCheckoutsFields, Config e
     ...(config.fields !== undefined && { fields: config.fields }),
     ...(config.filter && { filter: config.filter }),
     ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
-    ...(config.page && { page: config.page })
+    ...(config.page !== undefined && { page: config.page })
   };
 
   return executeActionRpcRequest<ListCheckoutsResult<Fields, Config["page"]>>(
@@ -1538,8 +1547,8 @@ export async function validateAddWorkItemTicket(
 
 export type AddWorkspaceCheckoutInput = {
   path: string;
-  title?: string | null;
-  repositoryId?: UUID | null;
+  title?: string | null | undefined;
+  repositoryId?: UUID | null | undefined;
 };
 
 export type InferAddWorkspaceCheckoutResult = Record<string, any>;
@@ -1606,7 +1615,7 @@ export async function validateAddWorkspaceCheckout(
 
 export type AgentActionInput = {
   operation: string;
-  params?: Record<string, any> | null;
+  params?: Record<string, any> | null | undefined;
 };
 
 export type InferAgentActionResult = Record<string, any>;
@@ -1730,7 +1739,7 @@ export async function validateAgentNotificationHealth(
 
 
 export type AntigravityInboxInput = {
-  connect?: boolean | null;
+  connect?: boolean | null | undefined;
 };
 
 export type InferAntigravityInboxResult = Record<string, any>;
@@ -1796,8 +1805,8 @@ export async function validateAntigravityInbox(
 
 
 export type BranchPullRequestsInput = {
-  workItemId?: UUID | null;
-  checkoutId?: UUID | null;
+  workItemId?: UUID | null | undefined;
+  checkoutId?: UUID | null | undefined;
 };
 
 export type InferBranchPullRequestsResult = Record<string, any>;
@@ -1863,7 +1872,7 @@ export async function validateBranchPullRequests(
 
 
 export type BrowseScanRootsInput = {
-  path?: string | null;
+  path?: string | null | undefined;
 };
 
 export type InferBrowseScanRootsResult = Record<string, any>;
@@ -1995,12 +2004,12 @@ export async function validateBrowseWorkspaceCheckout(
 
 
 export type CheckPrReviewsInput = {
-  workItemId?: UUID | null;
-  checkoutId?: UUID | null;
-  model?: string | null;
-  effort?: string | null;
-  yolo?: boolean | null;
-  additionalPrompt?: string | null;
+  workItemId?: UUID | null | undefined;
+  checkoutId?: UUID | null | undefined;
+  model?: string | null | undefined;
+  effort?: string | null | undefined;
+  yolo?: boolean | null | undefined;
+  additionalPrompt?: string | null | undefined;
 };
 
 export type InferCheckPrReviewsResult = Record<string, any>;
@@ -3109,9 +3118,9 @@ export async function validateInboxSettings(
 
 
 export type LinearSearchOptionsInput = {
-  teamPrefixes?: Array<string> | null;
+  teamPrefixes?: Array<string> | null | undefined;
   kind: string;
-  teamPrefix?: string | null;
+  teamPrefix?: string | null | undefined;
 };
 
 export type InferLinearSearchOptionsResult = Record<string, any>;
@@ -3435,7 +3444,7 @@ export async function validatePrepareBranch(
 
 export type PrepareWorkspaceCheckoutInput = {
   path: string;
-  repositoryId?: UUID | null;
+  repositoryId?: UUID | null | undefined;
 };
 
 export type InferPrepareWorkspaceCheckoutResult = Record<string, any>;
@@ -3884,7 +3893,7 @@ export async function validateRefreshCheckout(
 
 
 export type RefreshGitStateInput = {
-  force?: boolean | null;
+  force?: boolean | null | undefined;
 };
 
 export type InferRefreshGitStateResult = Record<string, any>;
@@ -4207,8 +4216,8 @@ export async function validateRefreshWorkItemPullRequest(
 
 export type ReleaseCheckoutInput = {
   workItemId: UUID;
-  confirmOpenSessions?: boolean;
-  stopOpenSessions?: boolean;
+  confirmOpenSessions?: boolean | undefined;
+  stopOpenSessions?: boolean | undefined;
 };
 
 export type InferReleaseCheckoutResult = Record<string, any>;
@@ -4801,8 +4810,8 @@ export async function validateReserveCheckout(
 export type ReserveExistingCheckoutInput = {
   ticketId: UUID;
   checkoutId: UUID;
-  workItemId?: UUID | null;
-  createNew?: boolean;
+  workItemId?: UUID | null | undefined;
+  createNew?: boolean | undefined;
 };
 
 export type InferReserveExistingCheckoutResult = Record<string, any>;
@@ -4870,8 +4879,8 @@ export async function validateReserveExistingCheckout(
 export type ReserveLinearCheckoutInput = {
   issueId: UUID;
   checkoutId: UUID;
-  workItemId?: UUID | null;
-  createNew?: boolean;
+  workItemId?: UUID | null | undefined;
+  createNew?: boolean | undefined;
 };
 
 export type InferReserveLinearCheckoutResult = Record<string, any>;
@@ -5003,14 +5012,14 @@ export async function validateRestoreCheckout(
 
 
 export type SearchLinearInput = {
-  teamPrefixes?: Array<string> | null;
-  term?: string;
-  assigneeIds?: Array<UUID> | null;
-  cycleIds?: Array<UUID> | null;
-  statusIds?: Array<UUID> | null;
-  afterCursor?: string | null;
-  teamPrefix?: string | null;
-  source?: string | null;
+  teamPrefixes?: Array<string> | null | undefined;
+  term?: string | undefined;
+  assigneeIds?: Array<UUID> | null | undefined;
+  cycleIds?: Array<UUID> | null | undefined;
+  statusIds?: Array<UUID> | null | undefined;
+  afterCursor?: string | null | undefined;
+  teamPrefix?: string | null | undefined;
+  source?: string | null | undefined;
 };
 
 export type InferSearchLinearResult = Record<string, any>;
@@ -5077,13 +5086,13 @@ export async function validateSearchLinear(
 
 export type SearchProviderTicketsInput = {
   ticketSystemId: UUID;
-  term?: string | null;
-  tracked?: boolean | null;
-  teamPrefixes?: Array<string> | null;
-  assigneeIds?: Array<UUID> | null;
-  cycleIds?: Array<UUID> | null;
-  statusIds?: Array<UUID> | null;
-  cursor?: string | null;
+  term?: string | null | undefined;
+  tracked?: boolean | null | undefined;
+  teamPrefixes?: Array<string> | null | undefined;
+  assigneeIds?: Array<UUID> | null | undefined;
+  cycleIds?: Array<UUID> | null | undefined;
+  statusIds?: Array<UUID> | null | undefined;
+  cursor?: string | null | undefined;
 };
 
 export type InferSearchProviderTicketsResult = Record<string, any>;
@@ -5207,9 +5216,9 @@ export async function validateSessionSettings(
 
 
 export type SetGithubIdentityInput = {
-  repositoryId?: UUID | null;
-  workItemId?: UUID | null;
-  githubLogin?: string | null;
+  repositoryId?: UUID | null | undefined;
+  workItemId?: UUID | null | undefined;
+  githubLogin?: string | null | undefined;
 };
 
 export type InferSetGithubIdentityResult = Record<string, any>;
@@ -5611,9 +5620,9 @@ export async function validateSetTicketSystemEnabled(
 export type StartTicketWorkspaceInput = {
   ticketId: UUID;
   path: string;
-  repositoryId?: UUID | null;
-  workItemId?: UUID | null;
-  createNew?: boolean;
+  repositoryId?: UUID | null | undefined;
+  workItemId?: UUID | null | undefined;
+  createNew?: boolean | undefined;
 };
 
 export type InferStartTicketWorkspaceResult = Record<string, any>;
@@ -5931,7 +5940,7 @@ export type TransitionInput = {
   workItemId: UUID;
   expectedStatus: string;
   target: string;
-  rationale?: string | null;
+  rationale?: string | null | undefined;
 };
 
 export type InferTransitionResult = Record<string, any>;
@@ -5998,7 +6007,7 @@ export async function validateTransition(
 
 export type UpdateCheckoutCommentInput = {
   checkoutId: UUID;
-  comment?: string | null;
+  comment?: string | null | undefined;
 };
 
 export type InferUpdateCheckoutCommentResult = Record<string, any>;
@@ -6130,7 +6139,7 @@ export async function validateUpdateGeneralSettings(
 
 
 export type UpdateIdleTimeoutInput = {
-  idleTimeoutMinutes?: number | null;
+  idleTimeoutMinutes?: number | null | undefined;
 };
 
 export type InferUpdateIdleTimeoutResult = Record<string, any>;
@@ -6395,12 +6404,12 @@ export async function validateUpdatePromptSettings(
 
 
 export type UpdateRefreshSettingsInput = {
-  gitActiveSeconds?: number | null;
-  gitIdleSeconds?: number | null;
-  githubMinutes?: number | null;
-  checkoutScanMinutes?: number | null;
-  ticketMinutes?: number | null;
-  harnessUsageMinutes?: number | null;
+  gitActiveSeconds?: number | null | undefined;
+  gitIdleSeconds?: number | null | undefined;
+  githubMinutes?: number | null | undefined;
+  checkoutScanMinutes?: number | null | undefined;
+  ticketMinutes?: number | null | undefined;
+  harnessUsageMinutes?: number | null | undefined;
 };
 
 export type InferUpdateRefreshSettingsResult = Record<string, any>;
@@ -6740,7 +6749,7 @@ export async function validateUpdateTmuxSettings(
 export type UpdateUserProfileInput = {
   firstName: string;
   lastName: string;
-  idleTimeoutMinutes?: number | null;
+  idleTimeoutMinutes?: number | null | undefined;
 };
 
 export type InferUpdateUserProfileResult = Record<string, any>;
@@ -6864,16 +6873,16 @@ export async function validateUserSession(
 
 
 export type ChangeDocumentTypeInput = {
-  type?: "note" | "plan";
+  type?: "note" | "plan" | undefined;
 };
 
 export type ChangeDocumentTypeFields = UnifiedFieldSelection<DocumentResourceSchema>[];
 
 export type InferChangeDocumentTypeResult<
-  Fields extends ChangeDocumentTypeFields | undefined,
+  Fields extends Readonly<ChangeDocumentTypeFields> | undefined,
 > = InferResult<DocumentResourceSchema, Fields>;
 
-export type ChangeDocumentTypeResult<Fields extends ChangeDocumentTypeFields | undefined = undefined> = | { success: true; data: InferChangeDocumentTypeResult<Fields>; }
+export type ChangeDocumentTypeResult<Fields extends Readonly<ChangeDocumentTypeFields> | undefined = undefined> = | { success: true; data: InferChangeDocumentTypeResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -6883,7 +6892,7 @@ export type ChangeDocumentTypeResult<Fields extends ChangeDocumentTypeFields | u
  *
  * @ashActionType :update
  */
-export async function changeDocumentType<Fields extends ChangeDocumentTypeFields | undefined = undefined>(
+export async function changeDocumentType<Fields extends Readonly<ChangeDocumentTypeFields> | undefined = undefined>(
   config: {
   tenant?: string;
   identity: UUID;
@@ -7001,10 +7010,10 @@ export async function validateDeleteDocument(
 
 export type ListDocumentsFields = UnifiedFieldSelection<DocumentResourceSchema>[];
 export type InferListDocumentsResult<
-  Fields extends ListDocumentsFields,
+  Fields extends Readonly<ListDocumentsFields>,
 > = Array<InferResult<DocumentResourceSchema, Fields>>;
 
-export type ListDocumentsResult<Fields extends ListDocumentsFields> = | { success: true; data: InferListDocumentsResult<Fields>; }
+export type ListDocumentsResult<Fields extends Readonly<ListDocumentsFields>> = | { success: true; data: InferListDocumentsResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -7014,7 +7023,7 @@ export type ListDocumentsResult<Fields extends ListDocumentsFields> = | { succes
  *
  * @ashActionType :read
  */
-export async function listDocuments<Fields extends ListDocumentsFields>(
+export async function listDocuments<Fields extends Readonly<ListDocumentsFields>>(
   config: {
   tenant?: string;
   fields: Fields;
@@ -7127,16 +7136,16 @@ export async function validateDocumentLiveToken(
 export type StartDocumentInput = {
   type: "note" | "plan";
   title: string;
-  content?: Record<string, any> | null;
+  content?: Record<string, any> | null | undefined;
 };
 
 export type StartDocumentFields = UnifiedFieldSelection<DocumentResourceSchema>[];
 
 export type InferStartDocumentResult<
-  Fields extends StartDocumentFields | undefined,
+  Fields extends Readonly<StartDocumentFields> | undefined,
 > = InferResult<DocumentResourceSchema, Fields>;
 
-export type StartDocumentResult<Fields extends StartDocumentFields | undefined = undefined> = | { success: true; data: InferStartDocumentResult<Fields>; }
+export type StartDocumentResult<Fields extends Readonly<StartDocumentFields> | undefined = undefined> = | { success: true; data: InferStartDocumentResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -7146,7 +7155,7 @@ export type StartDocumentResult<Fields extends StartDocumentFields | undefined =
  *
  * @ashActionType :create
  */
-export async function startDocument<Fields extends StartDocumentFields | undefined = undefined>(
+export async function startDocument<Fields extends Readonly<StartDocumentFields> | undefined = undefined>(
   config: {
   tenant?: string;
   input: StartDocumentInput;
@@ -7199,18 +7208,18 @@ export async function validateStartDocument(
 
 
 export type AutosaveDocumentRevisionInput = {
-  title?: string;
-  content?: Record<string, any>;
+  title?: string | undefined;
+  content?: Record<string, any> | undefined;
   lockVersion: number;
 };
 
 export type AutosaveDocumentRevisionFields = UnifiedFieldSelection<DocumentRevisionResourceSchema>[];
 
 export type InferAutosaveDocumentRevisionResult<
-  Fields extends AutosaveDocumentRevisionFields | undefined,
+  Fields extends Readonly<AutosaveDocumentRevisionFields> | undefined,
 > = InferResult<DocumentRevisionResourceSchema, Fields>;
 
-export type AutosaveDocumentRevisionResult<Fields extends AutosaveDocumentRevisionFields | undefined = undefined> = | { success: true; data: InferAutosaveDocumentRevisionResult<Fields>; }
+export type AutosaveDocumentRevisionResult<Fields extends Readonly<AutosaveDocumentRevisionFields> | undefined = undefined> = | { success: true; data: InferAutosaveDocumentRevisionResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -7220,7 +7229,7 @@ export type AutosaveDocumentRevisionResult<Fields extends AutosaveDocumentRevisi
  *
  * @ashActionType :update
  */
-export async function autosaveDocumentRevision<Fields extends AutosaveDocumentRevisionFields | undefined = undefined>(
+export async function autosaveDocumentRevision<Fields extends Readonly<AutosaveDocumentRevisionFields> | undefined = undefined>(
   config: {
   tenant?: string;
   identity: UUID;
@@ -7287,10 +7296,10 @@ export type CreateDocumentRevisionInput = {
 export type CreateDocumentRevisionFields = UnifiedFieldSelection<DocumentRevisionResourceSchema>[];
 
 export type InferCreateDocumentRevisionResult<
-  Fields extends CreateDocumentRevisionFields | undefined,
+  Fields extends Readonly<CreateDocumentRevisionFields> | undefined,
 > = InferResult<DocumentRevisionResourceSchema, Fields>;
 
-export type CreateDocumentRevisionResult<Fields extends CreateDocumentRevisionFields | undefined = undefined> = | { success: true; data: InferCreateDocumentRevisionResult<Fields>; }
+export type CreateDocumentRevisionResult<Fields extends Readonly<CreateDocumentRevisionFields> | undefined = undefined> = | { success: true; data: InferCreateDocumentRevisionResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -7300,7 +7309,7 @@ export type CreateDocumentRevisionResult<Fields extends CreateDocumentRevisionFi
  *
  * @ashActionType :create
  */
-export async function createDocumentRevision<Fields extends CreateDocumentRevisionFields | undefined = undefined>(
+export async function createDocumentRevision<Fields extends Readonly<CreateDocumentRevisionFields> | undefined = undefined>(
   config: {
   tenant?: string;
   input: CreateDocumentRevisionInput;
@@ -7354,17 +7363,17 @@ export async function validateCreateDocumentRevision(
 
 export type ListDocumentRevisionsInput = {
   documentId: UUID;
-  perHour?: number | null;
-  utcOffsetMinutes?: number | null;
-  from?: UtcDateTimeUsec | null;
-  to?: UtcDateTimeUsec | null;
+  perHour?: number | null | undefined;
+  utcOffsetMinutes?: number | null | undefined;
+  from?: UtcDateTimeUsec | null | undefined;
+  to?: UtcDateTimeUsec | null | undefined;
 };
 
 export type ListDocumentRevisionsFields = UnifiedFieldSelection<DocumentRevisionResourceSchema>[];
 
 
 export type InferListDocumentRevisionsResult<
-  Fields extends ListDocumentRevisionsFields | undefined,
+  Fields extends Readonly<ListDocumentRevisionsFields> | undefined,
   Page extends ListDocumentRevisionsConfig["page"] = undefined
 > = ConditionalPaginatedResult<Page, Array<InferResult<DocumentRevisionResourceSchema, Fields>>, {
   results: Array<InferResult<DocumentRevisionResourceSchema, Fields>>;
@@ -7378,7 +7387,7 @@ export type InferListDocumentRevisionsResult<
 export type ListDocumentRevisionsConfig = {
   tenant?: string;
   input: ListDocumentRevisionsInput;
-  fields: ListDocumentRevisionsFields;
+  fields: Readonly<ListDocumentRevisionsFields>;
   filter?: DocumentRevisionFilterInput;
   sort?: SortString<DocumentRevisionSortField> | SortString<DocumentRevisionSortField>[];
   page?: {
@@ -7387,13 +7396,13 @@ export type ListDocumentRevisionsConfig = {
     after?: never;
     before?: never;
     count?: boolean;
-  };
+  } | false;
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 };
 
-export type ListDocumentRevisionsResult<Fields extends ListDocumentRevisionsFields, Page extends ListDocumentRevisionsConfig["page"] = undefined> = | { success: true; data: InferListDocumentRevisionsResult<Fields, Page>; }
+export type ListDocumentRevisionsResult<Fields extends Readonly<ListDocumentRevisionsFields>, Page extends ListDocumentRevisionsConfig["page"] = undefined> = | { success: true; data: InferListDocumentRevisionsResult<Fields, Page>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -7403,7 +7412,7 @@ export type ListDocumentRevisionsResult<Fields extends ListDocumentRevisionsFiel
  *
  * @ashActionType :read
  */
-export async function listDocumentRevisions<Fields extends ListDocumentRevisionsFields, Config extends ListDocumentRevisionsConfig = ListDocumentRevisionsConfig>(
+export async function listDocumentRevisions<Fields extends Readonly<ListDocumentRevisionsFields>, Config extends ListDocumentRevisionsConfig = ListDocumentRevisionsConfig>(
   config: Config & { fields: Fields }
 ): Promise<ListDocumentRevisionsResult<Fields, Config["page"]>> {
   const payload = {
@@ -7413,7 +7422,7 @@ export async function listDocumentRevisions<Fields extends ListDocumentRevisions
     ...(config.fields !== undefined && { fields: config.fields }),
     ...(config.filter && { filter: config.filter }),
     ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
-    ...(config.page && { page: config.page })
+    ...(config.page !== undefined && { page: config.page })
   };
 
   return executeActionRpcRequest<ListDocumentRevisionsResult<Fields, Config["page"]>>(
@@ -7453,10 +7462,10 @@ export async function validateListDocumentRevisions(
 
 export type GetDocumentRevisionFields = UnifiedFieldSelection<DocumentRevisionResourceSchema>[];
 export type InferGetDocumentRevisionResult<
-  Fields extends GetDocumentRevisionFields,
+  Fields extends Readonly<GetDocumentRevisionFields>,
 > = InferResult<DocumentRevisionResourceSchema, Fields>;
 
-export type GetDocumentRevisionResult<Fields extends GetDocumentRevisionFields> = | { success: true; data: InferGetDocumentRevisionResult<Fields>; }
+export type GetDocumentRevisionResult<Fields extends Readonly<GetDocumentRevisionFields>> = | { success: true; data: InferGetDocumentRevisionResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -7466,7 +7475,7 @@ export type GetDocumentRevisionResult<Fields extends GetDocumentRevisionFields> 
  *
  * @ashActionType :read
  */
-export async function getDocumentRevision<Fields extends GetDocumentRevisionFields>(
+export async function getDocumentRevision<Fields extends Readonly<GetDocumentRevisionFields>>(
   config: {
   tenant?: string;
   getBy: {
@@ -7501,6 +7510,9 @@ export async function getDocumentRevision<Fields extends GetDocumentRevisionFiel
 export async function validateGetDocumentRevision(
   config: {
   tenant?: string;
+  getBy: {
+    id: UUID;
+  };
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -7508,7 +7520,8 @@ export async function validateGetDocumentRevision(
 ): Promise<ValidationResult> {
   const payload = {
     action: "get_document_revision",
-    ...(config.tenant !== undefined && { tenant: config.tenant })
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    getBy: config.getBy
   };
 
   return executeValidationRpcRequest<ValidationResult>(
@@ -7522,7 +7535,7 @@ export type ListWorkflowEventsFields = UnifiedFieldSelection<EventResourceSchema
 
 
 export type InferListWorkflowEventsResult<
-  Fields extends ListWorkflowEventsFields | undefined,
+  Fields extends Readonly<ListWorkflowEventsFields> | undefined,
   Page extends ListWorkflowEventsConfig["page"] = undefined
 > = ConditionalPaginatedResultMixed<Page, Array<InferResult<EventResourceSchema, Fields>>, {
   results: Array<InferResult<EventResourceSchema, Fields>>;
@@ -7545,26 +7558,30 @@ export type InferListWorkflowEventsResult<
 
 export type ListWorkflowEventsConfig = {
   tenant?: string;
-  fields: ListWorkflowEventsFields;
+  fields: Readonly<ListWorkflowEventsFields>;
   filter?: EventFilterInput;
   sort?: SortString<EventSortField> | SortString<EventSortField>[];
   page?: (
     {
       limit?: number;
       offset?: number;
+      after?: never;
+      before?: never;
       count?: boolean;
     } | {
       limit?: number;
       after?: string;
       before?: string;
+      offset?: never;
+      count?: boolean;
     }
-  );
+  ) | false;
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 };
 
-export type ListWorkflowEventsResult<Fields extends ListWorkflowEventsFields, Page extends ListWorkflowEventsConfig["page"] = undefined> = | { success: true; data: InferListWorkflowEventsResult<Fields, Page>; }
+export type ListWorkflowEventsResult<Fields extends Readonly<ListWorkflowEventsFields>, Page extends ListWorkflowEventsConfig["page"] = undefined> = | { success: true; data: InferListWorkflowEventsResult<Fields, Page>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -7574,7 +7591,7 @@ export type ListWorkflowEventsResult<Fields extends ListWorkflowEventsFields, Pa
  *
  * @ashActionType :read
  */
-export async function listWorkflowEvents<Fields extends ListWorkflowEventsFields, Config extends ListWorkflowEventsConfig = ListWorkflowEventsConfig>(
+export async function listWorkflowEvents<Fields extends Readonly<ListWorkflowEventsFields>, Config extends ListWorkflowEventsConfig = ListWorkflowEventsConfig>(
   config: Config & { fields: Fields }
 ): Promise<ListWorkflowEventsResult<Fields, Config["page"]>> {
   const payload = {
@@ -7583,7 +7600,7 @@ export async function listWorkflowEvents<Fields extends ListWorkflowEventsFields
     ...(config.fields !== undefined && { fields: config.fields }),
     ...(config.filter && { filter: config.filter }),
     ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
-    ...(config.page && { page: config.page })
+    ...(config.page !== undefined && { page: config.page })
   };
 
   return executeActionRpcRequest<ListWorkflowEventsResult<Fields, Config["page"]>>(
@@ -7623,7 +7640,7 @@ export type ListIntegrationsFields = UnifiedFieldSelection<IntegrationResourceSc
 
 
 export type InferListIntegrationsResult<
-  Fields extends ListIntegrationsFields | undefined,
+  Fields extends Readonly<ListIntegrationsFields> | undefined,
   Page extends ListIntegrationsConfig["page"] = undefined
 > = ConditionalPaginatedResultMixed<Page, Array<InferResult<IntegrationResourceSchema, Fields>>, {
   results: Array<InferResult<IntegrationResourceSchema, Fields>>;
@@ -7646,26 +7663,30 @@ export type InferListIntegrationsResult<
 
 export type ListIntegrationsConfig = {
   tenant?: string;
-  fields: ListIntegrationsFields;
+  fields: Readonly<ListIntegrationsFields>;
   filter?: IntegrationFilterInput;
   sort?: SortString<IntegrationSortField> | SortString<IntegrationSortField>[];
   page?: (
     {
       limit?: number;
       offset?: number;
+      after?: never;
+      before?: never;
       count?: boolean;
     } | {
       limit?: number;
       after?: string;
       before?: string;
+      offset?: never;
+      count?: boolean;
     }
-  );
+  ) | false;
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 };
 
-export type ListIntegrationsResult<Fields extends ListIntegrationsFields, Page extends ListIntegrationsConfig["page"] = undefined> = | { success: true; data: InferListIntegrationsResult<Fields, Page>; }
+export type ListIntegrationsResult<Fields extends Readonly<ListIntegrationsFields>, Page extends ListIntegrationsConfig["page"] = undefined> = | { success: true; data: InferListIntegrationsResult<Fields, Page>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -7675,7 +7696,7 @@ export type ListIntegrationsResult<Fields extends ListIntegrationsFields, Page e
  *
  * @ashActionType :read
  */
-export async function listIntegrations<Fields extends ListIntegrationsFields, Config extends ListIntegrationsConfig = ListIntegrationsConfig>(
+export async function listIntegrations<Fields extends Readonly<ListIntegrationsFields>, Config extends ListIntegrationsConfig = ListIntegrationsConfig>(
   config: Config & { fields: Fields }
 ): Promise<ListIntegrationsResult<Fields, Config["page"]>> {
   const payload = {
@@ -7684,7 +7705,7 @@ export async function listIntegrations<Fields extends ListIntegrationsFields, Co
     ...(config.fields !== undefined && { fields: config.fields }),
     ...(config.filter && { filter: config.filter }),
     ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
-    ...(config.page && { page: config.page })
+    ...(config.page !== undefined && { page: config.page })
   };
 
   return executeActionRpcRequest<ListIntegrationsResult<Fields, Config["page"]>>(
@@ -7728,10 +7749,10 @@ export type CreateModelInput = {
 export type CreateModelFields = UnifiedFieldSelection<ModelResourceSchema>[];
 
 export type InferCreateModelResult<
-  Fields extends CreateModelFields | undefined,
+  Fields extends Readonly<CreateModelFields> | undefined,
 > = InferResult<ModelResourceSchema, Fields>;
 
-export type CreateModelResult<Fields extends CreateModelFields | undefined = undefined> = | { success: true; data: InferCreateModelResult<Fields>; }
+export type CreateModelResult<Fields extends Readonly<CreateModelFields> | undefined = undefined> = | { success: true; data: InferCreateModelResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -7741,7 +7762,7 @@ export type CreateModelResult<Fields extends CreateModelFields | undefined = und
  *
  * @ashActionType :create
  */
-export async function createModel<Fields extends CreateModelFields | undefined = undefined>(
+export async function createModel<Fields extends Readonly<CreateModelFields> | undefined = undefined>(
   config: {
   tenant?: string;
   input: CreateModelInput;
@@ -7855,10 +7876,10 @@ export async function validateDestroyModel(
 
 export type ListModelsFields = UnifiedFieldSelection<ModelResourceSchema>[];
 export type InferListModelsResult<
-  Fields extends ListModelsFields,
+  Fields extends Readonly<ListModelsFields>,
 > = Array<InferResult<ModelResourceSchema, Fields>>;
 
-export type ListModelsResult<Fields extends ListModelsFields> = | { success: true; data: InferListModelsResult<Fields>; }
+export type ListModelsResult<Fields extends Readonly<ListModelsFields>> = | { success: true; data: InferListModelsResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -7868,7 +7889,7 @@ export type ListModelsResult<Fields extends ListModelsFields> = | { success: tru
  *
  * @ashActionType :read
  */
-export async function listModels<Fields extends ListModelsFields>(
+export async function listModels<Fields extends Readonly<ListModelsFields>>(
   config: {
   tenant?: string;
   fields: Fields;
@@ -7921,17 +7942,17 @@ export async function validateListModels(
 
 
 export type ConfigurePlanInput = {
-  entries?: Array<PlanEntryInputSchema>;
+  entries?: Array<PlanEntryInputSchema> | undefined;
   version: number;
 };
 
 export type ConfigurePlanFields = UnifiedFieldSelection<PlanResourceSchema>[];
 
 export type InferConfigurePlanResult<
-  Fields extends ConfigurePlanFields | undefined,
+  Fields extends Readonly<ConfigurePlanFields> | undefined,
 > = InferResult<PlanResourceSchema, Fields>;
 
-export type ConfigurePlanResult<Fields extends ConfigurePlanFields | undefined = undefined> = | { success: true; data: InferConfigurePlanResult<Fields>; }
+export type ConfigurePlanResult<Fields extends Readonly<ConfigurePlanFields> | undefined = undefined> = | { success: true; data: InferConfigurePlanResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -7941,7 +7962,7 @@ export type ConfigurePlanResult<Fields extends ConfigurePlanFields | undefined =
  *
  * @ashActionType :update
  */
-export async function configurePlan<Fields extends ConfigurePlanFields | undefined = undefined>(
+export async function configurePlan<Fields extends Readonly<ConfigurePlanFields> | undefined = undefined>(
   config: {
   tenant?: string;
   identity: UUID;
@@ -7999,16 +8020,16 @@ export async function validateConfigurePlan(
 
 export type CreatePlanInput = {
   name: string;
-  cycles?: Array<string>;
+  cycles?: Array<string> | undefined;
 };
 
 export type CreatePlanFields = UnifiedFieldSelection<PlanResourceSchema>[];
 
 export type InferCreatePlanResult<
-  Fields extends CreatePlanFields | undefined,
+  Fields extends Readonly<CreatePlanFields> | undefined,
 > = InferResult<PlanResourceSchema, Fields>;
 
-export type CreatePlanResult<Fields extends CreatePlanFields | undefined = undefined> = | { success: true; data: InferCreatePlanResult<Fields>; }
+export type CreatePlanResult<Fields extends Readonly<CreatePlanFields> | undefined = undefined> = | { success: true; data: InferCreatePlanResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -8018,7 +8039,7 @@ export type CreatePlanResult<Fields extends CreatePlanFields | undefined = undef
  *
  * @ashActionType :create
  */
-export async function createPlan<Fields extends CreatePlanFields | undefined = undefined>(
+export async function createPlan<Fields extends Readonly<CreatePlanFields> | undefined = undefined>(
   config: {
   tenant?: string;
   input: CreatePlanInput;
@@ -8072,10 +8093,10 @@ export async function validateCreatePlan(
 
 export type ListPlansFields = UnifiedFieldSelection<PlanResourceSchema>[];
 export type InferListPlansResult<
-  Fields extends ListPlansFields,
+  Fields extends Readonly<ListPlansFields>,
 > = Array<InferResult<PlanResourceSchema, Fields>>;
 
-export type ListPlansResult<Fields extends ListPlansFields> = | { success: true; data: InferListPlansResult<Fields>; }
+export type ListPlansResult<Fields extends Readonly<ListPlansFields>> = | { success: true; data: InferListPlansResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -8085,7 +8106,7 @@ export type ListPlansResult<Fields extends ListPlansFields> = | { success: true;
  *
  * @ashActionType :read
  */
-export async function listPlans<Fields extends ListPlansFields>(
+export async function listPlans<Fields extends Readonly<ListPlansFields>>(
   config: {
   tenant?: string;
   fields: Fields;
@@ -8139,10 +8160,10 @@ export async function validateListPlans(
 
 export type GetPlanFields = UnifiedFieldSelection<PlanResourceSchema>[];
 export type InferGetPlanResult<
-  Fields extends GetPlanFields,
+  Fields extends Readonly<GetPlanFields>,
 > = InferResult<PlanResourceSchema, Fields>;
 
-export type GetPlanResult<Fields extends GetPlanFields> = | { success: true; data: InferGetPlanResult<Fields>; }
+export type GetPlanResult<Fields extends Readonly<GetPlanFields>> = | { success: true; data: InferGetPlanResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -8152,7 +8173,7 @@ export type GetPlanResult<Fields extends GetPlanFields> = | { success: true; dat
  *
  * @ashActionType :read
  */
-export async function getPlan<Fields extends GetPlanFields>(
+export async function getPlan<Fields extends Readonly<GetPlanFields>>(
   config: {
   tenant?: string;
   getBy: {
@@ -8187,6 +8208,9 @@ export async function getPlan<Fields extends GetPlanFields>(
 export async function validateGetPlan(
   config: {
   tenant?: string;
+  getBy: {
+    id: UUID;
+  };
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -8194,7 +8218,8 @@ export async function validateGetPlan(
 ): Promise<ValidationResult> {
   const payload = {
     action: "get_plan",
-    ...(config.tenant !== undefined && { tenant: config.tenant })
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    getBy: config.getBy
   };
 
   return executeValidationRpcRequest<ValidationResult>(
@@ -8205,16 +8230,16 @@ export async function validateGetPlan(
 
 
 export type SetPlanActiveInput = {
-  active?: boolean;
+  active?: boolean | undefined;
 };
 
 export type SetPlanActiveFields = UnifiedFieldSelection<PlanResourceSchema>[];
 
 export type InferSetPlanActiveResult<
-  Fields extends SetPlanActiveFields | undefined,
+  Fields extends Readonly<SetPlanActiveFields> | undefined,
 > = InferResult<PlanResourceSchema, Fields>;
 
-export type SetPlanActiveResult<Fields extends SetPlanActiveFields | undefined = undefined> = | { success: true; data: InferSetPlanActiveResult<Fields>; }
+export type SetPlanActiveResult<Fields extends Readonly<SetPlanActiveFields> | undefined = undefined> = | { success: true; data: InferSetPlanActiveResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -8224,7 +8249,7 @@ export type SetPlanActiveResult<Fields extends SetPlanActiveFields | undefined =
  *
  * @ashActionType :update
  */
-export async function setPlanActive<Fields extends SetPlanActiveFields | undefined = undefined>(
+export async function setPlanActive<Fields extends Readonly<SetPlanActiveFields> | undefined = undefined>(
   config: {
   tenant?: string;
   identity: UUID;
@@ -8281,16 +8306,16 @@ export async function validateSetPlanActive(
 
 
 export type SetPlanCyclesInput = {
-  cycles?: Array<string>;
+  cycles?: Array<string> | undefined;
 };
 
 export type SetPlanCyclesFields = UnifiedFieldSelection<PlanResourceSchema>[];
 
 export type InferSetPlanCyclesResult<
-  Fields extends SetPlanCyclesFields | undefined,
+  Fields extends Readonly<SetPlanCyclesFields> | undefined,
 > = InferResult<PlanResourceSchema, Fields>;
 
-export type SetPlanCyclesResult<Fields extends SetPlanCyclesFields | undefined = undefined> = | { success: true; data: InferSetPlanCyclesResult<Fields>; }
+export type SetPlanCyclesResult<Fields extends Readonly<SetPlanCyclesFields> | undefined = undefined> = | { success: true; data: InferSetPlanCyclesResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -8300,7 +8325,7 @@ export type SetPlanCyclesResult<Fields extends SetPlanCyclesFields | undefined =
  *
  * @ashActionType :update
  */
-export async function setPlanCycles<Fields extends SetPlanCyclesFields | undefined = undefined>(
+export async function setPlanCycles<Fields extends Readonly<SetPlanCyclesFields> | undefined = undefined>(
   config: {
   tenant?: string;
   identity: UUID;
@@ -8360,7 +8385,7 @@ export type ListPrReportsFields = UnifiedFieldSelection<PrReportResourceSchema>[
 
 
 export type InferListPrReportsResult<
-  Fields extends ListPrReportsFields | undefined,
+  Fields extends Readonly<ListPrReportsFields> | undefined,
   Page extends ListPrReportsConfig["page"] = undefined
 > = ConditionalPaginatedResultMixed<Page, Array<InferResult<PrReportResourceSchema, Fields>>, {
   results: Array<InferResult<PrReportResourceSchema, Fields>>;
@@ -8383,26 +8408,30 @@ export type InferListPrReportsResult<
 
 export type ListPrReportsConfig = {
   tenant?: string;
-  fields: ListPrReportsFields;
+  fields: Readonly<ListPrReportsFields>;
   filter?: PrReportFilterInput;
   sort?: SortString<PrReportSortField> | SortString<PrReportSortField>[];
   page?: (
     {
       limit?: number;
       offset?: number;
+      after?: never;
+      before?: never;
       count?: boolean;
     } | {
       limit?: number;
       after?: string;
       before?: string;
+      offset?: never;
+      count?: boolean;
     }
-  );
+  ) | false;
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 };
 
-export type ListPrReportsResult<Fields extends ListPrReportsFields, Page extends ListPrReportsConfig["page"] = undefined> = | { success: true; data: InferListPrReportsResult<Fields, Page>; }
+export type ListPrReportsResult<Fields extends Readonly<ListPrReportsFields>, Page extends ListPrReportsConfig["page"] = undefined> = | { success: true; data: InferListPrReportsResult<Fields, Page>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -8412,7 +8441,7 @@ export type ListPrReportsResult<Fields extends ListPrReportsFields, Page extends
  *
  * @ashActionType :read
  */
-export async function listPrReports<Fields extends ListPrReportsFields, Config extends ListPrReportsConfig = ListPrReportsConfig>(
+export async function listPrReports<Fields extends Readonly<ListPrReportsFields>, Config extends ListPrReportsConfig = ListPrReportsConfig>(
   config: Config & { fields: Fields }
 ): Promise<ListPrReportsResult<Fields, Config["page"]>> {
   const payload = {
@@ -8421,7 +8450,7 @@ export async function listPrReports<Fields extends ListPrReportsFields, Config e
     ...(config.fields !== undefined && { fields: config.fields }),
     ...(config.filter && { filter: config.filter }),
     ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
-    ...(config.page && { page: config.page })
+    ...(config.page !== undefined && { page: config.page })
   };
 
   return executeActionRpcRequest<ListPrReportsResult<Fields, Config["page"]>>(
@@ -8461,7 +8490,7 @@ export type ListPullRequestsFields = UnifiedFieldSelection<PullRequestResourceSc
 
 
 export type InferListPullRequestsResult<
-  Fields extends ListPullRequestsFields | undefined,
+  Fields extends Readonly<ListPullRequestsFields> | undefined,
   Page extends ListPullRequestsConfig["page"] = undefined
 > = ConditionalPaginatedResultMixed<Page, Array<InferResult<PullRequestResourceSchema, Fields>>, {
   results: Array<InferResult<PullRequestResourceSchema, Fields>>;
@@ -8484,26 +8513,30 @@ export type InferListPullRequestsResult<
 
 export type ListPullRequestsConfig = {
   tenant?: string;
-  fields: ListPullRequestsFields;
+  fields: Readonly<ListPullRequestsFields>;
   filter?: PullRequestFilterInput;
   sort?: SortString<PullRequestSortField> | SortString<PullRequestSortField>[];
   page?: (
     {
       limit?: number;
       offset?: number;
+      after?: never;
+      before?: never;
       count?: boolean;
     } | {
       limit?: number;
       after?: string;
       before?: string;
+      offset?: never;
+      count?: boolean;
     }
-  );
+  ) | false;
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 };
 
-export type ListPullRequestsResult<Fields extends ListPullRequestsFields, Page extends ListPullRequestsConfig["page"] = undefined> = | { success: true; data: InferListPullRequestsResult<Fields, Page>; }
+export type ListPullRequestsResult<Fields extends Readonly<ListPullRequestsFields>, Page extends ListPullRequestsConfig["page"] = undefined> = | { success: true; data: InferListPullRequestsResult<Fields, Page>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -8513,7 +8546,7 @@ export type ListPullRequestsResult<Fields extends ListPullRequestsFields, Page e
  *
  * @ashActionType :read
  */
-export async function listPullRequests<Fields extends ListPullRequestsFields, Config extends ListPullRequestsConfig = ListPullRequestsConfig>(
+export async function listPullRequests<Fields extends Readonly<ListPullRequestsFields>, Config extends ListPullRequestsConfig = ListPullRequestsConfig>(
   config: Config & { fields: Fields }
 ): Promise<ListPullRequestsResult<Fields, Config["page"]>> {
   const payload = {
@@ -8522,7 +8555,7 @@ export async function listPullRequests<Fields extends ListPullRequestsFields, Co
     ...(config.fields !== undefined && { fields: config.fields }),
     ...(config.filter && { filter: config.filter }),
     ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
-    ...(config.page && { page: config.page })
+    ...(config.page !== undefined && { page: config.page })
   };
 
   return executeActionRpcRequest<ListPullRequestsResult<Fields, Config["page"]>>(
@@ -8566,10 +8599,10 @@ export type CreateReminderInput = {
 export type CreateReminderFields = UnifiedFieldSelection<ReminderResourceSchema>[];
 
 export type InferCreateReminderResult<
-  Fields extends CreateReminderFields | undefined,
+  Fields extends Readonly<CreateReminderFields> | undefined,
 > = InferResult<ReminderResourceSchema, Fields>;
 
-export type CreateReminderResult<Fields extends CreateReminderFields | undefined = undefined> = | { success: true; data: InferCreateReminderResult<Fields>; }
+export type CreateReminderResult<Fields extends Readonly<CreateReminderFields> | undefined = undefined> = | { success: true; data: InferCreateReminderResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -8579,7 +8612,7 @@ export type CreateReminderResult<Fields extends CreateReminderFields | undefined
  *
  * @ashActionType :create
  */
-export async function createReminder<Fields extends CreateReminderFields | undefined = undefined>(
+export async function createReminder<Fields extends Readonly<CreateReminderFields> | undefined = undefined>(
   config: {
   tenant?: string;
   input: CreateReminderInput;
@@ -8692,17 +8725,17 @@ export async function validateDismissReminder(
 
 
 export type EditReminderInput = {
-  message?: string;
-  dueAt?: UtcDateTimeUsec;
+  message?: string | undefined;
+  dueAt?: UtcDateTimeUsec | undefined;
 };
 
 export type EditReminderFields = UnifiedFieldSelection<ReminderResourceSchema>[];
 
 export type InferEditReminderResult<
-  Fields extends EditReminderFields | undefined,
+  Fields extends Readonly<EditReminderFields> | undefined,
 > = InferResult<ReminderResourceSchema, Fields>;
 
-export type EditReminderResult<Fields extends EditReminderFields | undefined = undefined> = | { success: true; data: InferEditReminderResult<Fields>; }
+export type EditReminderResult<Fields extends Readonly<EditReminderFields> | undefined = undefined> = | { success: true; data: InferEditReminderResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -8712,7 +8745,7 @@ export type EditReminderResult<Fields extends EditReminderFields | undefined = u
  *
  * @ashActionType :update
  */
-export async function editReminder<Fields extends EditReminderFields | undefined = undefined>(
+export async function editReminder<Fields extends Readonly<EditReminderFields> | undefined = undefined>(
   config: {
   tenant?: string;
   identity: UUID;
@@ -8770,10 +8803,10 @@ export async function validateEditReminder(
 
 export type ListRemindersFields = UnifiedFieldSelection<ReminderResourceSchema>[];
 export type InferListRemindersResult<
-  Fields extends ListRemindersFields,
+  Fields extends Readonly<ListRemindersFields>,
 > = Array<InferResult<ReminderResourceSchema, Fields>>;
 
-export type ListRemindersResult<Fields extends ListRemindersFields> = | { success: true; data: InferListRemindersResult<Fields>; }
+export type ListRemindersResult<Fields extends Readonly<ListRemindersFields>> = | { success: true; data: InferListRemindersResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -8783,7 +8816,7 @@ export type ListRemindersResult<Fields extends ListRemindersFields> = | { succes
  *
  * @ashActionType :read
  */
-export async function listReminders<Fields extends ListRemindersFields>(
+export async function listReminders<Fields extends Readonly<ListRemindersFields>>(
   config: {
   tenant?: string;
   fields: Fields;
@@ -8836,16 +8869,16 @@ export async function validateListReminders(
 
 
 export type SnoozeReminderInput = {
-  dueAt?: UtcDateTimeUsec;
+  dueAt?: UtcDateTimeUsec | undefined;
 };
 
 export type SnoozeReminderFields = UnifiedFieldSelection<ReminderResourceSchema>[];
 
 export type InferSnoozeReminderResult<
-  Fields extends SnoozeReminderFields | undefined,
+  Fields extends Readonly<SnoozeReminderFields> | undefined,
 > = InferResult<ReminderResourceSchema, Fields>;
 
-export type SnoozeReminderResult<Fields extends SnoozeReminderFields | undefined = undefined> = | { success: true; data: InferSnoozeReminderResult<Fields>; }
+export type SnoozeReminderResult<Fields extends Readonly<SnoozeReminderFields> | undefined = undefined> = | { success: true; data: InferSnoozeReminderResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -8855,7 +8888,7 @@ export type SnoozeReminderResult<Fields extends SnoozeReminderFields | undefined
  *
  * @ashActionType :update
  */
-export async function snoozeReminder<Fields extends SnoozeReminderFields | undefined = undefined>(
+export async function snoozeReminder<Fields extends Readonly<SnoozeReminderFields> | undefined = undefined>(
   config: {
   tenant?: string;
   identity: UUID;
@@ -8915,7 +8948,7 @@ export type ListRepositoriesFields = UnifiedFieldSelection<RepositoryResourceSch
 
 
 export type InferListRepositoriesResult<
-  Fields extends ListRepositoriesFields | undefined,
+  Fields extends Readonly<ListRepositoriesFields> | undefined,
   Page extends ListRepositoriesConfig["page"] = undefined
 > = ConditionalPaginatedResultMixed<Page, Array<InferResult<RepositoryResourceSchema, Fields>>, {
   results: Array<InferResult<RepositoryResourceSchema, Fields>>;
@@ -8938,26 +8971,30 @@ export type InferListRepositoriesResult<
 
 export type ListRepositoriesConfig = {
   tenant?: string;
-  fields: ListRepositoriesFields;
+  fields: Readonly<ListRepositoriesFields>;
   filter?: RepositoryFilterInput;
   sort?: SortString<RepositorySortField> | SortString<RepositorySortField>[];
   page?: (
     {
       limit?: number;
       offset?: number;
+      after?: never;
+      before?: never;
       count?: boolean;
     } | {
       limit?: number;
       after?: string;
       before?: string;
+      offset?: never;
+      count?: boolean;
     }
-  );
+  ) | false;
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 };
 
-export type ListRepositoriesResult<Fields extends ListRepositoriesFields, Page extends ListRepositoriesConfig["page"] = undefined> = | { success: true; data: InferListRepositoriesResult<Fields, Page>; }
+export type ListRepositoriesResult<Fields extends Readonly<ListRepositoriesFields>, Page extends ListRepositoriesConfig["page"] = undefined> = | { success: true; data: InferListRepositoriesResult<Fields, Page>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -8967,7 +9004,7 @@ export type ListRepositoriesResult<Fields extends ListRepositoriesFields, Page e
  *
  * @ashActionType :read
  */
-export async function listRepositories<Fields extends ListRepositoriesFields, Config extends ListRepositoriesConfig = ListRepositoriesConfig>(
+export async function listRepositories<Fields extends Readonly<ListRepositoriesFields>, Config extends ListRepositoriesConfig = ListRepositoriesConfig>(
   config: Config & { fields: Fields }
 ): Promise<ListRepositoriesResult<Fields, Config["page"]>> {
   const payload = {
@@ -8976,7 +9013,7 @@ export async function listRepositories<Fields extends ListRepositoriesFields, Co
     ...(config.fields !== undefined && { fields: config.fields }),
     ...(config.filter && { filter: config.filter }),
     ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
-    ...(config.page && { page: config.page })
+    ...(config.page !== undefined && { page: config.page })
   };
 
   return executeActionRpcRequest<ListRepositoriesResult<Fields, Config["page"]>>(
@@ -9016,7 +9053,7 @@ export type ListReservationsFields = UnifiedFieldSelection<ReservationResourceSc
 
 
 export type InferListReservationsResult<
-  Fields extends ListReservationsFields | undefined,
+  Fields extends Readonly<ListReservationsFields> | undefined,
   Page extends ListReservationsConfig["page"] = undefined
 > = ConditionalPaginatedResultMixed<Page, Array<InferResult<ReservationResourceSchema, Fields>>, {
   results: Array<InferResult<ReservationResourceSchema, Fields>>;
@@ -9039,26 +9076,30 @@ export type InferListReservationsResult<
 
 export type ListReservationsConfig = {
   tenant?: string;
-  fields: ListReservationsFields;
+  fields: Readonly<ListReservationsFields>;
   filter?: ReservationFilterInput;
   sort?: SortString<ReservationSortField> | SortString<ReservationSortField>[];
   page?: (
     {
       limit?: number;
       offset?: number;
+      after?: never;
+      before?: never;
       count?: boolean;
     } | {
       limit?: number;
       after?: string;
       before?: string;
+      offset?: never;
+      count?: boolean;
     }
-  );
+  ) | false;
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 };
 
-export type ListReservationsResult<Fields extends ListReservationsFields, Page extends ListReservationsConfig["page"] = undefined> = | { success: true; data: InferListReservationsResult<Fields, Page>; }
+export type ListReservationsResult<Fields extends Readonly<ListReservationsFields>, Page extends ListReservationsConfig["page"] = undefined> = | { success: true; data: InferListReservationsResult<Fields, Page>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -9068,7 +9109,7 @@ export type ListReservationsResult<Fields extends ListReservationsFields, Page e
  *
  * @ashActionType :read
  */
-export async function listReservations<Fields extends ListReservationsFields, Config extends ListReservationsConfig = ListReservationsConfig>(
+export async function listReservations<Fields extends Readonly<ListReservationsFields>, Config extends ListReservationsConfig = ListReservationsConfig>(
   config: Config & { fields: Fields }
 ): Promise<ListReservationsResult<Fields, Config["page"]>> {
   const payload = {
@@ -9077,7 +9118,7 @@ export async function listReservations<Fields extends ListReservationsFields, Co
     ...(config.fields !== undefined && { fields: config.fields }),
     ...(config.filter && { filter: config.filter }),
     ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
-    ...(config.page && { page: config.page })
+    ...(config.page !== undefined && { page: config.page })
   };
 
   return executeActionRpcRequest<ListReservationsResult<Fields, Config["page"]>>(
@@ -9117,7 +9158,7 @@ export type ListReviewCheckSettingsFields = UnifiedFieldSelection<ReviewCheckSet
 
 
 export type InferListReviewCheckSettingsResult<
-  Fields extends ListReviewCheckSettingsFields | undefined,
+  Fields extends Readonly<ListReviewCheckSettingsFields> | undefined,
   Page extends ListReviewCheckSettingsConfig["page"] = undefined
 > = ConditionalPaginatedResultMixed<Page, Array<InferResult<ReviewCheckSettingsResourceSchema, Fields>>, {
   results: Array<InferResult<ReviewCheckSettingsResourceSchema, Fields>>;
@@ -9140,26 +9181,30 @@ export type InferListReviewCheckSettingsResult<
 
 export type ListReviewCheckSettingsConfig = {
   tenant?: string;
-  fields: ListReviewCheckSettingsFields;
+  fields: Readonly<ListReviewCheckSettingsFields>;
   filter?: ReviewCheckSettingsFilterInput;
   sort?: SortString<ReviewCheckSettingsSortField> | SortString<ReviewCheckSettingsSortField>[];
   page?: (
     {
       limit?: number;
       offset?: number;
+      after?: never;
+      before?: never;
       count?: boolean;
     } | {
       limit?: number;
       after?: string;
       before?: string;
+      offset?: never;
+      count?: boolean;
     }
-  );
+  ) | false;
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 };
 
-export type ListReviewCheckSettingsResult<Fields extends ListReviewCheckSettingsFields, Page extends ListReviewCheckSettingsConfig["page"] = undefined> = | { success: true; data: InferListReviewCheckSettingsResult<Fields, Page>; }
+export type ListReviewCheckSettingsResult<Fields extends Readonly<ListReviewCheckSettingsFields>, Page extends ListReviewCheckSettingsConfig["page"] = undefined> = | { success: true; data: InferListReviewCheckSettingsResult<Fields, Page>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -9169,7 +9214,7 @@ export type ListReviewCheckSettingsResult<Fields extends ListReviewCheckSettings
  *
  * @ashActionType :read
  */
-export async function listReviewCheckSettings<Fields extends ListReviewCheckSettingsFields, Config extends ListReviewCheckSettingsConfig = ListReviewCheckSettingsConfig>(
+export async function listReviewCheckSettings<Fields extends Readonly<ListReviewCheckSettingsFields>, Config extends ListReviewCheckSettingsConfig = ListReviewCheckSettingsConfig>(
   config: Config & { fields: Fields }
 ): Promise<ListReviewCheckSettingsResult<Fields, Config["page"]>> {
   const payload = {
@@ -9178,7 +9223,7 @@ export async function listReviewCheckSettings<Fields extends ListReviewCheckSett
     ...(config.fields !== undefined && { fields: config.fields }),
     ...(config.filter && { filter: config.filter }),
     ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
-    ...(config.page && { page: config.page })
+    ...(config.page !== undefined && { page: config.page })
   };
 
   return executeActionRpcRequest<ListReviewCheckSettingsResult<Fields, Config["page"]>>(
@@ -9218,7 +9263,7 @@ export type ListReviewCyclesFields = UnifiedFieldSelection<ReviewCycleResourceSc
 
 
 export type InferListReviewCyclesResult<
-  Fields extends ListReviewCyclesFields | undefined,
+  Fields extends Readonly<ListReviewCyclesFields> | undefined,
   Page extends ListReviewCyclesConfig["page"] = undefined
 > = ConditionalPaginatedResultMixed<Page, Array<InferResult<ReviewCycleResourceSchema, Fields>>, {
   results: Array<InferResult<ReviewCycleResourceSchema, Fields>>;
@@ -9241,26 +9286,30 @@ export type InferListReviewCyclesResult<
 
 export type ListReviewCyclesConfig = {
   tenant?: string;
-  fields: ListReviewCyclesFields;
+  fields: Readonly<ListReviewCyclesFields>;
   filter?: ReviewCycleFilterInput;
   sort?: SortString<ReviewCycleSortField> | SortString<ReviewCycleSortField>[];
   page?: (
     {
       limit?: number;
       offset?: number;
+      after?: never;
+      before?: never;
       count?: boolean;
     } | {
       limit?: number;
       after?: string;
       before?: string;
+      offset?: never;
+      count?: boolean;
     }
-  );
+  ) | false;
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 };
 
-export type ListReviewCyclesResult<Fields extends ListReviewCyclesFields, Page extends ListReviewCyclesConfig["page"] = undefined> = | { success: true; data: InferListReviewCyclesResult<Fields, Page>; }
+export type ListReviewCyclesResult<Fields extends Readonly<ListReviewCyclesFields>, Page extends ListReviewCyclesConfig["page"] = undefined> = | { success: true; data: InferListReviewCyclesResult<Fields, Page>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -9270,7 +9319,7 @@ export type ListReviewCyclesResult<Fields extends ListReviewCyclesFields, Page e
  *
  * @ashActionType :read
  */
-export async function listReviewCycles<Fields extends ListReviewCyclesFields, Config extends ListReviewCyclesConfig = ListReviewCyclesConfig>(
+export async function listReviewCycles<Fields extends Readonly<ListReviewCyclesFields>, Config extends ListReviewCyclesConfig = ListReviewCyclesConfig>(
   config: Config & { fields: Fields }
 ): Promise<ListReviewCyclesResult<Fields, Config["page"]>> {
   const payload = {
@@ -9279,7 +9328,7 @@ export async function listReviewCycles<Fields extends ListReviewCyclesFields, Co
     ...(config.fields !== undefined && { fields: config.fields }),
     ...(config.filter && { filter: config.filter }),
     ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
-    ...(config.page && { page: config.page })
+    ...(config.page !== undefined && { page: config.page })
   };
 
   return executeActionRpcRequest<ListReviewCyclesResult<Fields, Config["page"]>>(
@@ -9319,7 +9368,7 @@ export type ListScanRootsFields = UnifiedFieldSelection<ScanRootResourceSchema>[
 
 
 export type InferListScanRootsResult<
-  Fields extends ListScanRootsFields | undefined,
+  Fields extends Readonly<ListScanRootsFields> | undefined,
   Page extends ListScanRootsConfig["page"] = undefined
 > = ConditionalPaginatedResultMixed<Page, Array<InferResult<ScanRootResourceSchema, Fields>>, {
   results: Array<InferResult<ScanRootResourceSchema, Fields>>;
@@ -9342,26 +9391,30 @@ export type InferListScanRootsResult<
 
 export type ListScanRootsConfig = {
   tenant?: string;
-  fields: ListScanRootsFields;
+  fields: Readonly<ListScanRootsFields>;
   filter?: ScanRootFilterInput;
   sort?: SortString<ScanRootSortField> | SortString<ScanRootSortField>[];
   page?: (
     {
       limit?: number;
       offset?: number;
+      after?: never;
+      before?: never;
       count?: boolean;
     } | {
       limit?: number;
       after?: string;
       before?: string;
+      offset?: never;
+      count?: boolean;
     }
-  );
+  ) | false;
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 };
 
-export type ListScanRootsResult<Fields extends ListScanRootsFields, Page extends ListScanRootsConfig["page"] = undefined> = | { success: true; data: InferListScanRootsResult<Fields, Page>; }
+export type ListScanRootsResult<Fields extends Readonly<ListScanRootsFields>, Page extends ListScanRootsConfig["page"] = undefined> = | { success: true; data: InferListScanRootsResult<Fields, Page>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -9371,7 +9424,7 @@ export type ListScanRootsResult<Fields extends ListScanRootsFields, Page extends
  *
  * @ashActionType :read
  */
-export async function listScanRoots<Fields extends ListScanRootsFields, Config extends ListScanRootsConfig = ListScanRootsConfig>(
+export async function listScanRoots<Fields extends Readonly<ListScanRootsFields>, Config extends ListScanRootsConfig = ListScanRootsConfig>(
   config: Config & { fields: Fields }
 ): Promise<ListScanRootsResult<Fields, Config["page"]>> {
   const payload = {
@@ -9380,7 +9433,7 @@ export async function listScanRoots<Fields extends ListScanRootsFields, Config e
     ...(config.fields !== undefined && { fields: config.fields }),
     ...(config.filter && { filter: config.filter }),
     ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
-    ...(config.page && { page: config.page })
+    ...(config.page !== undefined && { page: config.page })
   };
 
   return executeActionRpcRequest<ListScanRootsResult<Fields, Config["page"]>>(
@@ -9418,10 +9471,10 @@ export async function validateListScanRoots(
 
 export type TicketCycleOptionsFields = UnifiedFieldSelection<TicketResourceSchema>[];
 export type InferTicketCycleOptionsResult<
-  Fields extends TicketCycleOptionsFields,
+  Fields extends Readonly<TicketCycleOptionsFields>,
 > = Array<InferResult<TicketResourceSchema, Fields>>;
 
-export type TicketCycleOptionsResult<Fields extends TicketCycleOptionsFields> = | { success: true; data: InferTicketCycleOptionsResult<Fields>; }
+export type TicketCycleOptionsResult<Fields extends Readonly<TicketCycleOptionsFields>> = | { success: true; data: InferTicketCycleOptionsResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -9431,7 +9484,7 @@ export type TicketCycleOptionsResult<Fields extends TicketCycleOptionsFields> = 
  *
  * @ashActionType :read
  */
-export async function ticketCycleOptions<Fields extends TicketCycleOptionsFields>(
+export async function ticketCycleOptions<Fields extends Readonly<TicketCycleOptionsFields>>(
   config: {
   tenant?: string;
   fields: Fields;
@@ -9484,21 +9537,21 @@ export async function validateTicketCycleOptions(
 
 
 export type ListTicketsInput = {
-  search?: string | null;
-  identifier?: string | null;
-  workflowStatus?: string | null;
-  cycles?: Array<string> | null;
-  linearStatus?: string | null;
-  archived?: boolean | null;
-  hasCheckout?: boolean | null;
-  sort?: Array<string> | null;
+  search?: string | null | undefined;
+  identifier?: string | null | undefined;
+  workflowStatus?: string | null | undefined;
+  cycles?: Array<string> | null | undefined;
+  linearStatus?: string | null | undefined;
+  archived?: boolean | null | undefined;
+  hasCheckout?: boolean | null | undefined;
+  sort?: Array<string> | null | undefined;
 };
 
 export type ListTicketsFields = UnifiedFieldSelection<TicketResourceSchema>[];
 
 
 export type InferListTicketsResult<
-  Fields extends ListTicketsFields,
+  Fields extends Readonly<ListTicketsFields>,
 > = {
   results: Array<InferResult<TicketResourceSchema, Fields>>;
   hasMore: boolean;
@@ -9508,7 +9561,7 @@ export type InferListTicketsResult<
   type: "offset";
 };
 
-export type ListTicketsResult<Fields extends ListTicketsFields> = | { success: true; data: InferListTicketsResult<Fields>; }
+export type ListTicketsResult<Fields extends Readonly<ListTicketsFields>> = | { success: true; data: InferListTicketsResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -9518,7 +9571,7 @@ export type ListTicketsResult<Fields extends ListTicketsFields> = | { success: t
  *
  * @ashActionType :read
  */
-export async function listTickets<Fields extends ListTicketsFields>(
+export async function listTickets<Fields extends Readonly<ListTicketsFields>>(
   config: {
   tenant?: string;
   input?: ListTicketsInput;
@@ -9544,7 +9597,7 @@ export async function listTickets<Fields extends ListTicketsFields>(
     ...(config.fields !== undefined && { fields: config.fields }),
     ...(config.filter && { filter: config.filter }),
     ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
-    ...(config.page && { page: config.page })
+    ...(config.page !== undefined && { page: config.page })
   };
 
   return executeActionRpcRequest<ListTicketsResult<Fields>>(
@@ -9586,7 +9639,7 @@ export type GetTicketsFields = UnifiedFieldSelection<TicketResourceSchema>[];
 
 
 export type InferGetTicketsResult<
-  Fields extends GetTicketsFields | undefined,
+  Fields extends Readonly<GetTicketsFields> | undefined,
   Page extends GetTicketsConfig["page"] = undefined
 > = ConditionalPaginatedResultMixed<Page, Array<InferResult<TicketResourceSchema, Fields>>, {
   results: Array<InferResult<TicketResourceSchema, Fields>>;
@@ -9609,26 +9662,30 @@ export type InferGetTicketsResult<
 
 export type GetTicketsConfig = {
   tenant?: string;
-  fields: GetTicketsFields;
+  fields: Readonly<GetTicketsFields>;
   filter?: TicketFilterInput;
   sort?: SortString<TicketSortField> | SortString<TicketSortField>[];
   page?: (
     {
       limit?: number;
       offset?: number;
+      after?: never;
+      before?: never;
       count?: boolean;
     } | {
       limit?: number;
       after?: string;
       before?: string;
+      offset?: never;
+      count?: boolean;
     }
-  );
+  ) | false;
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 };
 
-export type GetTicketsResult<Fields extends GetTicketsFields, Page extends GetTicketsConfig["page"] = undefined> = | { success: true; data: InferGetTicketsResult<Fields, Page>; }
+export type GetTicketsResult<Fields extends Readonly<GetTicketsFields>, Page extends GetTicketsConfig["page"] = undefined> = | { success: true; data: InferGetTicketsResult<Fields, Page>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -9638,7 +9695,7 @@ export type GetTicketsResult<Fields extends GetTicketsFields, Page extends GetTi
  *
  * @ashActionType :read
  */
-export async function getTickets<Fields extends GetTicketsFields, Config extends GetTicketsConfig = GetTicketsConfig>(
+export async function getTickets<Fields extends Readonly<GetTicketsFields>, Config extends GetTicketsConfig = GetTicketsConfig>(
   config: Config & { fields: Fields }
 ): Promise<GetTicketsResult<Fields, Config["page"]>> {
   const payload = {
@@ -9647,7 +9704,7 @@ export async function getTickets<Fields extends GetTicketsFields, Config extends
     ...(config.fields !== undefined && { fields: config.fields }),
     ...(config.filter && { filter: config.filter }),
     ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
-    ...(config.page && { page: config.page })
+    ...(config.page !== undefined && { page: config.page })
   };
 
   return executeActionRpcRequest<GetTicketsResult<Fields, Config["page"]>>(
@@ -9684,16 +9741,16 @@ export async function validateGetTickets(
 
 
 export type SetTicketArchivedInput = {
-  archived?: boolean;
+  archived?: boolean | undefined;
 };
 
 export type SetTicketArchivedFields = UnifiedFieldSelection<TicketResourceSchema>[];
 
 export type InferSetTicketArchivedResult<
-  Fields extends SetTicketArchivedFields | undefined,
+  Fields extends Readonly<SetTicketArchivedFields> | undefined,
 > = InferResult<TicketResourceSchema, Fields>;
 
-export type SetTicketArchivedResult<Fields extends SetTicketArchivedFields | undefined = undefined> = | { success: true; data: InferSetTicketArchivedResult<Fields>; }
+export type SetTicketArchivedResult<Fields extends Readonly<SetTicketArchivedFields> | undefined = undefined> = | { success: true; data: InferSetTicketArchivedResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -9703,7 +9760,7 @@ export type SetTicketArchivedResult<Fields extends SetTicketArchivedFields | und
  *
  * @ashActionType :update
  */
-export async function setTicketArchived<Fields extends SetTicketArchivedFields | undefined = undefined>(
+export async function setTicketArchived<Fields extends Readonly<SetTicketArchivedFields> | undefined = undefined>(
   config: {
   tenant?: string;
   identity: UUID;
@@ -9761,10 +9818,10 @@ export async function validateSetTicketArchived(
 
 export type TicketStatusOptionsFields = UnifiedFieldSelection<TicketResourceSchema>[];
 export type InferTicketStatusOptionsResult<
-  Fields extends TicketStatusOptionsFields,
+  Fields extends Readonly<TicketStatusOptionsFields>,
 > = Array<InferResult<TicketResourceSchema, Fields>>;
 
-export type TicketStatusOptionsResult<Fields extends TicketStatusOptionsFields> = | { success: true; data: InferTicketStatusOptionsResult<Fields>; }
+export type TicketStatusOptionsResult<Fields extends Readonly<TicketStatusOptionsFields>> = | { success: true; data: InferTicketStatusOptionsResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -9774,7 +9831,7 @@ export type TicketStatusOptionsResult<Fields extends TicketStatusOptionsFields> 
  *
  * @ashActionType :read
  */
-export async function ticketStatusOptions<Fields extends TicketStatusOptionsFields>(
+export async function ticketStatusOptions<Fields extends Readonly<TicketStatusOptionsFields>>(
   config: {
   tenant?: string;
   fields: Fields;
@@ -9828,10 +9885,10 @@ export async function validateTicketStatusOptions(
 
 export type TicketTeamCycleOptionsFields = UnifiedFieldSelection<TicketResourceSchema>[];
 export type InferTicketTeamCycleOptionsResult<
-  Fields extends TicketTeamCycleOptionsFields,
+  Fields extends Readonly<TicketTeamCycleOptionsFields>,
 > = Array<InferResult<TicketResourceSchema, Fields>>;
 
-export type TicketTeamCycleOptionsResult<Fields extends TicketTeamCycleOptionsFields> = | { success: true; data: InferTicketTeamCycleOptionsResult<Fields>; }
+export type TicketTeamCycleOptionsResult<Fields extends Readonly<TicketTeamCycleOptionsFields>> = | { success: true; data: InferTicketTeamCycleOptionsResult<Fields>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -9841,7 +9898,7 @@ export type TicketTeamCycleOptionsResult<Fields extends TicketTeamCycleOptionsFi
  *
  * @ashActionType :read
  */
-export async function ticketTeamCycleOptions<Fields extends TicketTeamCycleOptionsFields>(
+export async function ticketTeamCycleOptions<Fields extends Readonly<TicketTeamCycleOptionsFields>>(
   config: {
   tenant?: string;
   fields: Fields;
@@ -9897,7 +9954,7 @@ export type ListTicketSystemsFields = UnifiedFieldSelection<TicketSystemResource
 
 
 export type InferListTicketSystemsResult<
-  Fields extends ListTicketSystemsFields | undefined,
+  Fields extends Readonly<ListTicketSystemsFields> | undefined,
   Page extends ListTicketSystemsConfig["page"] = undefined
 > = ConditionalPaginatedResultMixed<Page, Array<InferResult<TicketSystemResourceSchema, Fields>>, {
   results: Array<InferResult<TicketSystemResourceSchema, Fields>>;
@@ -9920,26 +9977,30 @@ export type InferListTicketSystemsResult<
 
 export type ListTicketSystemsConfig = {
   tenant?: string;
-  fields: ListTicketSystemsFields;
+  fields: Readonly<ListTicketSystemsFields>;
   filter?: TicketSystemFilterInput;
   sort?: SortString<TicketSystemSortField> | SortString<TicketSystemSortField>[];
   page?: (
     {
       limit?: number;
       offset?: number;
+      after?: never;
+      before?: never;
       count?: boolean;
     } | {
       limit?: number;
       after?: string;
       before?: string;
+      offset?: never;
+      count?: boolean;
     }
-  );
+  ) | false;
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 };
 
-export type ListTicketSystemsResult<Fields extends ListTicketSystemsFields, Page extends ListTicketSystemsConfig["page"] = undefined> = | { success: true; data: InferListTicketSystemsResult<Fields, Page>; }
+export type ListTicketSystemsResult<Fields extends Readonly<ListTicketSystemsFields>, Page extends ListTicketSystemsConfig["page"] = undefined> = | { success: true; data: InferListTicketSystemsResult<Fields, Page>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -9949,7 +10010,7 @@ export type ListTicketSystemsResult<Fields extends ListTicketSystemsFields, Page
  *
  * @ashActionType :read
  */
-export async function listTicketSystems<Fields extends ListTicketSystemsFields, Config extends ListTicketSystemsConfig = ListTicketSystemsConfig>(
+export async function listTicketSystems<Fields extends Readonly<ListTicketSystemsFields>, Config extends ListTicketSystemsConfig = ListTicketSystemsConfig>(
   config: Config & { fields: Fields }
 ): Promise<ListTicketSystemsResult<Fields, Config["page"]>> {
   const payload = {
@@ -9958,7 +10019,7 @@ export async function listTicketSystems<Fields extends ListTicketSystemsFields, 
     ...(config.fields !== undefined && { fields: config.fields }),
     ...(config.filter && { filter: config.filter }),
     ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
-    ...(config.page && { page: config.page })
+    ...(config.page !== undefined && { page: config.page })
   };
 
   return executeActionRpcRequest<ListTicketSystemsResult<Fields, Config["page"]>>(
@@ -9998,7 +10059,7 @@ export type ListWorkItemsFields = UnifiedFieldSelection<WorkItemResourceSchema>[
 
 
 export type InferListWorkItemsResult<
-  Fields extends ListWorkItemsFields | undefined,
+  Fields extends Readonly<ListWorkItemsFields> | undefined,
   Page extends ListWorkItemsConfig["page"] = undefined
 > = ConditionalPaginatedResultMixed<Page, Array<InferResult<WorkItemResourceSchema, Fields>>, {
   results: Array<InferResult<WorkItemResourceSchema, Fields>>;
@@ -10021,26 +10082,30 @@ export type InferListWorkItemsResult<
 
 export type ListWorkItemsConfig = {
   tenant?: string;
-  fields: ListWorkItemsFields;
+  fields: Readonly<ListWorkItemsFields>;
   filter?: WorkItemFilterInput;
   sort?: SortString<WorkItemSortField> | SortString<WorkItemSortField>[];
   page?: (
     {
       limit?: number;
       offset?: number;
+      after?: never;
+      before?: never;
       count?: boolean;
     } | {
       limit?: number;
       after?: string;
       before?: string;
+      offset?: never;
+      count?: boolean;
     }
-  );
+  ) | false;
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 };
 
-export type ListWorkItemsResult<Fields extends ListWorkItemsFields, Page extends ListWorkItemsConfig["page"] = undefined> = | { success: true; data: InferListWorkItemsResult<Fields, Page>; }
+export type ListWorkItemsResult<Fields extends Readonly<ListWorkItemsFields>, Page extends ListWorkItemsConfig["page"] = undefined> = | { success: true; data: InferListWorkItemsResult<Fields, Page>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -10050,7 +10115,7 @@ export type ListWorkItemsResult<Fields extends ListWorkItemsFields, Page extends
  *
  * @ashActionType :read
  */
-export async function listWorkItems<Fields extends ListWorkItemsFields, Config extends ListWorkItemsConfig = ListWorkItemsConfig>(
+export async function listWorkItems<Fields extends Readonly<ListWorkItemsFields>, Config extends ListWorkItemsConfig = ListWorkItemsConfig>(
   config: Config & { fields: Fields }
 ): Promise<ListWorkItemsResult<Fields, Config["page"]>> {
   const payload = {
@@ -10059,7 +10124,7 @@ export async function listWorkItems<Fields extends ListWorkItemsFields, Config e
     ...(config.fields !== undefined && { fields: config.fields }),
     ...(config.filter && { filter: config.filter }),
     ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
-    ...(config.page && { page: config.page })
+    ...(config.page !== undefined && { page: config.page })
   };
 
   return executeActionRpcRequest<ListWorkItemsResult<Fields, Config["page"]>>(

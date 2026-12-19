@@ -114,7 +114,7 @@ defmodule Minions.DocumentRevisionTest do
     id = document.id
 
     assert %{"success" => true, "data" => %{"id" => ^id, "type" => "plan"}} =
-             AshTypescript.Rpc.run_action(:minions, conn, %{
+             AshRpc.run_action(AshTypescript.RpcProfile, conn, %{
                "action" => "change_document_type",
                "identity" => id,
                "input" => %{"type" => "plan"},
@@ -133,14 +133,14 @@ defmodule Minions.DocumentRevisionTest do
              "success" => true,
              "data" => %{"id" => id, "title" => "New note", "type" => "note"}
            } =
-             AshTypescript.Rpc.run_action(:minions, conn, %{
+             AshRpc.run_action(AshTypescript.RpcProfile, conn, %{
                "action" => "start_document",
                "input" => %{"title" => "New note", "type" => "note"},
                "fields" => ["id", "title", "type", "insertedAt"]
              })
 
     assert %{"success" => true, "data" => [%{"id" => ^id, "title" => "New note"}]} =
-             AshTypescript.Rpc.run_action(:minions, conn, %{
+             AshRpc.run_action(AshTypescript.RpcProfile, conn, %{
                "action" => "list_documents",
                "fields" => ["id", "title", "type"]
              })
@@ -149,7 +149,7 @@ defmodule Minions.DocumentRevisionTest do
              "success" => true,
              "data" => %{"results" => [%{"title" => "New note", "kind" => "created"}]}
            } =
-             AshTypescript.Rpc.run_action(:minions, conn, %{
+             AshRpc.run_action(AshTypescript.RpcProfile, conn, %{
                "action" => "list_document_revisions",
                "input" => %{"documentId" => id},
                "fields" => ["title", "kind"],
