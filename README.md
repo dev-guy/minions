@@ -13,15 +13,16 @@
 **The [user guide](docs/user-guide.md) covers what minions does, how to use
 it, its architecture, and security recommendations.**
 
-## Run locally
+## Preparation
 
-You need Elixir with Erlang/OTP, Node.js with npm, PostgreSQL 16+, Git, the
-GitHub CLI, tmux 3.6+, and at least one of Claude Code, Codex CLI or the
+Install Elixir with Erlang/OTP, Node.js with npm, PostgreSQL 16+, git, gh,
+tmux 3.6+ (see the next section), and at least one of Claude Code, Codex CLI or the
 Antigravity CLI (`agy`). Building the terminal helper requires `make`, a
 C++17 compiler, and a `SHELL` environment variable.
 
-**Install tmux 3.6 or newer** on the machine running Phoenix. Use
-`brew install tmux` on macOS with Homebrew or `sudo apt install tmux` on
+## Installing tmux
+
+Use `brew install tmux` on macOS with Homebrew or `sudo apt install tmux` on
 Debian or Ubuntu. If your package manager offers an older version, follow
 the [tmux installation guide](https://github.com/tmux/tmux/wiki/Installing).
 
@@ -32,14 +33,32 @@ command -v tmux
 tmux -V
 ```
 
-If Phoenix is already running, restart it from that shell so it picks up
-the updated `PATH`.
+## Environment Variables
 
-Add `export REBUILD_ERLEXEC=1` to your shell profile before the first build.
-This compiles the terminal helper for the erlexec version in `mix.lock`.
-Otherwise erlexec may download an incompatible helper from its latest GitHub
-release. Development and test builds share this helper, so keep the variable
-set when running tests too.
+| Setting | Purpose |
+| --- | --- |
+| `SHELL` | You should already have this |
+| `REBUILD_ERLEXEC` | Optional. Set to 0 to avoid building `erlexec` |
+| `PGUSER`, `PGPASSWORD` | Optional. Overrides the credentials in `config/database.secret.exs` |
+| `PORT` | Optional. Server port, default `4000` |
+| `SECRET_KEY_BASE` | Optional. Read from `.local/secret_key_base` if not set. Signs browser sessions |
+| `TOKEN_SIGNING_SECRET` | Optional. Read from `.local/token_signing_secret` if not set. Signs sign-in tokens |
+| `MINIONS_AGENT_NOTIFICATIONS` | Optional. Set to `false` to turn the [inbox](docs/user-guide.md#inbox) off for sessions started afterwards; any other value, or none, leaves it on |
+| `MINIONS_AGENT_NOTIFICATIONS_DIR` | Optional. Moves the inbox's private spool and hook helper; keep it outside every repository |
+| `MINIONS_TMUX_SOCKET` | Optional. Names minions' [tmux server](docs/user-guide.md#how-minions-uses-tmux) instead of deriving it from the install folder; set it to the old name to keep sessions after moving the folder |
+| `MINIONS_VAULT_KEY` | Optional. Base64 32-byte key. `.local/vault.key` is read if not set. Encrypts saved Linear and Jira credentials |
+
+## Private Directories
+
+Keep `.local/` private (Git ignores it) and back it up to a safe location after starting minions.
+
+If you lose `.local/vault.key`, Jira and Linear credentials must be reestablished. There is no way to recover them. Additional secrets may be added later that use the same key in this file. Be sure to back it up!
+
+## Building
+
+Add `export REBUILD_ERLEXEC=0` to your shell profile to
+avoid building the terminal helper `erlexec` which requires a C compiler, but
+beware that an incompatible helper might be used.
 
 1. Start PostgreSQL on loopback port `5499`. Minions uses this port for both
    development and tests. Check that PostgreSQL is listening with
@@ -88,7 +107,7 @@ set when running tests too.
    password in place.
 
 5. Open [localhost:4000](http://localhost:4000) and sign in as `admin` with
-   the generated password. To serve HTTPS, see [Optional: use HTTPS](#optional-use-https).
+   the generated password.
 
 If the browser terminal disconnects and `:exec` logs
 `invalid external representation of a term`, remove the incompatible helper
@@ -99,28 +118,15 @@ rm deps/erlexec/priv/exec-port
 REBUILD_ERLEXEC=1 mix deps.compile erlexec --force
 ```
 
+## Usage
+
 [Getting started](docs/user-guide.md#getting-started) in the user guide walks
 through each step, creating your own account, and connecting [Linear, Jira Cloud and GitHub Issues](docs/user-guide.md#ticket-systems).
+
 [Linear](docs/user-guide.md#linear) covers API keys, the OAuth app and the
-workspace for ticket links, set in **Settings → Tickets**; [Skills](docs/user-guide.md#skills) covers adding skills, since
-a new installation has none.
+workspace for ticket links, set in **Settings → Tickets**.
 
-## Configuration
-
-| Setting | Purpose |
-| --- | --- |
-| `PGUSER`, `PGPASSWORD` | Override the credentials in `config/database.secret.exs` |
-| `PORT` | Server port (default `4000`) |
-| `SECRET_KEY_BASE` | Generated in `.local/secret_key_base` on first start; signs browser sessions |
-| `TOKEN_SIGNING_SECRET` | Generated in `.local/token_signing_secret`; signs sign-in tokens |
-| `MINIONS_AGENT_NOTIFICATIONS` | Set to `false` to turn the [inbox](docs/user-guide.md#inbox) off for sessions started afterwards; any other value, or none, leaves it on |
-| `MINIONS_AGENT_NOTIFICATIONS_DIR` | Moves the inbox's private spool and hook helper; keep it outside every repository |
-| `MINIONS_TMUX_SOCKET` | Names minions' [tmux server](docs/user-guide.md#how-minions-uses-tmux) instead of deriving it from the install folder; set it to the old name to keep sessions after moving the folder |
-| `MINIONS_VAULT_KEY` | Base64 32-byte key, generated in `.local/vault.key`; encrypts saved Linear and Jira credentials |
-
-Keep `.local/` private (Git ignores it) and back up `vault.key` separately from
-the database: losing it makes saved Linear and Jira credentials unreadable. Deleting a
-signing secret signs everyone out.
+[Skills](docs/user-guide.md#skills) covers adding skills.
 
 ## Optional: use HTTPS
 
