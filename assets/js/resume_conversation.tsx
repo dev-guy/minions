@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { headers, rpc, unwrap } from "./api";
 import type { Run } from "./agent_actions";
 import { harnessLabel, useHarnesses } from "./harnesses";
@@ -32,7 +32,12 @@ export function branchSuggestion(
     : undefined;
 }
 
-export type ResumeSettings = { model: string; effort: string; yolo: boolean };
+export type ResumeSettings = {
+  model: string;
+  effort: string;
+  yolo: boolean;
+  fast: boolean;
+};
 
 // Why a conversation can neither open nor resume, by its conversation_action.
 export const unavailable: Record<string, string> = {
@@ -53,7 +58,8 @@ export async function agentAction<T>(
 }
 
 // Asks for a resumed conversation's model, reasoning effort and YOLO mode, which
-// start as the previous run's. Mount it once the harnesses have loaded.
+// start as the previous run's, and fast mode, which starts as the harness's saved
+// choice. Mount it once the harnesses have loaded.
 export function ResumeForm({
   id,
   row,
@@ -77,20 +83,33 @@ export function ResumeForm({
 }) {
   const harnesses = useHarnesses().data;
   const harness = harnesses?.find((h) => h.key === row.agent);
-  const [settings, setSettings] = useState<ResumeSettings>(() => ({
-    model: row.model || harness?.defaultModel || "",
-    effort:
-      row.effort && harness?.efforts.includes(row.effort)
-        ? row.effort
-        : harness?.defaultEffort || "",
-    yolo: row.yolo,
-  }));
+  const fastAvailable = harness?.capabilities.fast ?? false;
+  const [settings, setSettings] = useState<Omit<ResumeSettings, "fast">>(
+    () => ({
+      model: row.model || harness?.defaultModel || "",
+      effort:
+        row.effort && harness?.efforts.includes(row.effort)
+          ? row.effort
+          : harness?.defaultEffort || "",
+      yolo: row.yolo,
+    }),
+  );
+  const saved = useQuery({
+    queryKey: ["agent-launch", "resume", row.agent],
+    queryFn: () =>
+      agentAction<{ fast: boolean }>("harness_details", {
+        harness: row.agent,
+      }),
+    enabled: fastAvailable,
+  });
+  const [chosenFast, setFast] = useState<boolean | null>(null);
+  const fast = fastAvailable && (chosenFast ?? saved.data?.fast ?? false);
   return (
     <form
       id={`resume-conversation-${id}`}
       onSubmit={(event) => {
         event.preventDefault();
-        onSubmit(settings);
+        onSubmit({ ...settings, fast });
       }}
     >
       <p>
@@ -148,6 +167,23 @@ export function ResumeForm({
             prompts and sandbox restrictions for this run.
           </small>
         )}
+        {fastAvailable && (
+          <>
+            <label className="agent-yolo-toggle">
+              <input
+                id={`resume-fast-${id}`}
+                type="checkbox"
+                checked={fast}
+                onChange={(event) => setFast(event.target.checked)}
+              />{" "}
+              Fast (Saved)
+            </label>
+            <small>
+              Faster replies on models that support it, but it can use up your
+              usage limits or credits sooner.
+            </small>
+          </>
+        )}
       </fieldset>
       {blocked && <p className="muted">{blocked}</p>}
       {branchHint && (
@@ -174,7 +210,12 @@ export function ResumeForm({
           id={`resume-submit-${id}`}
           type="submit"
           className={settings.yolo ? "danger" : "start"}
-          disabled={pending || !settings.model || !!blocked}
+          disabled={
+            pending ||
+            !settings.model ||
+            !!blocked ||
+            (fastAvailable && saved.isPending)
+          }
         >
           {pending ? "Resuming…" : settings.yolo ? "YOLO" : "Resume"}
         </button>
@@ -233,6 +274,8 @@ export function ResumeCheckoutConversation({
       void cache.invalidateQueries({ queryKey: ["agent-inbox"] });
       void cache.invalidateQueries({ queryKey: ["tmux-sessions"] });
       void cache.invalidateQueries({ queryKey: workspaceSessionsKey });
+      // A resume saves its fast mode choice for the next launch.
+      void cache.invalidateQueries({ queryKey: ["agent-launch"] });
       void cache.invalidateQueries({
         queryKey: ["checkout-conversations", conversation.checkout_id],
       });

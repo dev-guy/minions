@@ -6,14 +6,21 @@ defmodule Minions.Agents.LaunchOptionsTest do
 
   test "defaults and explicit per-run overrides" do
     assert LaunchOptions.resolve(@harness, @defaults, %{}) ==
-             Map.merge(@defaults, %{yolo: false, fullscreen: false})
+             Map.merge(@defaults, %{yolo: false, fullscreen: false, fast: false})
 
     assert LaunchOptions.resolve(@harness, @defaults, %{
              "model" => "other-model",
              "effort" => "high",
              "yolo" => true,
-             "fullscreen" => true
-           }) == %{model: "other-model", effort: "high", yolo: true, fullscreen: true}
+             "fullscreen" => true,
+             "fast" => true
+           }) == %{model: "other-model", effort: "high", yolo: true, fullscreen: true, fast: true}
+  end
+
+  test "fast mode defaults to the user's saved choice" do
+    defaults = Map.put(@defaults, :fast, true)
+    assert LaunchOptions.resolve(@harness, defaults, %{}).fast == true
+    assert LaunchOptions.resolve(@harness, defaults, %{"fast" => false}).fast == false
   end
 
   test "fullscreen mode defaults to the user's saved choice" do
@@ -26,6 +33,7 @@ defmodule Minions.Agents.LaunchOptionsTest do
     for params <- [
           %{"yolo" => "true"},
           %{"fullscreen" => "true"},
+          %{"fast" => "true"},
           %{"model" => "foo\nbar"},
           %{"effort" => "whatever"}
         ] do

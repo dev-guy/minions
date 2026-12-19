@@ -21,12 +21,24 @@ defmodule Minions.Agents.Harnesses.Claude do
       [Runtime.executable!(Runtime.agent_executable(harness.key))] ++
       ["--model", run.model, "--effort", run.effort] ++
       if(Map.get(run, :yolo, false), do: ["--dangerously-skip-permissions"], else: []) ++
-      hook_args ++
+      settings_args(Runtime.fast?(run), hook_args) ++
       case Map.get(run, :inputs, %{})["resume_conversation_id"] do
         nil -> prompt_args(run, harness)
         id -> ["--resume", id]
       end
   end
+
+  # Claude reads one --settings value, so fast mode joins the hooks' settings file
+  # rather than adding a second flag. fastMode leaves a model without fast mode as is.
+  defp settings_args(false, hook_args), do: hook_args
+
+  defp settings_args(true, ["--settings", path | rest]) do
+    settings = path |> File.read!() |> Jason.decode!() |> Map.put("fastMode", true)
+    ["--settings", Jason.encode!(settings) | rest]
+  end
+
+  defp settings_args(true, hook_args),
+    do: ["--settings", Jason.encode!(%{"fastMode" => true}) | hook_args]
 
   # A Claude slash command takes the rest of its line as the skill's arguments, so
   # the instructions go into the system prompt instead.
@@ -54,7 +66,7 @@ defmodule Minions.Agents.Harnesses.Claude do
 
   @impl true
   def capabilities,
-    do: %{inline: true, skills: true, pr_assessment: true, inbox: true}
+    do: %{inline: true, skills: true, pr_assessment: true, inbox: true, fast: true}
 
   @impl true
   def notification_provider, do: "claude_code"

@@ -44,6 +44,8 @@ type LaunchDetails = {
   profile: { model: string | null; effort: string };
   // The user's last fullscreen choice for this harness.
   fullscreen: boolean;
+  // The user's last fast mode choice for this harness.
+  fast: boolean;
   // Plain agents: the shared prompt they start with.
   prompt?: string;
   // Skills: workspace values and the form's starting values.
@@ -341,12 +343,13 @@ export function AgentDialog({
   const harness = harnesses.data?.find((h) => h.key === agent);
   const agentName = harnessLabel(harnesses.data, agent);
   const title = skillKey ? (definition?.label ?? "Skill") : "Harness";
-  // Each harness has its own configured model, effort and fullscreen choice.
+  // Each harness has its own configured model, effort, fullscreen and fast choice.
   const chooseAgent = (key: string) => {
     setChosenAgent(key);
     setModel(null);
     setEffort(null);
     setFullscreen(null);
+    setFast(null);
   };
   // Plain agents start in the checkout itself, not on its reserved work item.
   const target =
@@ -383,6 +386,7 @@ export function AgentDialog({
   const [yolo, setYolo] = useState(false);
   // Each agent remembers its own choice, so a harness switch resets it.
   const [fullscreen, setFullscreen] = useState<boolean | null>(null);
+  const [fast, setFast] = useState<boolean | null>(null);
   const instructionsKey = `minions.skill-instructions.${skillKey}.${workItemId || checkout.id}`;
   const [additionalPrompt, setAdditionalPrompt] = useState<string | null>(
     () => {
@@ -479,6 +483,7 @@ export function AgentDialog({
   const ready = !!details.data && !!harness && (!skillKey || !!definition);
   // A harness that can't run inline always runs fullscreen.
   const inline = harness?.capabilities.inline ?? true;
+  const fastAvailable = harness?.capabilities.fast ?? false;
   // What Start sends, and what Preview describes.
   const launchParams = () => ({
     ...target,
@@ -488,6 +493,7 @@ export function AgentDialog({
     effort: effort ?? details.data?.profile.effort,
     yolo,
     fullscreen: fullscreen ?? details.data?.fullscreen ?? false,
+    fast: fastAvailable && (fast ?? details.data?.fast ?? false),
     additional_prompt: additionalPrompt || "",
   });
   async function start(event: React.FormEvent) {
@@ -500,7 +506,7 @@ export function AgentDialog({
         launchParams(),
       );
       void cache.invalidateQueries({ queryKey: workspaceSessionsKey });
-      // The next launch prefills the fullscreen choice just saved.
+      // The next launch prefills the fullscreen and fast choices just saved.
       void cache.invalidateQueries({ queryKey: ["agent-launch"] });
       // A newly entered model joins the list.
       void cache.invalidateQueries({ queryKey: harnessesKey });
@@ -633,6 +639,23 @@ export function AgentDialog({
               YOLO disables approval prompts and sandbox restrictions for this
               run.
             </small>
+            {fastAvailable && (
+              <>
+                <label className="agent-yolo-toggle">
+                  <input
+                    type="checkbox"
+                    id={`agent-fast-${formId}`}
+                    checked={fast ?? details.data?.fast ?? false}
+                    onChange={(event) => setFast(event.target.checked)}
+                  />{" "}
+                  Fast (Saved)
+                </label>
+                <small>
+                  Faster replies on models that support it, but it can use up
+                  your {agentName} usage limits or credits sooner.
+                </small>
+              </>
+            )}
             {inline && (
               <>
                 <label

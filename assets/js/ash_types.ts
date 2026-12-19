@@ -27,7 +27,7 @@ export type HarnessResourceSchema = {
   usageCheckedAt: UtcDateTimeUsec | null;
   usageCommand: string;
   usageError: string | null;
-  capabilities: {inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox"};
+  capabilities: {inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, fast: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox" | "fast"};
   models: { __type: "Relationship"; __array: true; __resource: ModelResourceSchema; __pagination: "mixed"; __filterInput: ModelFilterInput; __sortField: ModelSortField; };
 };
 
@@ -1055,13 +1055,13 @@ export type HarnessFilterInput = {
   };
 
   capabilities?: {
-    eq?: {inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox"};
-    notEq?: {inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox"};
-    in?: Array<{inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox"}>;
-    lessThan?: {inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox"};
-    greaterThan?: {inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox"};
-    lessThanOrEqual?: {inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox"};
-    greaterThanOrEqual?: {inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox"};
+    eq?: {inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, fast: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox" | "fast"};
+    notEq?: {inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, fast: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox" | "fast"};
+    in?: Array<{inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, fast: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox" | "fast"}>;
+    lessThan?: {inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, fast: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox" | "fast"};
+    greaterThan?: {inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, fast: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox" | "fast"};
+    lessThanOrEqual?: {inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, fast: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox" | "fast"};
+    greaterThanOrEqual?: {inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, fast: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox" | "fast"};
   };
 
   color?: {

@@ -95,7 +95,8 @@ defmodule Minions.Agents.HarnessesTest do
              inline: false,
              skills: true,
              pr_assessment: true,
-             inbox: false
+             inbox: false,
+             fast: false
            }
   end
 
@@ -192,6 +193,19 @@ defmodule Minions.Agents.HarnessesTest do
 
       assert {:ok, %{fullscreen: false}} =
                Actions.run("harness_details", %{"harness" => "codex"}, owner)
+    end
+
+    test "fast mode is remembered per harness", ctx do
+      owner =
+        Ash.update!(ctx.owner, %{fast_harnesses: ["codex"]},
+          action: :update_fast,
+          actor: ctx.owner
+        )
+
+      assert {:ok, %{fast: true}} = Actions.run("harness_details", %{"harness" => "codex"}, owner)
+
+      assert {:ok, %{fast: false}} =
+               Actions.run("harness_details", %{"harness" => "claude"}, owner)
     end
   end
 end

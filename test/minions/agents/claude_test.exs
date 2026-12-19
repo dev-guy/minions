@@ -118,6 +118,27 @@ defmodule Minions.Agents.ClaudeTest do
              Actions.run("harness_details", %{"harness" => "codex"}, owner)
   end
 
+  test "fast mode starts Claude with fastMode, and the choice is remembered", ctx do
+    assert {:ok, run} =
+             Actions.run(
+               "start_harness",
+               %{"harness" => "claude", "checkout_id" => ctx.checkout.id, "fast" => true},
+               ctx.owner
+             )
+
+    session = Store.get(Session, run.session_id)
+    on_exit(fn -> Runtime.stop(session.tmux_name) end)
+
+    assert ["--settings", ~s({"fastMode":true}) | _] =
+             Enum.drop_while(await_launch(ctx.launch), &(&1 != "--settings"))
+
+    assert Store.get(ActionRun, run.id).fast
+
+    owner = Ash.get!(Minions.Accounts.User, ctx.owner.id, authorize?: false)
+    assert owner.fast_harnesses == ["claude"]
+    assert {:ok, %{fast: true}} = Actions.run("harness_details", %{"harness" => "claude"}, owner)
+  end
+
   test "with notifications on, Claude gets Minions-owned hooks and a launch ID", ctx do
     root = Path.join(ctx.root, "notifications")
     Application.put_env(:minions, :agent_notifications, enabled: true, root: root)

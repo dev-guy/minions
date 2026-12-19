@@ -20,6 +20,7 @@ defmodule Minions.Agents.ActionRun do
         :inputs,
         :yolo,
         :fullscreen,
+        :fast,
         :model,
         :effort,
         :error,
@@ -49,6 +50,8 @@ defmodule Minions.Agents.ActionRun do
     attribute :inputs, :map, allow_nil?: false
     attribute :yolo, :boolean, allow_nil?: false, default: false
     attribute :fullscreen, :boolean, allow_nil?: false, default: false
+    # The harness's fast mode: a faster, costlier tier of the same model.
+    attribute :fast, :boolean, allow_nil?: false, default: false
     attribute :model, :string, allow_nil?: false
     attribute :effort, :string, allow_nil?: false
     attribute :error, :string

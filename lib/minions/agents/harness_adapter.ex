@@ -23,7 +23,9 @@ defmodule Minions.Agents.HarnessAdapter do
               inline: boolean(),
               skills: boolean(),
               pr_assessment: boolean(),
-              inbox: boolean()
+              inbox: boolean(),
+              # Whether the CLI can start in its fast mode.
+              fast: boolean()
             }
 
   @doc "The `provider` its notification hooks report."

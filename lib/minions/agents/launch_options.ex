@@ -8,6 +8,7 @@ defmodule Minions.Agents.LaunchOptions do
     effort = Map.get(params, "effort", defaults.effort)
     yolo = Map.get(params, "yolo", false)
     fullscreen = Map.get(params, "fullscreen", Map.get(defaults, :fullscreen, false))
+    fast = Map.get(params, "fast", Map.get(defaults, :fast, false))
 
     unless is_binary(model) and Regex.match?(~r/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,119}$/, model),
       do: fail("invalid_model", "Enter a valid model.")
@@ -20,7 +21,9 @@ defmodule Minions.Agents.LaunchOptions do
     unless is_boolean(fullscreen),
       do: fail("invalid_mode", "Fullscreen mode must be true or false.")
 
-    %{model: model, effort: effort, yolo: yolo, fullscreen: fullscreen}
+    unless is_boolean(fast), do: fail("invalid_mode", "Fast mode must be true or false.")
+
+    %{model: model, effort: effort, yolo: yolo, fullscreen: fullscreen, fast: fast}
   end
 
   def guidance do
