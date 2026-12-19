@@ -21,6 +21,7 @@ import {
 } from "./table_window";
 import type { Run } from "./agent_actions";
 import { ElapsedTime } from "./elapsed_time";
+import { navigate } from "./routes";
 import { SessionHeaderLinks, useOpenSession } from "./terminal_history_menu";
 import type { TerminalVisit } from "./terminal_history";
 import { agentSessionName } from "./workspace_session_switcher";
@@ -622,6 +623,7 @@ function InboxDialog({
   // The ended conversation whose run settings are being chosen.
   const [resuming, setResuming] = useState<ItemConversation>();
   const [confirmingDismissRead, setConfirmingDismissRead] = useState(false);
+  const [showingHelp, setShowingHelp] = useState(false);
   // Approvals stay: their agent is stopped until the operator answers.
   const readCount = attention.filter(
     (item) => item.seenAt && item.kind !== "approval_requested",
@@ -644,7 +646,23 @@ function InboxDialog({
       }}
     >
       <div className="dialog-heading agent-inbox-heading">
-        <h2 id="agent-inbox-title">Inbox</h2>
+        <h2 id="agent-inbox-title">
+          Inbox{" "}
+          <button
+            id="agent-inbox-help"
+            type="button"
+            className="table-icon-button table-icon-button-small help-tip"
+            aria-label="About the inbox"
+            aria-haspopup="dialog"
+            data-tooltip="About the inbox"
+            onClick={() => setShowingHelp(true)}
+          >
+            <span
+              className="hero-question-mark-circle size-3.5"
+              aria-hidden="true"
+            />
+          </button>
+        </h2>
         <button
           id="close-agent-inbox"
           type="button"
@@ -718,11 +736,6 @@ function InboxDialog({
           onResume={setResuming}
           attention={attention}
         />
-        <p className="agent-inbox-footnote">
-          Opening an item marks it read; it stays in Needs attention until you
-          dismiss it or the agent moves on. Each session keeps only its newest
-          item. Resume reopens a conversation whose terminal has ended.
-        </p>
         {health?.enabled && notify.permission === "granted" && (
           <p id="agent-inbox-notify-on" className="agent-inbox-footnote">
             Browser notifications are on when minions isn't in front.
@@ -730,12 +743,99 @@ function InboxDialog({
         )}
       </div>
       {preview.element}
+      {showingHelp && (
+        <InboxHelpDialog
+          onClose={() => setShowingHelp(false)}
+          onGuide={() => {
+            setShowingHelp(false);
+            close();
+            navigate(GUIDE_ALERTS_PATH);
+          }}
+        />
+      )}
       {confirmingDismissRead && (
         <DismissReadDialog
           count={readCount}
           onClose={() => setConfirmingDismissRead(false)}
         />
       )}
+    </dialog>
+  );
+}
+
+const GUIDE_ALERTS_PATH = "/guide/where-alerts-are-set-up";
+
+// How the inbox behaves, and where each harness's alerts are set up.
+function InboxHelpDialog({
+  onClose,
+  onGuide,
+}: {
+  onClose: () => void;
+  onGuide: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      id="agent-inbox-help-dialog"
+      className="agent-inbox-help-dialog"
+      aria-labelledby="agent-inbox-help-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <h2 id="agent-inbox-help-title">About the inbox</h2>
+      <p>
+        Opening an item marks it read; it stays in Needs attention until you
+        dismiss it or the agent moves on. Each session keeps only its newest
+        item. Resume reopens a conversation whose terminal has ended.
+      </p>
+      <h3>Where alerts are set up</h3>
+      <p>
+        Each harness reports to the inbox through hooks. There's nothing to set
+        up in the inbox itself.
+      </p>
+      <ul>
+        <li>
+          <strong>Claude Code and Codex:</strong> minions adds the hooks to each
+          session it starts, so there's nothing to configure. Codex runs only
+          hooks you've approved: the first time, type <code>/hooks</code> in the
+          session and trust the three <code>minions-agent-hook</code> entries.
+          If Codex alerts stop, check <code>/hooks</code> first. Sessions
+          started before alerts worked need a restart.
+        </li>
+        <li>
+          <strong>Antigravity:</strong> it reads hooks only from its own
+          configuration, so choose <strong>Connect to the inbox</strong> on its
+          row in Settings → Harnesses. That adds a <code>minions-inbox</code>{" "}
+          entry to <code>~/.gemini/config/hooks.json</code>. If that file was
+          edited and alerts stopped, disconnect and connect again.
+        </li>
+        <li>
+          <strong>Every harness:</strong> alerts are on unless{" "}
+          <code>MINIONS_AGENT_NOTIFICATIONS</code> is exactly <code>false</code>
+          . The line under the Inbox title shows whether events are arriving.
+        </li>
+      </ul>
+      <div className="dialog-footer">
+        <button
+          id="agent-inbox-help-guide"
+          type="button"
+          className="secondary agent-inbox-help-guide"
+          onClick={onGuide}
+        >
+          Open the user guide
+        </button>
+        <button id="agent-inbox-help-close" type="button" onClick={onClose}>
+          Close
+        </button>
+      </div>
     </dialog>
   );
 }
@@ -896,29 +996,55 @@ function HistorySection({
   useEffect(() => {
     void refetch({ cancelRefetch: false });
   }, [attention, refetch]);
+  const sectionRef = useRef<HTMLElement>(null);
+  const atTop = useHistoryAtTop(sectionRef);
   return (
     <section
+      ref={sectionRef}
       className="agent-inbox-section agent-inbox-history"
       aria-labelledby="agent-inbox-history-title"
     >
-      {/* Sticks at the dialog's top while its cards scroll under it; a click
-          brings it there. */}
+      {/* Sticks at the dialog's top while its cards scroll under it. A click
+          brings it there, and once it's there, back to Needs attention. */}
       <h3 id="agent-inbox-history-title" className="agent-inbox-sticky-title">
         <button
           id="agent-inbox-history-jump"
           type="button"
           className="agent-inbox-title-button"
-          data-tooltip="Scroll History to the top"
-          onClick={(event) =>
-            event.currentTarget.closest("section")?.scrollIntoView({
-              block: "start",
-              behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-                ? "instant"
-                : "smooth",
-            })
+          data-tooltip={
+            atTop
+              ? "Scroll back to Needs attention"
+              : "Scroll History to the top"
           }
+          aria-label={
+            atTop
+              ? "History, scroll back to Needs attention"
+              : "History, scroll to the top"
+          }
+          onClick={(event) => {
+            const behavior = matchMedia("(prefers-reduced-motion: reduce)")
+              .matches
+              ? "instant"
+              : "smooth";
+            if (atTop) {
+              event.currentTarget
+                .closest("dialog")
+                ?.scrollTo({ top: 0, behavior });
+            } else {
+              event.currentTarget
+                .closest("section")
+                ?.scrollIntoView({ block: "start", behavior });
+            }
+          }}
         >
           History
+          <span className="agent-inbox-title-arrow" aria-hidden="true">
+            <span
+              className={
+                atTop ? "hero-arrow-down size-3.5" : "hero-arrow-up size-3.5"
+              }
+            />
+          </span>
         </button>
       </h3>
       {(history.isPending || (history.error && !history.data)) && (
@@ -944,6 +1070,36 @@ function HistorySection({
       </InboxWindow>
     </section>
   );
+}
+
+// Whether History has scrolled as far up the dialog as it can go: its heading
+// is stuck at the top, or the dialog can't scroll any further.
+function useHistoryAtTop(sectionRef: React.RefObject<HTMLElement | null>) {
+  const [atTop, setAtTop] = useState(false);
+  useEffect(() => {
+    const section = sectionRef.current;
+    const dialog = section?.closest("dialog");
+    if (!section || !dialog) return;
+    const update = () => {
+      const scrolled = dialog.scrollTop > 0;
+      const pinned =
+        section.getBoundingClientRect().top <=
+        dialog.getBoundingClientRect().top + dialog.clientTop + 1;
+      const bottom =
+        dialog.scrollTop + dialog.clientHeight >= dialog.scrollHeight - 1;
+      setAtTop(scrolled && (pinned || bottom));
+    };
+    update();
+    dialog.addEventListener("scroll", update, { passive: true });
+    const resize = new ResizeObserver(update);
+    resize.observe(dialog);
+    resize.observe(section);
+    return () => {
+      dialog.removeEventListener("scroll", update);
+      resize.disconnect();
+    };
+  }, [sectionRef]);
+  return atTop;
 }
 
 // Why an item is in History.
