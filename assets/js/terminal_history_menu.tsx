@@ -649,6 +649,59 @@ function sessionAvailable(
 
 const sessionKey = (entry: TerminalVisit) => `${entry.kind}:${entry.sessionId}`;
 
+// One session per checkout for the sidebar: checkouts by most recent visit,
+// each shown by its most recently visited open session. Browser history is
+// kept per origin and can be empty, so a checkout with no visited open session
+// follows with its newest open session.
+function sidebarSessions(
+  history: TerminalVisit[],
+  dashboard: Dashboard | undefined,
+  snapshot: ReturnType<typeof useSessionSnapshot>["data"],
+) {
+  const seen = new Set<string>();
+  const visited = history.filter((entry) => {
+    if (
+      seen.has(entry.checkoutId) ||
+      !sessionAvailable(entry, dashboard, snapshot)
+    )
+      return false;
+    seen.add(entry.checkoutId);
+    return true;
+  });
+  const open = [
+    ...(snapshot?.runs ?? [])
+      .filter((run) => !run.closed)
+      .map((run) => ({ kind: "agent" as const, session: run })),
+    ...(snapshot?.terminals ?? [])
+      .filter((terminal) => !terminal.closed)
+      .map((terminal) => ({ kind: "shell" as const, session: terminal })),
+  ].sort((a, b) => b.session.inserted_at.localeCompare(a.session.inserted_at));
+  const unvisited = open.flatMap(({ kind, session }): TerminalVisit[] => {
+    const checkout = dashboard?.checkouts.find(
+      (d) => d.id === session.checkout_id,
+    );
+    if (!checkout || seen.has(checkout.id)) return [];
+    seen.add(checkout.id);
+    const ticket = kind === "agent" ? session.ticket : null;
+    return [
+      {
+        kind,
+        sessionId: session.session_id,
+        checkoutId: checkout.id,
+        checkoutName: checkout.title || checkout.path,
+        path: checkout.path,
+        // useSessionName names it from the snapshot.
+        name: session.name || "",
+        ticket: ticket
+          ? { identifier: ticket.identifier, url: ticket.url }
+          : undefined,
+        visitedAt: 0,
+      },
+    ];
+  });
+  return [...visited, ...unvisited];
+}
+
 // Back and Forward through sessions by last visit, like browser history.
 export function SessionHistoryButtons({
   id,
@@ -741,9 +794,7 @@ export function SessionNavButton() {
   const tooltip = useSidebarTooltip("nav-session-tooltip");
   const stop = useStopSession("stop-nav-session-dialog");
   // The open panel's session is the latest visit, so this is also the session shown.
-  const last = history.find((entry) =>
-    sessionAvailable(entry, context?.dashboard, snapshot.data),
-  );
+  const last = sidebarSessions(history, context?.dashboard, snapshot.data)[0];
   return (
     <>
       <button
@@ -1170,19 +1221,12 @@ export function RecentSessionLinks() {
   const stop = useStopSession("stop-recent-session-dialog");
   const list = useRef<HTMLUListElement>(null);
   const [fitting, setFitting] = useState(Infinity);
-  // Like the Sessions menu: checkouts by most recent visit, each shown by its
-  // most recently visited session. The first is the current session's.
-  const seen = new Set<string>();
-  const recent = history
-    .filter((entry) =>
-      sessionAvailable(entry, context?.dashboard, snapshot.data),
-    )
-    .filter((entry) => {
-      if (seen.has(entry.checkoutId)) return false;
-      seen.add(entry.checkoutId);
-      return true;
-    })
-    .slice(1);
+  // The first is the Session item's, above the list.
+  const recent = sidebarSessions(
+    history,
+    context?.dashboard,
+    snapshot.data,
+  ).slice(1);
   // Items below the list's bottom edge are hidden whole, never cut in half.
   useLayoutEffect(() => {
     const element = list.current;

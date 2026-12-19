@@ -8071,14 +8071,60 @@ dialog.agent-inbox-dialog p.agent-inbox-item-meta {
 .agent-inbox-item-past .agent-inbox-item-main {
   opacity: 0.72;
 }
-.agent-inbox-pages {
+/* Needs attention scrolls in a window of its own that grows to about 80% of
+   the dialog's spare height. History scrolls with the dialog: its heading
+   sticks at the top once it gets there and its range line at the bottom.
+   The padding keeps the cards' hover shadow in view. */
+.agent-inbox-window {
+  max-height: max(11rem, calc((100dvh - 400px) * 0.8));
+  margin-inline: -6px;
+  padding: 2px 6px 6px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.agent-inbox-section h3.agent-inbox-sticky-title {
+  position: sticky;
+  top: -28px;
+  z-index: 2;
+  margin: 0 -28px 10px;
+  padding: 10px 28px;
+  background: #f2f7fd;
+}
+.agent-inbox-title-button,
+.app-shell button.agent-inbox-title-button,
+dialog button.agent-inbox-title-button {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.agent-inbox-title-button:hover,
+dialog button.agent-inbox-title-button:hover {
+  background: none;
+  color: #264f80;
+}
+.agent-inbox-flow > .table-edge,
+.agent-inbox-window > .table-edge {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 10px;
-  color: #6b7f96;
-  font-size: 12px;
+  justify-content: center;
+  margin-block: 8px;
+}
+dialog.agent-inbox-dialog p.table-window-range {
+  margin: 6px 0 0;
+}
+dialog.agent-inbox-dialog .agent-inbox-history p.table-window-range {
+  position: sticky;
+  bottom: -28px;
+  z-index: 2;
+  margin: 0 -28px;
+  padding: 8px 28px 10px;
+  background: #f2f7fd;
 }
 /* Read state as a chip: Unread stands out in amber, Read is quiet green, and
    history states recede in grey. The chips are buttons, so these selectors
@@ -9162,10 +9208,25 @@ dialog .number-stepper .number-stepper-button:disabled {
   cursor: default;
 }
 
-.table-window-range {
+.app-shell .table-window-range {
   margin: 8px 12px;
   color: var(--muted);
   font-size: 0.82rem;
+}
+
+/* In a page panel the range stays at the bottom of the viewport while its
+   rows scroll past, as History's does in the inbox. */
+.app-shell .content .table-window-range {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  margin: 0;
+  padding: 8px 12px;
+  background: #fff;
+}
+
+.app-shell .table-load-state {
+  margin-inline: 12px;
 }
 
 .table-edge td > .table-edge-button {
