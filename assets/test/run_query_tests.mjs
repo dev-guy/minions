@@ -7,7 +7,11 @@ import { fileURLToPath } from "node:url";
 const assets = fileURLToPath(new URL("../", import.meta.url));
 const output = mkdtempSync(join(tmpdir(), "minions-query-tests-"));
 try {
-  const files = ["dashboard_queries.test.mjs", "session_polling.test.mjs"];
+  const files = [
+    "dashboard_queries.test.mjs",
+    "session_polling.test.mjs",
+    "infinite_table.test.mjs",
+  ];
   execFileSync(
     join(assets, `../_build/esbuild-${process.platform}-${process.arch}`),
     [

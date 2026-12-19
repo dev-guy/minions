@@ -2,6 +2,7 @@
 // another tab (signing out and back in, an idle sign-out), every request from this tab
 // fails with 403. On such a 403, fetch the session's current token, store it in the
 // meta tag that every caller reads, and retry the request once.
+export const DASHBOARD_ACTOR_CHANGED = "minions:dashboard-actor-changed";
 const header = "X-CSRF-Token";
 const originalFetch = window.fetch.bind(window);
 let pending: Promise<string | null> | null = null;
@@ -10,7 +11,16 @@ function refreshToken() {
   pending ??= originalFetch("/session/csrf", { credentials: "same-origin" })
     .then(async (response) => {
       if (!response.ok || response.redirected) return null;
-      const { token } = (await response.json()) as { token?: string };
+      const { token, actor_id: actor } = (await response.json()) as {
+        token?: string;
+        actor_id?: string;
+      };
+      const current = document.getElementById("app")?.dataset.actorId;
+      if (current && actor && current !== actor) {
+        window.dispatchEvent(new Event(DASHBOARD_ACTOR_CHANGED));
+        window.location.reload();
+        return null;
+      }
       if (!token) return null;
       document
         .querySelector('meta[name="csrf-token"]')

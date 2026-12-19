@@ -1412,6 +1412,90 @@ export async function validateListCheckouts(
 }
 
 
+export type ListRemovedCheckoutsFields = UnifiedFieldSelection<CheckoutResourceSchema>[];
+
+
+export type InferListRemovedCheckoutsResult<
+  Fields extends Readonly<ListRemovedCheckoutsFields>,
+> = {
+  results: Array<InferResult<CheckoutResourceSchema, Fields>>;
+  hasMore: boolean;
+  limit: number;
+  offset: number;
+  count?: number | null;
+  type: "offset";
+};
+
+export type ListRemovedCheckoutsResult<Fields extends Readonly<ListRemovedCheckoutsFields>> = | { success: true; data: InferListRemovedCheckoutsResult<Fields>; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Read Checkout records
+ *
+ * @ashActionType :read
+ */
+export async function listRemovedCheckouts<Fields extends Readonly<ListRemovedCheckoutsFields>>(
+  config: {
+  tenant?: string;
+  fields: Fields;
+  filter?: CheckoutFilterInput;
+  sort?: SortString<CheckoutSortField> | SortString<CheckoutSortField>[];
+  page: {
+    limit: number;
+    offset?: number;
+    after?: never;
+    before?: never;
+    count?: boolean;
+  };
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ListRemovedCheckoutsResult<Fields>> {
+  const payload = {
+    action: "list_removed_checkouts",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    ...(config.fields !== undefined && { fields: config.fields }),
+    ...(config.filter && { filter: config.filter }),
+    ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
+    ...(config.page !== undefined && { page: config.page })
+  };
+
+  return executeActionRpcRequest<ListRemovedCheckoutsResult<Fields>>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Read Checkout records
+ *
+ * @ashActionType :read
+ * @validation true
+ */
+export async function validateListRemovedCheckouts(
+  config: {
+  tenant?: string;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "list_removed_checkouts",
+    ...(config.tenant !== undefined && { tenant: config.tenant })
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
 export type AddScanRootInput = {
   path: string;
 };
@@ -8858,6 +8942,90 @@ export async function validateListReminders(
 ): Promise<ValidationResult> {
   const payload = {
     action: "list_reminders",
+    ...(config.tenant !== undefined && { tenant: config.tenant })
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
+export type ListReminderPageFields = UnifiedFieldSelection<ReminderResourceSchema>[];
+
+
+export type InferListReminderPageResult<
+  Fields extends Readonly<ListReminderPageFields>,
+> = {
+  results: Array<InferResult<ReminderResourceSchema, Fields>>;
+  hasMore: boolean;
+  limit: number;
+  offset: number;
+  count?: number | null;
+  type: "offset";
+};
+
+export type ListReminderPageResult<Fields extends Readonly<ListReminderPageFields>> = | { success: true; data: InferListReminderPageResult<Fields>; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Read Reminder records
+ *
+ * @ashActionType :read
+ */
+export async function listReminderPage<Fields extends Readonly<ListReminderPageFields>>(
+  config: {
+  tenant?: string;
+  fields: Fields;
+  filter?: ReminderFilterInput;
+  sort?: SortString<ReminderSortField> | SortString<ReminderSortField>[];
+  page: {
+    limit: number;
+    offset?: number;
+    after?: never;
+    before?: never;
+    count?: boolean;
+  };
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ListReminderPageResult<Fields>> {
+  const payload = {
+    action: "list_reminder_page",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    ...(config.fields !== undefined && { fields: config.fields }),
+    ...(config.filter && { filter: config.filter }),
+    ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
+    ...(config.page !== undefined && { page: config.page })
+  };
+
+  return executeActionRpcRequest<ListReminderPageResult<Fields>>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Read Reminder records
+ *
+ * @ashActionType :read
+ * @validation true
+ */
+export async function validateListReminderPage(
+  config: {
+  tenant?: string;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "list_reminder_page",
     ...(config.tenant !== undefined && { tenant: config.tenant })
   };
 

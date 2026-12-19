@@ -1,5 +1,11 @@
+import { TABLE_PAGE_SIZE } from "./infinite_table";
 import type { QueryClient } from "@tanstack/react-query";
 import * as rpc from "./ash_rpc";
+import type {
+  CheckoutResourceSchema,
+  InferResult,
+  PrReportResourceSchema,
+} from "./ash_types";
 import { setTicketSystems } from "./linear_workspace";
 import { harnessesKey, listHarnesses } from "./harnesses";
 export { rpc };
@@ -83,13 +89,64 @@ export async function loadDashboardReference() {
     reviewCheck,
   };
 }
+const checkoutFields = [
+  "id",
+  "path",
+  "title",
+  "comment",
+  "kind",
+  "branch",
+  "dirty",
+  "localCommits",
+  "upstreamGone",
+  "available",
+  "prUrl",
+  "prNumber",
+  "prTitle",
+  "prError",
+  "prReviewDecision",
+  "prApprovals",
+  "prApprovalSyncedAt",
+  "repositoryId",
+  "error",
+  "observedAt",
+  "lastTerminalUsedAt",
+  "removedAt",
+] as const;
+
+const reportFields = [
+  "id",
+  "url",
+  "prHealthCheckedAt",
+  "prHealthHeadSha",
+  "reviewCheckHasMergeConflicts",
+  "reviewCheckChecksPassed",
+  "reviewCheckFailedChecks",
+  "reviewCheckStatus",
+  "reviewCheckStartedAt",
+  "reviewCheckText",
+  "reviewCheckActionable",
+  "reviewCheckReviewers",
+  "reviewCheckError",
+  "reviewCheckOutput",
+  "reviewCheckedAt",
+  "reviewCheckLogin",
+  "reviewCheckHeadSha",
+] as const;
+export type Checkout = InferResult<
+  CheckoutResourceSchema,
+  typeof checkoutFields
+> & { report?: PrReport | null };
+export type PrReport = InferResult<PrReportResourceSchema, typeof reportFields>;
+
 export async function loadWorkspace() {
   const h = { headers: headers() };
-  const [checkouts, items, reservations, prs, recommendations, prReports] =
+  const [checkouts, items, reservations, prs, recommendations] =
     await Promise.all([
       unwrap(
         rpc.listCheckouts({
           ...h,
+          filter: { removedAt: { isNil: true } },
           fields: [
             "id",
             "path",
@@ -104,16 +161,12 @@ export async function loadWorkspace() {
             "prUrl",
             "prNumber",
             "prTitle",
-            "prBody",
-            "prState",
-            "prDraft",
             "prError",
             "prReviewDecision",
             "prApprovals",
             "prApprovalSyncedAt",
             "repositoryId",
             "error",
-            "observedAt",
             "lastTerminalUsedAt",
             "removedAt",
           ],
@@ -188,36 +241,9 @@ export async function loadWorkspace() {
         }),
       ),
       unwrap(rpc.recommendations(h)),
-      unwrap(
-        rpc.listPrReports({
-          ...h,
-          fields: [
-            "id",
-            "url",
-            "prHealthCheckedAt",
-            "prHealthHeadSha",
-            "reviewCheckHasMergeConflicts",
-            "reviewCheckChecksPassed",
-            "reviewCheckFailedChecks",
-            "reviewCheckStatus",
-            "reviewCheckStartedAt",
-            "reviewCheckText",
-            "reviewCheckActionable",
-            "reviewCheckReviewers",
-            "reviewCheckError",
-            "reviewCheckOutput",
-            "reviewCheckedAt",
-            "reviewCheckLogin",
-            "reviewCheckHeadSha",
-          ],
-        }),
-      ),
     ]);
-  return { checkouts, items, reservations, prs, recommendations, prReports };
+  return { checkouts, items, reservations, prs, recommendations };
 }
-// Tracked tickets per page.
-export const TICKET_PAGE_SIZE = 25;
-
 type TicketListOptions = {
   identifier?: string;
   linearStatus?: string;
@@ -228,43 +254,61 @@ type TicketListOptions = {
   // Columns in precedence order; a leading "-" sorts descending.
   sort?: string[];
 };
-export async function loadTicketPage(
+const ticketFields = [
+  "id",
+  "identifier",
+  "teamKey",
+  "ticketNumber",
+  "linearId",
+  { ticketSystem: ["id", "provider", "scope"] },
+  "title",
+  "description",
+  "url",
+  "linearStatus",
+  "cycle",
+  "archived",
+  "assignee",
+  "linearCreatedAt",
+  "syncedAt",
+] as const;
+
+export function ticketListInput(search: string, options: TicketListOptions) {
+  return {
+    ...options,
+    search: search.trim(),
+    identifier: options.identifier?.trim() || undefined,
+    linearStatus: options.linearStatus || undefined,
+    cycles: options.cycles?.length
+      ? [...new Set(options.cycles)].sort()
+      : undefined,
+    sort: options.sort?.length ? options.sort : undefined,
+  };
+}
+
+export function loadTicketPage(
   offset: number,
-  search: string,
-  ticketOptions: TicketListOptions = {},
+  input: ReturnType<typeof ticketListInput>,
+  signal: AbortSignal,
 ) {
-  const h = { headers: headers() };
-  const page = await unwrap(
+  return unwrap(
     rpc.listTickets({
-      ...h,
-      fields: [
-        "id",
-        "identifier",
-        "teamKey",
-        "ticketNumber",
-        "linearId",
-        { ticketSystem: ["id", "provider", "scope"] },
-        "title",
-        "description",
-        "url",
-        "linearStatus",
-        "cycle",
-        "archived",
-        "assignee",
-        "linearCreatedAt",
-        "syncedAt",
-      ],
-      input: { search, ...ticketOptions },
-      page: { limit: TICKET_PAGE_SIZE, offset, count: true },
+      headers: headers(),
+      fetchOptions: { signal },
+      fields: [...ticketFields],
+      input,
+      page: { limit: TABLE_PAGE_SIZE, offset, count: true },
     }),
   );
+}
+
+export async function loadTicketMetadata(signal: AbortSignal) {
+  const config = { headers: headers(), fetchOptions: { signal } };
   const [statuses, cycles, all] = await Promise.all([
-    unwrap(rpc.ticketStatusOptions({ ...h, fields: ["linearStatus"] })),
-    unwrap(rpc.ticketCycleOptions({ ...h, fields: ["cycle"] })),
-    // Every tracked ticket, unfiltered, for "X of Y".
+    unwrap(rpc.ticketStatusOptions({ ...config, fields: ["linearStatus"] })),
+    unwrap(rpc.ticketCycleOptions({ ...config, fields: ["cycle"] })),
     unwrap(
       rpc.listTickets({
-        ...h,
+        ...config,
         fields: ["id"],
         input: {},
         page: { limit: 1, count: true },
@@ -272,8 +316,7 @@ export async function loadTicketPage(
     ),
   ]);
   return {
-    ...page,
-    total: all.count ?? page.count,
+    total: all.count,
     cycleOptions: cycles.flatMap((ticket) =>
       ticket.cycle ? [ticket.cycle] : [],
     ),
@@ -282,6 +325,18 @@ export async function loadTicketPage(
     ),
   };
 }
+
+export function loadTicketsById(ids: string[], signal?: AbortSignal) {
+  return unwrap(
+    rpc.getTickets({
+      headers: headers(),
+      fetchOptions: { signal },
+      fields: [...ticketFields],
+      filter: { id: { in: ids } },
+    }),
+  );
+}
+
 export async function loadHistory(workItemIds: string[]) {
   const h = { headers: headers() };
   const [cycles, events] = await Promise.all([
@@ -324,30 +379,15 @@ export async function loadHistory(workItemIds: string[]) {
 }
 export async function loadDashboard(
   cache: QueryClient,
-  options: {
-    offset: number;
-    search: string;
-    ticketOptions?: TicketListOptions;
-    ticketsVisible: boolean;
-    // Work items whose review and activity history is open.
-    historyItemIds: string[];
-  },
+  { historyItemIds }: { historyItemIds: string[] },
 ) {
-  const {
-    offset,
-    search,
-    ticketsVisible,
-    ticketOptions = {},
-    historyItemIds,
-  } = options;
-  const h = { headers: headers() };
   // The New session menus and agent labels read the harness list.
   void cache.prefetchQuery({
     queryKey: harnessesKey,
     queryFn: listHarnesses,
     staleTime: Infinity,
   });
-  const [reference, workspace, ticketPage] = await Promise.all([
+  const [reference, workspace] = await Promise.all([
     cache.fetchQuery({
       queryKey: ["dashboard", "reference"],
       queryFn: loadDashboardReference,
@@ -359,20 +399,6 @@ export async function loadDashboard(
       queryFn: loadWorkspace,
       staleTime: 0,
     }),
-    ticketsVisible
-      ? cache.fetchQuery({
-          queryKey: ["dashboard", "ticket-page", offset, search, ticketOptions],
-          queryFn: () => loadTicketPage(offset, search, ticketOptions),
-          staleTime: 30_000,
-        })
-      : Promise.resolve({
-          results: [],
-          count: 0,
-          hasMore: false,
-          total: 0,
-          linearStatuses: [] as string[],
-          cycleOptions: [] as string[],
-        }),
   ]);
   const {
     repositories,
@@ -383,8 +409,7 @@ export async function loadDashboard(
     agentSettings,
     reviewCheck,
   } = reference;
-  const { checkouts, items, reservations, prs, recommendations, prReports } =
-    workspace;
+  const { checkouts, items, reservations, prs, recommendations } = workspace;
   const { cycles, events } = historyItemIds.length
     ? await cache.fetchQuery({
         queryKey: ["dashboard", "history", historyItemIds],
@@ -401,49 +426,14 @@ export async function loadDashboard(
       ]),
     ]),
   ];
-  const relatedTickets = ticketIds.length
-    ? await unwrap(
-        rpc.getTickets({
-          ...h,
-          fields: [
-            "id",
-            "identifier",
-            "teamKey",
-            "ticketNumber",
-            "linearId",
-            { ticketSystem: ["id", "provider", "scope"] },
-            "title",
-            "description",
-            "url",
-            "linearStatus",
-            "cycle",
-            "archived",
-            "assignee",
-            "linearCreatedAt",
-            "syncedAt",
-          ],
-          filter: { id: { in: ticketIds } },
-        }),
-      )
-    : [];
-  const tickets = [
-    ...new Map(
-      [...ticketPage.results, ...relatedTickets].map((ticket) => [
-        ticket.id,
-        ticket,
-      ]),
-    ).values(),
-  ];
+  const tickets = ticketIds.length ? await loadTicketsById(ticketIds) : [];
   return {
-    ticketPage,
     tickets,
     repositories,
     checkouts: checkouts.filter((checkout) => !checkout.removedAt),
-    removedCheckouts: checkouts.filter((checkout) => !!checkout.removedAt),
     items,
     reservations,
     prs,
-    prReports,
     cycles,
     events,
     roots,
@@ -458,7 +448,6 @@ export async function loadDashboard(
 export type Dashboard = Awaited<ReturnType<typeof loadDashboard>>;
 export type Ticket = Dashboard["tickets"][number];
 export type WorkItem = Dashboard["items"][number];
-export type PrReport = Dashboard["prReports"][number];
 // A work item's or checkout's view of its PR's report. `id` is the subject's, so
 // DOM ids stay unique; the URL fields say which PR the report describes.
 export type ReviewSubject = Partial<Omit<PrReport, "id" | "url">> & {

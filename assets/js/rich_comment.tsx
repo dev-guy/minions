@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import Quill from "quill";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { headers, rpc, unwrap } from "./api";
+import { headers, rpc, unwrap, type Checkout } from "./api";
+import { dashboardActor } from "./dashboard_actor";
+import { patchTableRow } from "./infinite_table";
 import { deltaText, type Delta } from "./sample_prompts";
 
 // Reservation comments are stored as Quill Delta JSON. Comments saved before
@@ -312,10 +314,17 @@ export function CommentViewer() {
           input: { checkoutId, comment: commentToSave(comment) },
         }),
       ),
-    onSuccess: (_, { comment }) => {
+    onSuccess: (_, { checkoutId, comment }) => {
       setConfirmingClear(false);
-      void cache.invalidateQueries({ queryKey: ["dashboard"] });
       const saved = comment && commentToSave(comment);
+      patchTableRow<Checkout>(
+        cache,
+        ["dashboard", "checkout-table", dashboardActor],
+        checkoutId,
+        { comment: saved },
+      );
+      void cache.invalidateQueries({ queryKey: ["dashboard", "workspace"] });
+      void cache.invalidateQueries({ queryKey: ["dashboard", "view"] });
       setShown((current) =>
         current && saved
           ? { ...current, comment: saved, editing: false }

@@ -19,6 +19,7 @@ defmodule Minions.Application do
       # {Minions.Worker, arg},
       # Start to serve requests, typically the last entry
       Minions.Agents.SkillCache,
+      Minions.DashboardTables,
       {Registry, keys: :unique, name: Minions.AgentRegistry},
       {DynamicSupervisor, strategy: :one_for_one, name: Minions.AgentSupervisor},
       Minions.Agents.NotificationDrainer,

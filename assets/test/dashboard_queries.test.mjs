@@ -1,20 +1,18 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { QueryClient } from "@tanstack/react-query";
-import { loadDashboard } from "../js/api.ts";
+import {
+  loadDashboard,
+  loadTicketMetadata,
+  loadTicketPage,
+  ticketListInput,
+} from "../js/api.ts";
 
 let cache;
 let calls;
 let originalFetch;
 let originalDocument;
-const options = {
-  offset: 0,
-  search: "",
-  workflowStatus: "",
-  selected: null,
-  ticketsVisible: false,
-  historyItemIds: [],
-};
+const options = { historyItemIds: [] };
 const item = { id: "work-1", ticketId: "ticket-1", additionalTickets: [] };
 const ticket = { id: "ticket-1", identifier: "TEST-1" };
 
@@ -30,7 +28,13 @@ beforeEach(() => {
     const data =
       {
         ticket_cycle_options: [{ cycle: "Cycle 15" }, { cycle: null }],
-        list_tickets: { results: [ticket], count: 1, hasMore: false },
+        list_tickets: {
+          results: [ticket],
+          count: 1,
+          hasMore: false,
+          offset: payload.page?.offset ?? 0,
+          limit: payload.page?.limit,
+        },
         list_checkouts: [{ id: "checkout-1", removedAt: null }],
         list_work_items: [item],
         list_reservations: [{ checkoutId: "checkout-1", workItemId: "work-1" }],
@@ -78,27 +82,23 @@ test("workspace refreshes reuse reference data and omit ticket pages, history an
   }
 });
 
-test("ticket pages load only when visible and retain their pagination and filters", async () => {
-  const data = await loadDashboard(cache, {
-    ...options,
-    ticketsVisible: true,
-    offset: 25,
-    search: "filter",
-    ticketOptions: { sort: ["checkout"] },
-  });
-  assert.equal(data.ticketPage.count, 1);
-  assert.deepEqual(data.ticketPage.cycleOptions, ["Cycle 15"]);
+test("ticket edge requests only load rows and metadata is fetched separately", async () => {
+  const signal = new AbortController().signal;
+  const page = await loadTicketPage(
+    25,
+    ticketListInput("filter", { sort: ["checkout"] }),
+    signal,
+  );
+  assert.equal(page.count, 1);
+  assert.equal(page.offset, 25);
   const [request] = ticketPages();
-  assert.equal(request.page.offset, 25);
+  assert.deepEqual(request.page, { offset: 25, limit: 25, count: true });
   assert.equal(request.input.search, "filter");
   assert.deepEqual(request.input.sort, ["checkout"]);
-  await loadDashboard(cache, {
-    ...options,
-    ticketsVisible: true,
-    offset: 25,
-    search: "filter",
-    ticketOptions: { sort: ["checkout"] },
-  });
+  assert.equal(calls.length, 1);
+  assert.deepEqual((await loadTicketMetadata(signal)).cycleOptions, [
+    "Cycle 15",
+  ]);
   assert.equal(ticketPages().length, 1);
   assert.equal(count("list_tickets"), 2);
 });
@@ -124,7 +124,7 @@ test("mutation invalidation refreshes cached settings and history", async () => 
   assert.equal(count("list_workflow_events"), 2);
 });
 
-test("ticket filters and sorting have independent cache entries and reach the server", async () => {
+test("ticket filters and ordering reach the server", async () => {
   for (const ticketOptions of [
     {
       linearStatus: "Todo",
@@ -134,19 +134,35 @@ test("ticket filters and sorting have independent cache entries and reach the se
     },
     {
       linearStatus: "Done",
-      cycles: ["__none__", "Release"],
+      cycles: ["Release", "__none__"],
       archived: true,
       sort: ["-cycle", "identifier"],
     },
   ]) {
-    await loadDashboard(cache, {
-      ...options,
-      ticketsVisible: true,
-      ticketOptions,
-    });
+    await loadTicketPage(
+      0,
+      ticketListInput("", ticketOptions),
+      new AbortController().signal,
+    );
     const request = ticketPages().at(-1);
     for (const [key, value] of Object.entries(ticketOptions))
       assert.deepEqual(request.input[key], value);
   }
   assert.equal(ticketPages().length, 2);
+});
+
+test("unordered ticket cycles canonicalize while sort precedence is preserved", () => {
+  assert.deepEqual(
+    ticketListInput("  query ", {
+      cycles: ["z", "a", "z"],
+      sort: ["-cycle", "identifier"],
+    }),
+    {
+      search: "query",
+      identifier: undefined,
+      linearStatus: undefined,
+      cycles: ["a", "z"],
+      sort: ["-cycle", "identifier"],
+    },
+  );
 });

@@ -34,7 +34,8 @@ defmodule MinionsWeb.AuthController do
 
   # A tab whose token went stale (the session was replaced in another tab) fetches the
   # current one here; GET requests skip the CSRF check.
-  def csrf_token(conn, _params), do: json(conn, %{token: get_csrf_token()})
+  def csrf_token(conn, _params),
+    do: json(conn, %{token: get_csrf_token(), actor_id: conn.assigns.current_user.id})
 
   def sign_out(conn, params) do
     if user = conn.assigns[:current_user] do

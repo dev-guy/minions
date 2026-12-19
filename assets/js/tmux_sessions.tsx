@@ -1,16 +1,14 @@
-import { Pager } from "./pager";
 import { useSessionSnapshot, workspaceSessionsKey } from "./workspace_sessions";
 import { agentSessionName } from "./workspace_session_switcher";
 import { harnessLabel, useHarnesses } from "./harnesses";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import {
-  keepPreviousData,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { rpc, headers, unwrap } from "./api";
 import { TableScroll } from "./table_scroll";
+import { TableEdge, TableLoadState } from "./table_window";
+import { useInfiniteTable, type TablePage } from "./infinite_table";
+import { dashboardActor } from "./dashboard_actor";
 import { JumpToFilters } from "./jump_to_filters";
 import { FilterCountChip } from "./filter_count_chip";
 import { useOpenSession } from "./terminal_history_menu";
@@ -29,15 +27,7 @@ import {
   ResumeCheckoutConversation,
   type Conversation,
 } from "./resume_conversation";
-import {
-  compareColumns,
-  ticketSortKey,
-  toggleCheckoutSort,
-  type ColumnSort,
-} from "./checkout_sort";
-
-// Closed launches per page, as the server pages them.
-const CLOSED_PAGE_SIZE = 25;
+import { toggleCheckoutSort, type ColumnSort } from "./checkout_sort";
 
 type TmuxSession = {
   key: string;
@@ -199,9 +189,17 @@ function ActionIcon({ name, busy = false }: { name: "stop"; busy?: boolean }) {
     </svg>
   );
 }
-async function action(operation: string, params: Record<string, unknown> = {}) {
+async function action(
+  operation: string,
+  params: Record<string, unknown> = {},
+  signal?: AbortSignal,
+) {
   return unwrap(
-    rpc.agentAction({ headers: headers(), input: { operation, params } }),
+    rpc.agentAction({
+      headers: headers(),
+      input: { operation, params },
+      fetchOptions: { signal },
+    }),
   );
 }
 export function TmuxSessions() {
@@ -237,97 +235,51 @@ export function TmuxSessions() {
     );
     return run?.name || app.name || (run && agentSessionName(run, harnesses));
   };
-  const query = useQuery({
-    queryKey: ["tmux-sessions"],
-    queryFn: async () =>
-      (await action("list_tmux_sessions")) as {
-        sessions: TmuxSession[];
-        unavailable_servers: { socket: string; user: string; error: string }[];
-      },
-    refetchOnWindowFocus: "always",
-    refetchIntervalInBackground: false,
-    refetchInterval: (query) =>
-      query.state.data?.sessions.some((session) => session.status === "Running")
-        ? 5_000
-        : 60_000,
-  });
-  // Closed sessions load a page at a time, only while the Closed filter is on.
-  // The server applies the filters so a later match still fills the page: it
-  // gets the workspace checkouts matching the checkout, pull request and ticket
-  // filters, since those come from this page's dashboard. Each page's cursor is
-  // kept so Previous can go back; changing a filter starts over.
   const showingClosed = statusFilter === "Closed";
-  const closedFilters = (() => {
-    const lower = (text: string) => text.trim().toLowerCase();
-    const checkout = lower(checkoutFilter);
-    const pullRequest = pullRequestFilter.trim().replace(/^#/, "");
-    const ticket = lower(ticketFilter);
-    const ticketText = lower(ticketTextFilter);
-    const checkouts = openSession?.dashboard.checkouts ?? [];
-    return {
-      checkout_ids:
-        checkout || pullRequest
-          ? checkouts
-              .filter(
-                (dir) =>
-                  (!checkout ||
-                    [dir.path, dir.title || ""].some((name) =>
-                      name.toLowerCase().includes(checkout),
-                    )) &&
-                  (!pullRequest ||
-                    String(
-                      openSession?.pullRequest(dir.id)?.number ?? "",
-                    ).includes(pullRequest)),
-              )
-              .map((dir) => dir.id)
-          : undefined,
-      name: lower(nameFilter) || undefined,
-      ticket: ticket || undefined,
-      ticket_text: ticketText || undefined,
-      ticket_checkout_ids:
-        ticket || ticketText
-          ? checkouts
-              .filter((dir) => {
-                const found = openSession?.ticket(dir.id);
-                return (
-                  !!found &&
-                  found.identifier.toLowerCase().includes(ticket) &&
-                  (!ticketText ||
-                    [found.title, found.description].some((text) =>
-                      text?.toLowerCase().includes(ticketText),
-                    ))
-                );
-              })
-              .map((dir) => dir.id)
-          : undefined,
-    };
-  })();
-  const closedKey = JSON.stringify(closedFilters);
-  const [closedPaging, setClosedPaging] = useState({
-    key: closedKey,
-    cursors: [0],
-  });
-  const closedCursors =
-    closedPaging.key === closedKey ? closedPaging.cursors : [0];
-  const setClosedCursors = (cursors: number[]) =>
-    setClosedPaging({ key: closedKey, cursors });
-  const closedPage = closedCursors.length - 1;
-  const closedQuery = useQuery({
-    queryKey: ["tmux-sessions", "closed", closedKey, closedCursors[closedPage]],
-    queryFn: async () =>
-      (await action("closed_sessions", {
-        ...closedFilters,
-        cursor: closedCursors[closedPage],
-      })) as { sessions: TmuxSession[]; next_cursor: number | null },
-    enabled: showingClosed,
-    placeholderData: keepPreviousData,
-  });
-  const changeStatus = (next: string) => {
-    setClosedCursors([0]);
-    changeStatusFilter(next);
-  };
-  const shown = showingClosed ? closedQuery : query;
   const [sorts, setSorts] = useState<ColumnSort<SessionSortKey>[]>([]);
+  const checkoutNeedle = checkoutFilter.trim().toLowerCase();
+  const nameNeedle = nameFilter.trim().toLowerCase();
+  const ticketNeedle = ticketFilter.trim().toLowerCase();
+  const ticketTextNeedle = ticketTextFilter.trim().toLowerCase();
+  const pullRequestNeedle = pullRequestFilter.trim().replace(/^#/, "");
+  const filters = {
+    scope,
+    status: statusFilter,
+    checkout: checkoutNeedle,
+    name: nameNeedle,
+    ticket: ticketNeedle,
+    ticket_text: ticketTextNeedle,
+    number: pullRequestNeedle,
+  };
+  type SessionRow = TmuxSession & { id: string };
+  type SessionPage = TablePage<SessionRow> & {
+    total?: number;
+    active?: boolean;
+    unavailable_servers?: { socket: string; user: string; error: string }[];
+  };
+  const shown = useInfiniteTable<SessionRow, SessionPage>({
+    key: ["tmux-sessions", "table", dashboardActor, filters, sorts],
+    interval: (pages) =>
+      !showingClosed && pages.some((page) => page.active) ? 5_000 : 60_000,
+    loadPage: async (offset, signal, snapshot) => {
+      const page = (await action(
+        showingClosed ? "closed_session_table" : "tmux_table",
+        { ...filters, sort: sorts, offset, snapshot },
+        signal,
+      )) as Omit<SessionPage, "results"> & { results: TmuxSession[] };
+      return {
+        ...page,
+        results: page.results.map((row) => ({ ...row, id: row.key })),
+      };
+    },
+  });
+  const sessions = shown.rows;
+  const metadata = shown.pages.at(-1);
+  const unavailableServers = metadata?.unavailable_servers ?? [];
+  const filtering = Object.values(filters).some(
+    (value) => value && value !== "all",
+  );
+  const total = metadata?.total ?? shown.count;
   // The workspace checkouts a session runs in, matched by path, falling back
   // to the checkout Minions started it in.
   const sessionCheckouts = (session: TmuxSession) => {
@@ -377,95 +329,6 @@ export function TmuxSessions() {
       .filter((at): at is string => !!at)
       .sort()
       .at(-1) ?? null;
-  const sortValues = (session: TmuxSession) => ({
-    user: session.user,
-    checkout: session.checkout || null,
-    ticket: sessionTickets(session)[0]
-      ? ticketSortKey(sessionTickets(session)[0])
-      : null,
-    pullRequest: sessionPullRequests(session)[0]?.number ?? null,
-    branch:
-      sessionCheckouts(session)
-        .map((dir) => dir.branch)
-        .filter(Boolean)
-        .join(", ") || null,
-    terminal:
-      (session.app_session && terminalName(session.app_session)) || null,
-    session: session.name,
-    socket: session.socket,
-    status: session.status,
-    command: session.command || null,
-    lastUsed: session.last_activity_at
-      ? Date.parse(session.last_activity_at)
-      : null,
-    checkoutLastUsed: checkoutLastUsed(session)
-      ? Date.parse(checkoutLastUsed(session)!)
-      : null,
-  });
-  const checkoutNeedle = checkoutFilter.trim().toLowerCase();
-  // Matches a session's checkout paths or the titles of its workspace checkouts.
-  const matchesCheckout = (session: TmuxSession) =>
-    !checkoutNeedle ||
-    [
-      ...(session.checkout ? session.checkout.split(", ") : []),
-      ...sessionCheckouts(session).map((dir) => dir.title || ""),
-    ].some((name) => name.toLowerCase().includes(checkoutNeedle));
-  const nameNeedle = nameFilter.trim().toLowerCase();
-  // Matches the tmux session name or the name of its Minions terminal tab.
-  const matchesName = (session: TmuxSession) =>
-    !nameNeedle ||
-    [
-      session.name,
-      session.app_session ? terminalName(session.app_session) : undefined,
-    ].some((name) => name?.toLowerCase().includes(nameNeedle));
-  const ticketNeedle = ticketFilter.trim().toLowerCase();
-  const matchesTicket = (session: TmuxSession) =>
-    !ticketNeedle ||
-    sessionTickets(session).some((ticket) =>
-      ticket.identifier.toLowerCase().includes(ticketNeedle),
-    );
-  const ticketTextNeedle = ticketTextFilter.trim().toLowerCase();
-  const matchesTicketText = (session: TmuxSession) =>
-    !ticketTextNeedle ||
-    sessionTickets(session).some((ticket) =>
-      [ticket.title, ticket.description].some((text) =>
-        text?.toLowerCase().includes(ticketTextNeedle),
-      ),
-    );
-  const pullRequestNeedle = pullRequestFilter.trim().replace(/^#/, "");
-  const matchesPullRequest = (session: TmuxSession) =>
-    !pullRequestNeedle ||
-    sessionPullRequests(session).some(
-      (pr) =>
-        pr.number != null && String(pr.number).includes(pullRequestNeedle),
-    );
-  const matchesStatus = (session: TmuxSession) =>
-    !statusFilter || session.status === statusFilter;
-  const filtering =
-    scope === "mine" ||
-    !!checkoutNeedle ||
-    !!nameNeedle ||
-    !!ticketNeedle ||
-    !!ticketTextNeedle ||
-    !!pullRequestNeedle ||
-    !!statusFilter;
-  const scopedSessions = (shown.data?.sessions || []).filter(
-    (session) => scope === "all" || session.mine,
-  );
-  const sessions = scopedSessions
-    .filter(matchesCheckout)
-    .filter(matchesName)
-    .filter(matchesTicket)
-    .filter(matchesTicketText)
-    .filter(matchesPullRequest)
-    .filter(matchesStatus)
-    .map((session) => ({ session, values: sortValues(session) }))
-    .sort(
-      (a, b) =>
-        compareColumns(a.values, b.values, sorts) ||
-        a.session.key.localeCompare(b.session.key),
-    )
-    .map(({ session }) => session);
   const sortHeader = (key: SessionSortKey, label: string) => {
     const index = sorts.findIndex((sort) => sort.key === key);
     const sort = sorts[index];
@@ -542,7 +405,6 @@ export function TmuxSessions() {
       setBusy(null);
     }
   }
-  const total = shown.data?.sessions.length ?? 0;
   return (
     <section className="panel">
       <div
@@ -554,10 +416,11 @@ export function TmuxSessions() {
         <div className="workspace-filters-heading">
           <h2 id="tmux-session-count">
             <span className="muted row-count">
-              {filtering ? `${sessions.length} of ${total}` : sessions.length}{" "}
-              {(filtering ? total : sessions.length) === 1
-                ? "session"
-                : "sessions"}
+              {filtering && total != null && shown.count != null
+                ? `${shown.count} of ${total} sessions`
+                : shown.count != null
+                  ? `${shown.count} ${shown.count === 1 ? "session" : "sessions"}`
+                  : "Sessions"}
             </span>{" "}
             <button
               id="tmux-sessions-help"
@@ -593,7 +456,7 @@ export function TmuxSessions() {
               changeTicketFilter("");
               changeTicketTextFilter("");
               changePullRequestFilter("");
-              changeStatus("");
+              changeStatusFilter("");
             }}
           />
         </div>
@@ -661,7 +524,7 @@ export function TmuxSessions() {
               field="status"
               label="Status"
               value={statusFilter}
-              onChange={changeStatus}
+              onChange={changeStatusFilter}
               options={[
                 {
                   value: "Running",
@@ -686,16 +549,16 @@ export function TmuxSessions() {
         </div>
       </div>
       <JumpToFilters id="tmux-sessions-jump-to-filters" />
-      {(error || shown.isError) && (
+      {error && (
         <p role="alert" className="error tmux-session-message">
-          {error || shown.error?.message}
+          {error}
         </p>
       )}
-      {scope === "all" && !!query.data?.unavailable_servers?.length && (
+      {scope === "all" && unavailableServers.length > 0 && (
         <div className="notice" role="status">
           <strong>Some users’ terminal servers could not be read</strong>
           <ul>
-            {query.data.unavailable_servers.map((server) => (
+            {unavailableServers.map((server) => (
               <li key={server.socket}>
                 {server.user} · {server.socket}: {server.error}
               </li>
@@ -703,309 +566,309 @@ export function TmuxSessions() {
           </ul>
         </div>
       )}
-      {shown.isPending ? (
-        <p role="status" className="tmux-session-message">
-          {showingClosed
-            ? "Loading closed sessions…"
-            : "Loading terminal sessions…"}
-        </p>
+      {shown.isPending || (shown.isError && !shown.data) ? (
+        <TableLoadState
+          table={shown}
+          label={showingClosed ? "closed sessions" : "terminal sessions"}
+        />
       ) : sessions.length ? (
-        <>
-          <TableScroll>
-            <table id="tmux-sessions-table">
-              <thead>
-                <tr className="table-reset-sorting-row">
-                  <th colSpan={sessionColumns.length + 2}>
-                    {sorts.length > 0 && (
-                      <button
-                        id="reset-tmux-session-sorting"
-                        type="button"
-                        className="secondary small"
-                        onClick={() => setSorts([])}
-                      >
-                        Reset sorting
-                      </button>
-                    )}
-                    <small>
-                      Shift-click a column heading to sort by multiple columns.
-                      Numbers show sort precedence.
-                    </small>
-                  </th>
-                </tr>
-                <tr>
-                  <th className="tmux-session-actions">Actions</th>
-                  {sessionColumns.map(([key, label]) => (
-                    <React.Fragment key={key}>
-                      {sortHeader(key, label)}
-                      {key === "terminal" && <th>Checkout notes</th>}
-                    </React.Fragment>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {sessions.map((session) => {
-                  const app = session.app_session;
-                  const dir = app && openSession?.checkout(app.checkout_id);
-                  const reason = !app
-                    ? "Not started by the application, so it can't be opened here"
-                    : !dir
-                      ? "This session's checkout is not in the workspace"
-                      : session.status !== "Running"
-                        ? "This session has ended"
-                        : "";
-                  // Only the viewer's own running sessions can be previewed.
-                  const previewReason = !app
-                    ? "Not started by the application, so it can't be previewed"
-                    : !session.mine
-                      ? "Only your own sessions can be previewed"
-                      : session.status !== "Running"
-                        ? "This session has ended"
-                        : "";
-                  const open = () =>
-                    !reason &&
-                    app &&
-                    dir &&
-                    openSession?.open({
-                      sessionId: app.session_id,
-                      kind: app.kind,
-                      checkoutId: dir.id,
-                      checkoutName:
-                        dir.title ||
-                        dir.path.split("/").filter(Boolean).at(-1) ||
-                        dir.path,
-                      path: dir.path,
-                      name:
-                        app.name ||
-                        (app.kind === "agent" && app.agent
-                          ? harnessLabel(harnesses, app.agent)
-                          : session.name),
-                      visitedAt: Date.now(),
-                    });
-                  const previewTarget = app && {
-                    kind: app.kind,
-                    sessionId: app.session_id,
-                    open: reason ? undefined : open,
-                    comment: dir && openSession?.comment(dir.id),
-                  };
-                  return (
-                    <tr
-                      key={session.key}
-                      className={reason ? undefined : "tmux-session-openable"}
-                      // Open rows rely on the pointer and highlight; a row-wide
-                      // tooltip would stack on the cells' own tooltips.
-                      title={reason || undefined}
-                      // Clicks on the row's own controls and links do their own thing.
-                      onClick={(event) =>
-                        !(event.target as Element).closest(
-                          "button, a, input",
-                        ) && open()
-                      }
+        <TableScroll table={shown}>
+          <table id="tmux-sessions-table">
+            <thead>
+              <tr className="table-reset-sorting-row">
+                <th colSpan={sessionColumns.length + 2}>
+                  {sorts.length > 0 && (
+                    <button
+                      id="reset-tmux-session-sorting"
+                      type="button"
+                      className="secondary small"
+                      onClick={() => setSorts([])}
                     >
-                      <td className="tmux-session-actions">
+                      Reset sorting
+                    </button>
+                  )}
+                  <small>
+                    Shift-click a column heading to sort by multiple columns.
+                    Numbers show sort precedence.
+                  </small>
+                </th>
+              </tr>
+              <tr>
+                <th className="tmux-session-actions">Actions</th>
+                {sessionColumns.map(([key, label]) => (
+                  <React.Fragment key={key}>
+                    {sortHeader(key, label)}
+                    {key === "terminal" && <th>Checkout notes</th>}
+                  </React.Fragment>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <TableEdge
+                table={shown}
+                direction="previous"
+                columns={sessionColumns.length + 2}
+              />
+              {sessions.map((session) => {
+                const app = session.app_session;
+                const dir = app && openSession?.checkout(app.checkout_id);
+                const reason = !app
+                  ? "Not started by the application, so it can't be opened here"
+                  : !dir
+                    ? "This session's checkout is not in the workspace"
+                    : session.status !== "Running"
+                      ? "This session has ended"
+                      : "";
+                // Only the viewer's own running sessions can be previewed.
+                const previewReason = !app
+                  ? "Not started by the application, so it can't be previewed"
+                  : !session.mine
+                    ? "Only your own sessions can be previewed"
+                    : session.status !== "Running"
+                      ? "This session has ended"
+                      : "";
+                const open = () =>
+                  !reason &&
+                  app &&
+                  dir &&
+                  openSession?.open({
+                    sessionId: app.session_id,
+                    kind: app.kind,
+                    checkoutId: dir.id,
+                    checkoutName:
+                      dir.title ||
+                      dir.path.split("/").filter(Boolean).at(-1) ||
+                      dir.path,
+                    path: dir.path,
+                    name:
+                      app.name ||
+                      (app.kind === "agent" && app.agent
+                        ? harnessLabel(harnesses, app.agent)
+                        : session.name),
+                    visitedAt: Date.now(),
+                  });
+                const previewTarget = app && {
+                  kind: app.kind,
+                  sessionId: app.session_id,
+                  open: reason ? undefined : open,
+                  comment: dir && openSession?.comment(dir.id),
+                };
+                return (
+                  <tr
+                    key={session.key}
+                    data-table-row={session.id}
+                    data-table-anchor={session.id}
+                    className={reason ? undefined : "tmux-session-openable"}
+                    // Open rows rely on the pointer and highlight; a row-wide
+                    // tooltip would stack on the cells' own tooltips.
+                    title={reason || undefined}
+                    // Clicks on the row's own controls and links do their own thing.
+                    onClick={(event) =>
+                      !(event.target as Element).closest("button, a, input") &&
+                      open()
+                    }
+                  >
+                    <td className="tmux-session-actions">
+                      <button
+                        id={`preview-tmux-session-${session.key}`}
+                        type="button"
+                        className="table-icon-button terminal-history-peek"
+                        aria-label="Preview session"
+                        aria-disabled={!!previewReason || undefined}
+                        aria-pressed={
+                          app
+                            ? terminalPreview.showing ===
+                              `${app.kind}:${app.session_id}`
+                            : false
+                        }
+                        data-tooltip={previewReason || "Preview"}
+                        {...(!previewReason &&
+                          previewTarget &&
+                          terminalPreview.hoverProps(previewTarget))}
+                        onClick={(event) =>
+                          !previewReason &&
+                          previewTarget &&
+                          terminalPreview.toggle(
+                            previewTarget,
+                            event.currentTarget,
+                          )
+                        }
+                      >
+                        <span className="hero-eye size-4" aria-hidden="true" />
+                      </button>
+                      {session.conversation && (
                         <button
-                          id={`preview-tmux-session-${session.key}`}
+                          id={`resume-tmux-session-${session.key}`}
                           type="button"
-                          className="table-icon-button terminal-history-peek"
-                          aria-label="Preview session"
-                          aria-disabled={!!previewReason || undefined}
-                          aria-pressed={
-                            app
-                              ? terminalPreview.showing ===
-                                `${app.kind}:${app.session_id}`
-                              : false
-                          }
-                          data-tooltip={previewReason || "Preview"}
-                          {...(!previewReason &&
-                            previewTarget &&
-                            terminalPreview.hoverProps(previewTarget))}
-                          onClick={(event) =>
-                            !previewReason &&
-                            previewTarget &&
-                            terminalPreview.toggle(
-                              previewTarget,
-                              event.currentTarget,
-                            )
-                          }
+                          className="table-icon-button"
+                          aria-label="Resume session"
+                          data-tooltip="Resume session"
+                          disabled={busy !== null}
+                          onClick={() => setResuming(session.conversation)}
                         >
                           <span
-                            className="hero-eye size-4"
+                            className="hero-play size-4"
                             aria-hidden="true"
                           />
                         </button>
-                        {session.conversation && (
-                          <button
-                            id={`resume-tmux-session-${session.key}`}
-                            type="button"
-                            className="table-icon-button"
-                            aria-label="Resume session"
-                            data-tooltip="Resume session"
-                            disabled={busy !== null}
-                            onClick={() => setResuming(session.conversation)}
-                          >
-                            <span
-                              className="hero-play size-4"
-                              aria-hidden="true"
-                            />
-                          </button>
-                        )}
-                        {session.token && (
-                          <button
-                            id={`stop-tmux-session-${session.key}`}
-                            type="button"
-                            className="table-icon-button table-icon-button-danger"
-                            aria-label={
-                              busy === session.key
-                                ? "Stopping session"
-                                : "Stop session"
-                            }
-                            data-tooltip={
-                              busy === session.key
-                                ? "Stopping…"
-                                : "Stop session"
-                            }
-                            aria-busy={busy === session.key}
-                            disabled={busy !== null}
-                            onClick={() => setStopping(session)}
-                          >
-                            <ActionIcon
-                              name="stop"
-                              busy={busy === session.key}
-                            />
-                          </button>
-                        )}
-                      </td>
-                      <td>
-                        {session.checkout
-                          ? session.checkout
-                              .split(", ")
-                              .map((path) => (
-                                <CheckoutPath
-                                  key={path}
-                                  path={path}
-                                  maxNameLength={25}
-                                  title={
-                                    (session.app_session &&
-                                      openSession?.checkout(
-                                        session.app_session.checkout_id,
-                                      )?.title) ||
-                                    undefined
-                                  }
-                                />
-                              ))
-                          : "Unknown"}
-                      </td>
-                      <td>
-                        {(session.app_session &&
-                          terminalName(session.app_session)) || (
-                          <span className="muted">
-                            {session.app_session
-                              ? "Unnamed"
-                              : "Not created by minions"}
-                          </span>
-                        )}
-                      </td>
-                      <td>
-                        {dir ? (
-                          <CheckoutCommentCell
-                            id={`tmux-session-comment-${session.key}`}
-                            checkoutId={dir.id}
-                            comment={dir.comment}
-                            wrap
-                          />
-                        ) : (
-                          <span className="muted">—</span>
-                        )}
-                      </td>
-                      <td>
-                        {sessionTickets(session).length ? (
-                          <div className="stack-tight">
-                            {sessionTickets(session).map((ticket) => (
-                              <TicketLink
-                                key={ticket.identifier}
-                                ticket={ticket}
-                                icon
+                      )}
+                      {session.token && (
+                        <button
+                          id={`stop-tmux-session-${session.key}`}
+                          type="button"
+                          className="table-icon-button table-icon-button-danger"
+                          aria-label={
+                            busy === session.key
+                              ? "Stopping session"
+                              : "Stop session"
+                          }
+                          data-tooltip={
+                            busy === session.key ? "Stopping…" : "Stop session"
+                          }
+                          aria-busy={busy === session.key}
+                          disabled={busy !== null}
+                          onClick={() => setStopping(session)}
+                        >
+                          <ActionIcon name="stop" busy={busy === session.key} />
+                        </button>
+                      )}
+                    </td>
+                    <td>
+                      {session.checkout
+                        ? session.checkout
+                            .split(", ")
+                            .map((path) => (
+                              <CheckoutPath
+                                key={path}
+                                path={path}
+                                maxNameLength={25}
+                                title={
+                                  (session.app_session &&
+                                    openSession?.checkout(
+                                      session.app_session.checkout_id,
+                                    )?.title) ||
+                                  undefined
+                                }
                               />
-                            ))}
-                          </div>
-                        ) : (
-                          <span className="muted">—</span>
-                        )}
-                      </td>
-                      <td>
-                        {sessionPullRequests(session).length ? (
-                          <div className="stack-tight">
-                            {sessionPullRequests(session).map((pr) => (
-                              <PullRequestLink
-                                key={pr.url}
-                                href={pr.url}
-                                title={pr.title}
-                                icon
-                              >
-                                #{pr.number}
-                              </PullRequestLink>
-                            ))}
-                          </div>
-                        ) : (
-                          <span className="muted">—</span>
-                        )}
-                      </td>
-                      <td className="tmux-session-branch">
-                        {sessionCheckouts(session).length ? (
-                          <div className="stack-tight">
-                            {sessionCheckouts(session).map(
-                              (dir) =>
-                                dir.repositoryId && (
-                                  <IconLabeled kind="branch" key={dir.id}>
-                                    <BranchName
-                                      branch={dir.branch}
-                                      repositoryId={dir.repositoryId}
-                                      checkoutId={dir.id}
-                                    />
-                                  </IconLabeled>
-                                ),
-                            )}
-                          </div>
-                        ) : (
-                          <span className="muted">Unknown</span>
-                        )}
-                      </td>
-                      <td>
-                        {session.status}
-                        {session.status !== "Closed" && (
-                          <small>
-                            {session.attached ? "Attached" : "Detached"} ·{" "}
-                            {session.panes} pane(s)
-                          </small>
-                        )}
-                      </td>
-                      <td>{session.command}</td>
-                      <td>
-                        <LastUsed at={session.last_activity_at} />
-                      </td>
-                      <td>
-                        <LastUsed at={checkoutLastUsed(session)} />
-                      </td>
-                      <td className="tmux-session-name">
-                        <code>{session.name}</code>
-                      </td>
-                      <td className="tmux-session-socket">
-                        <code>{session.socket}</code>
-                      </td>
-                      <td>
-                        {session.user}
-                        <small>OS user: {session.os_user}</small>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </TableScroll>
-        </>
+                            ))
+                        : "Unknown"}
+                    </td>
+                    <td>
+                      {(session.app_session &&
+                        terminalName(session.app_session)) || (
+                        <span className="muted">
+                          {session.app_session
+                            ? "Unnamed"
+                            : "Not created by minions"}
+                        </span>
+                      )}
+                    </td>
+                    <td>
+                      {dir ? (
+                        <CheckoutCommentCell
+                          id={`tmux-session-comment-${session.key}`}
+                          checkoutId={dir.id}
+                          comment={dir.comment}
+                          wrap
+                        />
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
+                    </td>
+                    <td>
+                      {sessionTickets(session).length ? (
+                        <div className="stack-tight">
+                          {sessionTickets(session).map((ticket) => (
+                            <TicketLink
+                              key={ticket.identifier}
+                              ticket={ticket}
+                              icon
+                            />
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
+                    </td>
+                    <td>
+                      {sessionPullRequests(session).length ? (
+                        <div className="stack-tight">
+                          {sessionPullRequests(session).map((pr) => (
+                            <PullRequestLink
+                              key={pr.url}
+                              href={pr.url}
+                              title={pr.title}
+                              icon
+                            >
+                              #{pr.number}
+                            </PullRequestLink>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
+                    </td>
+                    <td className="tmux-session-branch">
+                      {sessionCheckouts(session).length ? (
+                        <div className="stack-tight">
+                          {sessionCheckouts(session).map(
+                            (dir) =>
+                              dir.repositoryId && (
+                                <IconLabeled kind="branch" key={dir.id}>
+                                  <BranchName
+                                    branch={dir.branch}
+                                    repositoryId={dir.repositoryId}
+                                    checkoutId={dir.id}
+                                  />
+                                </IconLabeled>
+                              ),
+                          )}
+                        </div>
+                      ) : (
+                        <span className="muted">Unknown</span>
+                      )}
+                    </td>
+                    <td>
+                      {session.status}
+                      {session.status !== "Closed" && (
+                        <small>
+                          {session.attached ? "Attached" : "Detached"} ·{" "}
+                          {session.panes} pane(s)
+                        </small>
+                      )}
+                    </td>
+                    <td>{session.command}</td>
+                    <td>
+                      <LastUsed at={session.last_activity_at} />
+                    </td>
+                    <td>
+                      <LastUsed at={checkoutLastUsed(session)} />
+                    </td>
+                    <td className="tmux-session-name">
+                      <code>{session.name}</code>
+                    </td>
+                    <td className="tmux-session-socket">
+                      <code>{session.socket}</code>
+                    </td>
+                    <td>
+                      {session.user}
+                      <small>OS user: {session.os_user}</small>
+                    </td>
+                  </tr>
+                );
+              })}
+              <TableEdge
+                table={shown}
+                direction="next"
+                columns={sessionColumns.length + 2}
+              />
+            </tbody>
+          </table>
+        </TableScroll>
       ) : (
         !shown.isError && (
           <p className="empty">
-            {filtering && scopedSessions.length
+            {filtering && total !== 0
               ? "No sessions match the filters."
               : showingClosed
                 ? "You have no closed sessions to resume."
@@ -1015,27 +878,6 @@ export function TmuxSessions() {
           </p>
         )
       )}
-      {showingClosed &&
-        (closedPage > 0 || closedQuery.data?.next_cursor != null) && (
-          <Pager
-            id="tmux-sessions-closed"
-            label="Closed session pagination"
-            className="actions checkout-conversations-pagination"
-            page={closedPage}
-            pageSize={CLOSED_PAGE_SIZE}
-            shown={closedQuery.data?.sessions.length ?? 0}
-            hasMore={closedQuery.data?.next_cursor != null}
-            busy={closedQuery.isFetching}
-            small
-            onPage={(next) =>
-              setClosedCursors(
-                next < closedPage
-                  ? closedCursors.slice(0, next + 1)
-                  : [...closedCursors, closedQuery.data!.next_cursor!],
-              )
-            }
-          />
-        )}
       <div className="tmux-sessions-footer">
         {cleanupResult !== null && (
           <p className="notice" role="status">

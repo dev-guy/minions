@@ -28,6 +28,8 @@ defmodule Minions.Agents.Actions do
 
   require Ash.Query
 
+  @closed_scan_size 100
+
   def run(operation, params, actor) do
     if is_nil(actor), do: fail("unauthorized", "Sign in to manage agent runs.")
     {:ok, execute(operation, params, actor)}
@@ -48,6 +50,9 @@ defmodule Minions.Agents.Actions do
   defp execute(operation, params, _actor)
        when operation in ["export_skills", "inspect_skill_import", "import_skills"],
        do: Minions.Agents.SkillTransfer.execute(operation, params)
+
+  defp execute("checkout_table", params, actor),
+    do: Minions.Workflow.CheckoutTable.page(params, actor)
 
   defp execute("list", _, actor) do
     {open, closed} =
@@ -191,6 +196,43 @@ defmodule Minions.Agents.Actions do
     live = Minions.Agents.TmuxSessions.live_minions_names()
     {rows, next} = closed_page(actor, live, filters, cursor, [], %{})
     %{sessions: Enum.map(rows, &closed_session(&1, actor)), next_cursor: next}
+  end
+
+  defp execute("tmux_table", params, actor) do
+    Minions.Agents.SessionTable.live(params, actor, fn ->
+      execute("list_tmux_sessions", %{}, actor)
+    end)
+  end
+
+  defp execute("closed_session_table", params, actor) do
+    live = Minions.Agents.TmuxSessions.live_minions_names()
+
+    sessions =
+      Stream.resource(
+        fn -> {0, %{}} end,
+        fn
+          :done ->
+            {:halt, :done}
+
+          {cursor, checkouts} ->
+            chunk = closed_chunk(actor, nil, cursor)
+
+            {rows, checkouts} =
+              Enum.map_reduce(chunk, checkouts, &closed_row(&1, actor, live, &2))
+
+            sessions = for row <- rows, row, do: closed_session(row, actor)
+
+            next =
+              if length(chunk) < @closed_scan_size,
+                do: :done,
+                else: {cursor + @closed_scan_size, checkouts}
+
+            {sessions, next}
+        end,
+        fn _ -> :ok end
+      )
+
+    Minions.Agents.SessionTable.closed(params, actor, sessions)
   end
 
   defp execute("close_stale_sessions", _, _), do: Minions.Agents.TmuxSessions.close_stale()
@@ -506,11 +548,10 @@ defmodule Minions.Agents.Actions do
   end
 
   @closed_page_size 25
-  @closed_scan_size 100
 
   # Scans the actor's launches newest first from the cursor until a page and one
   # more row are found, caching each checkout's launches along the way.
-  defp closed_page(actor, live, filters, cursor, found, checkouts) do
+  defp closed_chunk(actor, checkout_ids, cursor) do
     owner_id = actor.id
 
     query =
@@ -518,16 +559,19 @@ defmodule Minions.Agents.Actions do
       |> Ash.Query.filter(owner_id == ^owner_id and not is_nil(checkout_id))
 
     query =
-      if ids = filters.checkout_ids,
+      if ids = checkout_ids,
         do: Ash.Query.filter(query, checkout_id in ^ids),
         else: query
 
-    chunk =
-      query
-      |> Ash.Query.sort(inserted_at: :desc, id: :desc)
-      |> Ash.Query.offset(cursor)
-      |> Ash.Query.limit(@closed_scan_size)
-      |> Ash.read!()
+    query
+    |> Ash.Query.sort(inserted_at: :desc, id: :desc)
+    |> Ash.Query.offset(cursor)
+    |> Ash.Query.limit(@closed_scan_size)
+    |> Ash.read!(actor: actor)
+  end
+
+  defp closed_page(actor, live, filters, cursor, found, checkouts) do
+    chunk = closed_chunk(actor, filters.checkout_ids, cursor)
 
     {found, checkouts} =
       chunk
@@ -605,26 +649,36 @@ defmodule Minions.Agents.Actions do
     if MapSet.member?(live, session.tmux_name) do
       {nil, checkouts}
     else
-      {checkout, launches} =
+      {checkout, newest} =
         checkouts[session.checkout_id] ||
-          case Ash.get!(Checkout, session.checkout_id, error?: false) do
-            nil -> {nil, []}
-            checkout -> {checkout, launches(checkout.id, actor)}
+          case Ash.get!(Checkout, session.checkout_id, actor: actor, error?: false) do
+            nil ->
+              {nil, %{}}
+
+            checkout ->
+              newest =
+                checkout.id
+                |> launches(actor)
+                |> newest_launches()
+                |> Map.new(fn {session, _, _, _} = launch -> {session.id, launch} end)
+
+              {checkout, newest}
           end
 
-      checkouts = Map.put(checkouts, session.checkout_id, {checkout, launches})
+      checkouts = Map.put(checkouts, session.checkout_id, {checkout, newest})
 
       row =
         with %{removed_at: nil} <- checkout,
              {_, run, id, _} = launch <-
-               Enum.find(newest_launches(launches), fn {s, _, _, _} -> s.id == session.id end),
+               newest[session.id],
              "resume" <- conversation_action(checkout, session, run, id) do
           checkout
           |> conversation_row({:agent, launch})
           |> Map.merge(%{
             checkout_id: checkout.id,
             checkout_path: checkout.path,
-            tmux_name: session.tmux_name
+            tmux_name: session.tmux_name,
+            terminal_name: Minions.Agents.SessionTable.terminal_name(run)
           })
         else
           _ -> nil
