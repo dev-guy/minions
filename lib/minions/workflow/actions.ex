@@ -438,6 +438,7 @@ defmodule Minions.Workflow.Actions do
   defp execute(:update_checkout_comment, args) do
     checkout = get(Checkout, args.checkout_id)
     update(checkout, %{comment: args[:comment]})
+    Minions.DashboardTables.expire(:checkouts)
     %{}
   end
 

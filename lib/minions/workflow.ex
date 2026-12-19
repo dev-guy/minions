@@ -61,6 +61,7 @@ defmodule Minions.Workflow do
 
     resource Minions.Workflow.Checkout do
       rpc_action :list_checkouts, :read
+      rpc_action :list_removed_checkouts, :removed_page
     end
 
     resource Minions.Workflow.WorkItem do
@@ -118,6 +119,7 @@ defmodule Minions.Workflow do
 
     resource Minions.Workflow.Reminder do
       rpc_action :list_reminders, :list
+      rpc_action :list_reminder_page, :list_page
       rpc_action :create_reminder, :create
       rpc_action :snooze_reminder, :snooze
       rpc_action :edit_reminder, :edit

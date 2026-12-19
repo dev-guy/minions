@@ -11,11 +11,19 @@ import {
 import { format, formatDistanceStrict, isToday } from "date-fns";
 import { formatTime, formatWeekdayTime } from "./dates";
 import { headers, rpc, unwrap } from "./api";
+import { dashboardActor } from "./dashboard_actor";
+import { TABLE_PAGE_SIZE, useInfiniteTable } from "./infinite_table";
+import {
+  TableEdge,
+  TableLoadState,
+  TableRange,
+  TableWindowScroll,
+} from "./table_window";
 
 type Reminder = { id: string; message: string; dueAt: string };
 type Unit = "minutes" | "hours" | "days";
 
-const remindersKey = ["reminders"] as const;
+const remindersKey = ["reminders", dashboardActor] as const;
 const FIELDS = ["id", "message", "dueAt"] as const;
 const UNIT_MS: Record<Unit, number> = {
   minutes: 60_000,
@@ -30,62 +38,76 @@ const fromNow = (amount: number, unit: Unit) =>
 const localInput = (date: Date) => format(date, "yyyy-MM-dd'T'HH:mm");
 const when = (value: string) =>
   isToday(new Date(value)) ? formatTime(value) : formatWeekdayTime(value);
-const sortByDue = (reminders: Reminder[]) =>
-  [...reminders].sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt));
+const SOON_MS = 10 * 60_000;
 
-function useReminders() {
+function useReminderSchedule() {
   return useQuery({
-    queryKey: remindersKey,
-    queryFn: () =>
-      unwrap(rpc.listReminders({ headers: headers(), fields: [...FIELDS] })),
-    // Pick up reminders set or dismissed in another tab.
+    queryKey: [...remindersKey, "schedule"],
+    queryFn: async ({ signal }) => {
+      const now = Date.now();
+      const dueAt = new Date(now).toISOString();
+      const soonAt = new Date(now + SOON_MS).toISOString();
+      const config = {
+        headers: headers(),
+        fetchOptions: { signal },
+        fields: [...FIELDS],
+        page: { limit: 1, count: true },
+      };
+      const [due, future, later] = await Promise.all([
+        unwrap(
+          rpc.listReminderPage({
+            ...config,
+            filter: { dueAt: { lessThanOrEqual: dueAt } },
+          }),
+        ),
+        unwrap(
+          rpc.listReminderPage({
+            ...config,
+            filter: { dueAt: { greaterThan: dueAt } },
+          }),
+        ),
+        unwrap(
+          rpc.listReminderPage({
+            ...config,
+            filter: { dueAt: { greaterThan: soonAt } },
+          }),
+        ),
+      ]);
+      const dueCount = due.count ?? 0;
+      const futureCount = future.count ?? 0;
+      const next = future.results[0];
+      return {
+        due: due.results[0],
+        dueCount,
+        total: dueCount + futureCount,
+        soon: Math.max(0, futureCount - (later.count ?? 0)),
+        next,
+        wakeAt: Math.min(
+          next ? Date.parse(next.dueAt) : Infinity,
+          later.results[0]
+            ? Date.parse(later.results[0].dueAt) - SOON_MS
+            : Infinity,
+        ),
+      };
+    },
     refetchInterval: 30_000,
     staleTime: 0,
   });
 }
 
-function patch(cache: QueryClient, update: (r: Reminder[]) => Reminder[]) {
-  cache.setQueryData<Reminder[]>(remindersKey, (old) =>
-    old ? sortByDue(update(old)) : old,
-  );
+function refreshReminders(cache: QueryClient) {
+  return cache.invalidateQueries({ queryKey: remindersKey });
 }
 
-// The current time, advanced when the next reminder comes due.
-function useNowUntilDue(reminders: Reminder[] | undefined) {
-  const [now, setNow] = useState(Date.now);
-  const next = reminders
-    ?.map((reminder) => Date.parse(reminder.dueAt))
-    .find((due) => due > now);
-  useEffect(() => {
-    if (next === undefined) return;
-    const timer = setTimeout(
-      () => setNow(Date.now()),
-      Math.min(Math.max(next - Date.now(), 0), MAX_TIMEOUT),
-    );
-    return () => clearTimeout(timer);
-  }, [next]);
-  return now;
-}
-
-const SOON_MS = 10 * 60_000;
-
-// How many reminders come due in the next ten minutes. Re-counts when a
-// reminder enters that window and when one comes due.
-function useDueSoonCount(reminders: Reminder[] | undefined) {
-  const [now, setNow] = useState(Date.now);
-  const dues = reminders?.map((reminder) => Date.parse(reminder.dueAt)) ?? [];
-  const next = Math.min(
-    ...dues.flatMap((due) => [due - SOON_MS, due]).filter((at) => at > now),
+function loadReminderRows(offset: number, signal: AbortSignal) {
+  return unwrap(
+    rpc.listReminderPage({
+      headers: headers(),
+      fetchOptions: { signal },
+      fields: [...FIELDS],
+      page: { offset, limit: TABLE_PAGE_SIZE, count: true },
+    }),
   );
-  useEffect(() => {
-    if (!Number.isFinite(next)) return;
-    const timer = setTimeout(
-      () => setNow(Date.now()),
-      Math.min(Math.max(next - Date.now(), 0), MAX_TIMEOUT),
-    );
-    return () => clearTimeout(timer);
-  }, [next]);
-  return dues.filter((due) => due > now && due <= now + SOON_MS).length;
 }
 
 function DurationInput({
@@ -132,11 +154,22 @@ function DurationInput({
 
 // Shows the earliest due reminder in a modal until it is dismissed or snoozed.
 export function ReminderAlerts() {
-  const reminders = useReminders();
-  const now = useNowUntilDue(reminders.data);
-  const due = reminders.data?.filter((r) => Date.parse(r.dueAt) <= now) ?? [];
-  return due[0] ? (
-    <ReminderAlert key={due[0].id} reminder={due[0]} waiting={due.length - 1} />
+  const schedule = useReminderSchedule();
+  const wakeAt = schedule.data?.wakeAt ?? Infinity;
+  useEffect(() => {
+    if (!Number.isFinite(wakeAt)) return;
+    const delay = Math.max(0, wakeAt - Date.now());
+    if (delay > MAX_TIMEOUT) return; // The polling read re-arms the timer.
+    const timer = setTimeout(() => void schedule.refetch(), delay);
+    return () => clearTimeout(timer);
+  }, [wakeAt, schedule.refetch, schedule.dataUpdatedAt]);
+  const due = schedule.data?.due;
+  return due ? (
+    <ReminderAlert
+      key={due.id}
+      reminder={due}
+      waiting={schedule.data!.dueCount - 1}
+    />
   ) : null;
 }
 
@@ -157,13 +190,12 @@ function ReminderAlert({
     if (!current?.open) current?.showModal();
     return () => current?.close();
   }, []);
-  const settled = () => cache.invalidateQueries({ queryKey: remindersKey });
+  const settled = () => refreshReminders(cache);
   const dismiss = useMutation({
     mutationFn: () =>
       unwrap(
         rpc.dismissReminder({ headers: headers(), identity: reminder.id }),
       ),
-    onSuccess: () => patch(cache, (r) => r.filter((x) => x.id !== reminder.id)),
     onError: (e) => setError(e.message || "Could not dismiss the reminder"),
     onSettled: settled,
   });
@@ -177,8 +209,6 @@ function ReminderAlert({
           fields: [...FIELDS],
         }),
       ),
-    onSuccess: (snoozed) =>
-      patch(cache, (r) => r.map((x) => (x.id === snoozed.id ? snoozed : x))),
     onError: (e) => setError(e.message || "Could not snooze the reminder"),
     onSettled: settled,
   });
@@ -274,7 +304,7 @@ function BellIcon() {
 
 // The top bar button that opens and closes the reminder list.
 export function RemindersButton() {
-  const reminders = useReminders();
+  const schedule = useReminderSchedule();
   const [open, setOpen] = useState(false);
   useTopBarPopup(
     "reminders",
@@ -282,9 +312,9 @@ export function RemindersButton() {
     () => setOpen(false),
     "#reminders-dialog, #open-reminders",
   );
-  const count = reminders.data?.length ?? 0;
-  const soon = useDueSoonCount(reminders.data);
-  const next = reminders.data?.[0];
+  const count = schedule.data?.total ?? 0;
+  const soon = schedule.data?.soon ?? 0;
+  const next = schedule.data?.due ?? schedule.data?.next;
   const hint = next
     ? `Reminders: ${count} set, ${soon} due in the next 10 minutes, next ${when(next.dueAt)}`
     : "Reminders: add a reminder";
@@ -307,29 +337,22 @@ export function RemindersButton() {
           </span>
         )}
       </button>
-      {open && (
-        <RemindersDialog
-          reminders={reminders.data ?? []}
-          loading={reminders.isPending}
-          loadError={reminders.error?.message}
-          close={() => setOpen(false)}
-        />
-      )}
+      {open && <RemindersDialog close={() => setOpen(false)} />}
     </>
   );
 }
 
-function RemindersDialog({
-  reminders,
-  loading,
-  loadError,
-  close,
-}: {
-  reminders: Reminder[];
-  loading: boolean;
-  loadError?: string;
-  close: () => void;
-}) {
+function RemindersDialog({ close }: { close: () => void }) {
+  const table = useInfiniteTable<
+    Reminder,
+    Awaited<ReturnType<typeof loadReminderRows>>
+  >({
+    key: [...remindersKey, "table"],
+    loadPage: loadReminderRows,
+    interval: 30_000,
+  });
+  const { rows: reminders, isPending: loading } = table;
+  const loadError = !table.data && table.error?.message;
   const cache = useQueryClient();
   const dialog = useRef<HTMLDialogElement>(null);
   const [mode, setMode] = useState<"in" | "at">("in");
@@ -342,6 +365,7 @@ function RemindersDialog({
   const messageInput = useRef<HTMLTextAreaElement>(null);
   // The reminder the form is editing; null when it adds a new one.
   const [editing, setEditing] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<Reminder | null>(null);
   const startEdit = (reminder: Reminder) => {
     setError("");
     setEditing(reminder.id);
@@ -434,14 +458,13 @@ function RemindersDialog({
     handle.addEventListener("pointerup", stop);
     handle.addEventListener("pointercancel", stop);
   };
-  const settled = () => cache.invalidateQueries({ queryKey: remindersKey });
+  const settled = () => refreshReminders(cache);
   const create = useMutation({
     mutationFn: (input: { message: string; dueAt: string }) =>
       unwrap(
         rpc.createReminder({ headers: headers(), input, fields: [...FIELDS] }),
       ),
-    onSuccess: (created) => {
-      patch(cache, (r) => [...r, created]);
+    onSuccess: () => {
       setMessage("");
     },
     onError: (e) => setError(e.message || "Could not add the reminder"),
@@ -457,8 +480,7 @@ function RemindersDialog({
           fields: [...FIELDS],
         }),
       ),
-    onSuccess: (edited) => {
-      patch(cache, (r) => r.map((x) => (x.id === edited.id ? edited : x)));
+    onSuccess: () => {
       setEditing(null);
       setMessage("");
     },
@@ -470,7 +492,6 @@ function RemindersDialog({
     mutationFn: (id: string) =>
       unwrap(rpc.dismissReminder({ headers: headers(), identity: id })),
     onSuccess: (_, id) => {
-      patch(cache, (r) => r.filter((x) => x.id !== id));
       if (editing === id) stopEdit();
     },
     onError: (e) => setError(e.message || "Could not delete the reminder"),
@@ -627,13 +648,14 @@ function RemindersDialog({
       </form>
       <section className="reminder-list" aria-labelledby="reminder-list-title">
         <h3 id="reminder-list-title">Upcoming Reminders</h3>
-        {loading && <p role="status">Loading reminders…</p>}
-        {loadError && (
-          <p role="alert" className="error">
-            {loadError}
-          </p>
+        {(loading || loadError) && (
+          <TableLoadState table={table} label="reminders" />
         )}
-        <div className="reminder-table-scroll">
+        <TableWindowScroll
+          table={table}
+          localScroll
+          className="reminder-table-scroll table-window"
+        >
           <table id="reminder-table" className="reminder-table">
             <thead>
               <tr>
@@ -643,6 +665,9 @@ function RemindersDialog({
               </tr>
             </thead>
             <tbody>
+              {reminders.length > 0 && (
+                <TableEdge table={table} direction="previous" columns={3} />
+              )}
               {!loading && !loadError && reminders.length === 0 && (
                 <tr>
                   <td colSpan={3} className="muted reminder-table-empty">
@@ -653,6 +678,8 @@ function RemindersDialog({
               {reminders.map((reminder) => (
                 <tr
                   key={reminder.id}
+                  data-table-row={reminder.id}
+                  data-table-anchor={reminder.id}
                   id={`reminder-${reminder.id}`}
                   className={[
                     "reminder-row",
@@ -686,7 +713,7 @@ function RemindersDialog({
                         disabled={remove.isPending}
                         onClick={() => {
                           setError("");
-                          remove.mutate(reminder.id);
+                          setDeleting(reminder);
                         }}
                       />
                     </div>
@@ -704,10 +731,71 @@ function RemindersDialog({
                   </td>
                 </tr>
               ))}
+              {reminders.length > 0 && (
+                <TableEdge table={table} direction="next" columns={3} />
+              )}
             </tbody>
           </table>
-        </div>
+        </TableWindowScroll>
+        {!!table.data && <TableRange table={table} />}
       </section>
+      {deleting && (
+        <DeleteReminderDialog
+          message={deleting.message}
+          onCancel={() => setDeleting(null)}
+          onDelete={() => {
+            remove.mutate(deleting.id);
+            setDeleting(null);
+          }}
+        />
+      )}
+    </dialog>
+  );
+}
+
+function DeleteReminderDialog({
+  message,
+  onCancel,
+  onDelete,
+}: {
+  message: string;
+  onCancel: () => void;
+  onDelete: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const modal = ref.current;
+    modal?.showModal();
+    return () => modal?.close();
+  }, []);
+  return (
+    <dialog
+      id="delete-reminder-dialog"
+      aria-labelledby="delete-reminder-title"
+      ref={ref}
+      onCancel={(event) => {
+        event.preventDefault();
+        onCancel();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") event.stopPropagation();
+      }}
+    >
+      <h2 id="delete-reminder-title">Delete reminder?</h2>
+      <p>{message}</p>
+      <div className="dialog-footer">
+        <button
+          type="button"
+          className="secondary"
+          onClick={onCancel}
+          autoFocus
+        >
+          Cancel
+        </button>
+        <button type="button" className="danger" onClick={onDelete}>
+          Delete
+        </button>
+      </div>
     </dialog>
   );
 }

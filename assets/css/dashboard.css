@@ -9148,3 +9148,31 @@ dialog .number-stepper .number-stepper-button:disabled {
   gap: 4px;
   white-space: nowrap;
 }
+
+.table-window {
+  overflow-anchor: none;
+}
+
+.app-shell .table-edge td {
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.table-edge-button[aria-disabled="true"] {
+  cursor: default;
+}
+
+.table-window-range {
+  margin: 8px 12px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.table-edge td > .table-edge-button {
+  position: sticky;
+  left: 12px;
+}
+
+.workspace-cards > .table-edge {
+  margin-block: 12px;
+}

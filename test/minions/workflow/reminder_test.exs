@@ -26,6 +26,28 @@ defmodule Minions.Workflow.ReminderTest do
     assert [%{message: "Theirs"}] = list(other)
   end
 
+  test "offset pages count only the owner’s matches and use IDs to break ties", %{
+    user: user,
+    other: other
+  } do
+    due = from_now(60)
+
+    ids =
+      for n <- 1..26 do
+        {:ok, reminder} = create(%{message: "Reminder #{n}", due_at: due}, user)
+        reminder.id
+      end
+
+    {:ok, _} = create(%{message: "Theirs", due_at: due}, other)
+    query = Ash.Query.for_read(Reminder, :list_page, %{}, actor: user)
+    first = Ash.read!(query, page: [limit: 25, offset: 0, count: true])
+    last = Ash.read!(query, page: [limit: 25, offset: 25, count: true])
+    assert first.count == 26
+    assert first.more?
+    refute last.more?
+    assert Enum.map(first.results ++ last.results, & &1.id) == Enum.sort(ids)
+  end
+
   test "a reminder must be due in the future and have a message", %{user: user} do
     assert {:error, error} = create(%{message: "Past", due_at: from_now(-1)}, user)
     assert Exception.message(error) =~ "must be in the future"

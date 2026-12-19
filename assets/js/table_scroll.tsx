@@ -1,6 +1,14 @@
 import React, { useLayoutEffect, useRef } from "react";
+import type { TableWindow } from "./infinite_table";
+import { TableRange, TableWindowScroll } from "./table_window";
 
-export function TableScroll({ children }: { children: React.ReactNode }) {
+export function TableScroll({
+  children,
+  table,
+}: {
+  children: React.ReactNode;
+  table?: TableWindow;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = ref.current!;
@@ -19,6 +27,8 @@ export function TableScroll({ children }: { children: React.ReactNode }) {
         (shell?.querySelector(".topbar")?.getBoundingClientRect().bottom || 0) +
           gap,
         navigation?.getBoundingClientRect().bottom || 0,
+        shell?.querySelector(".sticky-tab-bar")?.getBoundingClientRect()
+          .bottom || 0,
       );
       const header = element.querySelector("thead");
       const headerHeight = header?.getBoundingClientRect().height || 0;
@@ -52,9 +62,17 @@ export function TableScroll({ children }: { children: React.ReactNode }) {
       window.removeEventListener("scroll", resize, true);
     };
   }, []);
-  return (
+  const content = (
     <div ref={ref} className="table-scroll">
       {children}
     </div>
+  );
+  return table ? (
+    <TableWindowScroll table={table} className="table-window">
+      {content}
+      <TableRange table={table} />
+    </TableWindowScroll>
+  ) : (
+    content
   );
 }

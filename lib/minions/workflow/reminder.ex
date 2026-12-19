@@ -32,6 +32,18 @@ defmodule Minions.Workflow.Reminder do
       prepare build(sort: [due_at: :asc, id: :asc])
     end
 
+    read :list_page do
+      prepare build(sort: [due_at: :asc, id: :asc])
+
+      pagination do
+        offset? true
+        keyset? false
+        required? true
+        countable true
+        max_page_size 25
+      end
+    end
+
     create :create do
       primary? true
       accept [:message, :due_at]

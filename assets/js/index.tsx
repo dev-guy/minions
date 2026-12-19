@@ -1,8 +1,7 @@
-import "./csrf_refresh";
+import { DASHBOARD_ACTOR_CHANGED } from "./csrf_refresh";
 import { ticketSystems } from "./linear_workspace";
 import { SearchSystemsFilter, useSearchSystems } from "./ticket_systems";
 import { ticketSystemLabel, type TicketSystem } from "./ticket_reference";
-import { Pager } from "./pager";
 import {
   WorkspaceChoiceFilter,
   WorkspaceSearchFilter,
@@ -11,7 +10,6 @@ import {
   WorkspaceMultiSelectFilter,
   WorkspaceComboboxFilter,
 } from "./choice_filter";
-import { nameMatcher } from "./fuzzy_match";
 import { TicketWorkspace } from "./ticket_workspace";
 import { appName } from "./app_name";
 import { scrollToWorkspaceCheckout } from "./workspace_scroll";
@@ -48,9 +46,6 @@ import {
 import { ElapsedTime } from "./elapsed_time";
 import { RefreshButton } from "./refresh_button";
 import {
-  compareColumns,
-  compareCheckouts,
-  ticketSortKey,
   toggleCheckoutSort,
   type ColumnSort,
   type CheckoutSort,
@@ -80,7 +75,6 @@ import { AgentInbox, useInboxAttentionSnapshot } from "./agent_inbox";
 import { WorkspaceSummaryStrip } from "./workspace_summary_strip";
 import {
   pendingToolApprovalCheckouts,
-  workspaceSummary,
   type SummaryCategory,
 } from "./workspace_summary";
 import { TerminalSettings } from "./terminal_settings";
@@ -104,6 +98,19 @@ import {
   type WorkspaceContext,
 } from "./workspace_context";
 import { TableScroll } from "./table_scroll";
+import { TABLE_PAGE_SIZE, useInfiniteTable } from "./infinite_table";
+import {
+  TableEdge,
+  TableLoadState,
+  TableRange,
+  TableWindowScroll,
+} from "./table_window";
+import { dashboardActor } from "./dashboard_actor";
+import {
+  filterValues,
+  useCheckoutTable,
+  type CheckoutTableRow,
+} from "./checkout_table";
 import { CommentViewer, CheckoutCommentCell } from "./rich_comment";
 import { JumpToFilters } from "./jump_to_filters";
 import { FilterCountChip } from "./filter_count_chip";
@@ -120,6 +127,7 @@ import {
   modifiedClick,
   navigate,
   parseRoute,
+  pullRequestRowPath,
   routePath,
   useLocationPath,
   type CheckoutsTab,
@@ -147,11 +155,15 @@ import {
   unwrap,
   loadDashboard,
   type Dashboard,
+  type Checkout,
   type Ticket,
   type WorkItem,
   type ReviewSubject,
   reviewSubject,
-  TICKET_PAGE_SIZE,
+  loadTicketMetadata,
+  loadTicketPage,
+  loadTicketsById,
+  ticketListInput,
 } from "./api";
 
 // Longer ticket names in the tickets table end in an ellipsis.
@@ -252,38 +264,6 @@ function Copy({
     </button>
   );
 }
-// Once the remote branch is deleted, its commits count as on no remote branch
-// even when they merged, so the count no longer means unpushed work.
-function unpushedCommits(checkout: Dashboard["checkouts"][number]) {
-  return checkout.upstreamGone ? 0 : checkout.localCommits;
-}
-// Sort rank for the Git status column; null for checkouts with no Git status.
-function gitStatusRank(checkout: Dashboard["checkouts"][number]) {
-  return checkout.available && checkout.repositoryId
-    ? (unpushedCommits(checkout) > 0 || checkout.upstreamGone ? 1 : 0) +
-        (checkout.dirty ? 2 : 0)
-    : null;
-}
-// Whether a checkout matches any of a comma-separated list of
-// gitStatusFilterOptions values; "" matches all. Unknown values are ignored.
-function matchesGitFilter(
-  checkout: Dashboard["checkouts"][number],
-  filter: string,
-) {
-  const chosen = knownGitFilter(filter).split(",").filter(Boolean);
-  if (!chosen.length) return true;
-  // Unavailable checkouts and plain folders have no Git status to match.
-  if (!checkout.available || !checkout.repositoryId) return false;
-  return chosen.some((value) => {
-    if (value === "uncommitted") return checkout.dirty;
-    if (value === "local") return unpushedCommits(checkout) > 0;
-    if (value === "gone") return checkout.upstreamGone;
-    return (
-      !checkout.dirty && !unpushedCommits(checkout) && !checkout.upstreamGone
-    );
-  });
-}
-// A saved git status filter without the values that are no longer choices.
 function knownGitFilter(filter: string) {
   return filter
     .split(",")
@@ -292,16 +272,17 @@ function knownGitFilter(filter: string) {
     )
     .join(",");
 }
-function GitStatus({ checkout }: { checkout: Dashboard["checkouts"][number] }) {
+function GitStatus({ checkout }: { checkout: CheckoutTableRow }) {
   if (!checkout.available) return <span className="muted">Unavailable</span>;
   if (!checkout.repositoryId) return <span className="muted">No Git</span>;
-  const localCommits = unpushedCommits(checkout);
-  if (!checkout.dirty && !localCommits && !checkout.upstreamGone)
-    return <Badge tone="green">Clean</Badge>;
+  const statuses = checkout.gitStatuses ?? [];
+  if (statuses.includes("clean")) return <Badge tone="green">Clean</Badge>;
   return (
     <div className="stack-tight">
-      {checkout.dirty && <Badge tone="red">Uncommitted changes</Badge>}
-      {checkout.upstreamGone && (
+      {statuses.includes("uncommitted") && (
+        <Badge tone="red">Uncommitted changes</Badge>
+      )}
+      {statuses.includes("gone") && (
         <Badge
           tone="neutral"
           title="This branch's remote branch was deleted, usually after its PR merged"
@@ -309,7 +290,7 @@ function GitStatus({ checkout }: { checkout: Dashboard["checkouts"][number] }) {
           Remote branch deleted
         </Badge>
       )}
-      {localCommits > 0 && (
+      {statuses.includes("local") && (
         <Badge
           tone="amber"
           title={`${checkout.localCommits} commit${checkout.localCommits === 1 ? "" : "s"} not on any remote branch`}
@@ -351,23 +332,11 @@ function checkoutPrApproved(checkout: Dashboard["checkouts"][number]) {
   );
 }
 
-// The approval state shown in the Approvals column, or null without a synced PR.
-function checkoutApprovalState(
-  checkout: Dashboard["checkouts"][number],
-): "approved" | "changes" | "awaiting" | "none" | null {
-  if (checkout.prError || !checkout.prUrl || !checkout.prApprovalSyncedAt)
-    return null;
-  if (checkoutPrApproved(checkout)) return "approved";
-  if (checkout.prReviewDecision === "CHANGES_REQUESTED") return "changes";
-  if (checkout.prReviewDecision === "REVIEW_REQUIRED") return "awaiting";
-  return "none";
-}
-
 function PRApproval({
   checkout,
   reviewCheck,
 }: {
-  checkout: Dashboard["checkouts"][number];
+  checkout: CheckoutTableRow;
   reviewCheck?: ReviewSubject;
 }) {
   if (checkout.prError)
@@ -376,7 +345,7 @@ function PRApproval({
   if (!checkout.prApprovalSyncedAt)
     return <span className="muted">Not synced yet</span>;
   const decision = checkout.prReviewDecision;
-  const state = checkoutApprovalState(checkout);
+  const state = checkout.approvalState;
   const tone =
     state === "approved"
       ? "clear"
@@ -421,27 +390,6 @@ function reviewSnapshotStale(
   );
 }
 
-function prStatusLabel(state?: string | null, draft?: boolean | null) {
-  return state === "MERGED"
-    ? "Merged"
-    : state === "CLOSED"
-      ? "Closed"
-      : state === "OPEN" && typeof draft === "boolean"
-        ? draft
-          ? "Draft"
-          : "Open"
-        : "Unknown";
-}
-// The PR status column's label, or "No PR" when the checkout has none.
-function checkoutPrStatus(
-  dir: Dashboard["checkouts"][number],
-  pr?: Dashboard["prs"][number],
-) {
-  if (!dir.prUrl && !pr?.url) return "No PR";
-  return dir.prUrl
-    ? prStatusLabel(dir.prError ? null : dir.prState, dir.prDraft)
-    : prStatusLabel(pr?.error ? null : pr?.state, pr?.draft);
-}
 // The PR status filter's choices; several can be chosen, and a PR matching
 // any of them is shown. Approved means Open and Draft PRs that GitHub reports
 // as approved.
@@ -463,20 +411,6 @@ const prStatusFilterOptions = [
         ? "Show checkouts without a PR"
         : `Show ${label.toLowerCase()} PRs`,
 }));
-function matchesPrStatusFilter(
-  dir: Dashboard["checkouts"][number],
-  status: string,
-  filter: string,
-) {
-  const chosen = knownPrStatusFilter(filter).split(",").filter(Boolean);
-  if (!chosen.length) return true;
-  return chosen.some((value) =>
-    value === "Approved"
-      ? (status === "Open" || status === "Draft") && checkoutPrApproved(dir)
-      : status === value,
-  );
-}
-// Drops saved values that are no longer choices.
 function knownPrStatusFilter(filter: string) {
   return filter
     .split(",")
@@ -485,14 +419,7 @@ function knownPrStatusFilter(filter: string) {
     )
     .join(",");
 }
-function PRStatus({
-  state,
-  draft,
-}: {
-  state?: string | null;
-  draft?: boolean | null;
-}) {
-  const label = prStatusLabel(state, draft);
+function PRStatus({ label }: { label: string }) {
   const tone = label === "Merged" || label === "Open" ? "clear" : "unknown";
   return (
     <span className={`review-indicator review-indicator-${tone}`}>{label}</span>
@@ -1895,16 +1822,18 @@ function CheckoutNavigation({ children }: { children: React.ReactNode }) {
 // The Checkouts jump bar for tables whose rows carry a checkout anchor.
 function CheckoutJumpBar({
   checkouts,
+  onJump,
 }: {
-  checkouts: { anchor: string; label: string }[];
+  checkouts: { anchor: string; label: string; href?: string }[];
+  onJump?: (anchor: string) => void;
 }) {
   if (!checkouts.length) return null;
   return (
     <CheckoutNavigation>
-      {checkouts.map(({ anchor, label }) => (
+      {checkouts.map(({ anchor, label, href }) => (
         <a
           key={anchor}
-          href={`#${anchor}`}
+          href={href ?? `#${anchor}`}
           onClick={(event) => {
             if (
               event.button !== 0 ||
@@ -1916,7 +1845,8 @@ function CheckoutJumpBar({
               return;
             // Rows are reached without touching the URL.
             event.preventDefault();
-            scrollToWorkspaceCheckout(event.currentTarget.hash);
+            if (onJump) onJump(anchor);
+            else scrollToWorkspaceCheckout(event.currentTarget.hash);
           }}
         >
           {label}
@@ -2013,11 +1943,19 @@ function App() {
           : ({ view: next } as Route),
     );
   const setView = (next: View) => navigate(viewPath(next));
-  // The Checkouts row a /checkouts/<id> path asks for, until it is shown.
-  const [checkoutsTarget, setCheckoutsTarget] = useState<string | null>(null);
+  const [checkoutJump, setCheckoutJump] = useState<{
+    id: string;
+    linked?: boolean;
+  } | null>(null);
   useEffect(() => {
-    if (route.view === "checkouts" && route.checkoutId)
-      setCheckoutsTarget(route.checkoutId);
+    setCheckoutJump(
+      (route.view === "checkouts" ||
+        route.view === "pullRequests" ||
+        route.view === "work") &&
+        route.checkoutId
+        ? { id: route.checkoutId, linked: true }
+        : null,
+    );
   }, [here]);
   const sessionOpen = useSessionPanelOpen();
   const pageTitle = sessionOpen ? "Session" : VIEW_TITLES[view];
@@ -2039,7 +1977,11 @@ function App() {
     if (scrolledView.current === view) return;
     scrolledView.current = view;
     window.scrollTo({
-      top: viewScroll.current[view] ?? 0,
+      top: ["tickets", "work", "pullRequests", "checkouts", "tmux"].includes(
+        view,
+      )
+        ? 0
+        : (viewScroll.current[view] ?? 0),
       behavior: "instant",
     });
   }, [view]);
@@ -2329,7 +2271,23 @@ function App() {
       descending ? `-${key}` : key,
     ),
   };
-  const [offset, setOffset] = useState(0);
+  const ticketsVisible = view === "tickets" && ticketsTab === "tracked";
+  const ticketInput = ticketListInput(search, ticketOptions);
+  const trackedTickets = useInfiniteTable<
+    Ticket,
+    Awaited<ReturnType<typeof loadTicketPage>>
+  >({
+    key: ["dashboard", "tracked-tickets", dashboardActor, ticketInput],
+    enabled: ticketsVisible,
+    interval: 60_000,
+    loadPage: (offset, signal) => loadTicketPage(offset, ticketInput, signal),
+  });
+  const ticketMetadata = useQuery({
+    queryKey: ["dashboard", "ticket-metadata", dashboardActor],
+    queryFn: ({ signal }) => loadTicketMetadata(signal),
+    enabled: ticketsVisible,
+    refetchInterval: 60_000,
+  });
   const sessionSnapshot = useSessionSnapshot(
     true,
     view === "work" || view === "checkouts",
@@ -2371,27 +2329,15 @@ function App() {
   useEffect(() => {
     if (gitState.dataUpdatedAt && gitState.data?.refreshed) {
       void cache.invalidateQueries({ queryKey: ["dashboard", "view"] });
+      void cache.invalidateQueries({
+        queryKey: ["dashboard", "checkout-table"],
+      });
     }
   }, [cache, gitState.dataUpdatedAt]);
   const query = useQuery({
-    queryKey: [
-      "dashboard",
-      "view",
-      view,
-      offset,
-      search,
-      ticketOptions,
-      ticketsTab,
-      historyItemIds,
-    ],
-    queryFn: () =>
-      loadDashboard(cache, {
-        offset,
-        search,
-        ticketOptions,
-        ticketsVisible: view === "tickets" && ticketsTab === "tracked",
-        historyItemIds,
-      }),
+    queryKey: ["dashboard", "view", dashboardActor, historyItemIds],
+    gcTime: 0,
+    queryFn: () => loadDashboard(cache, { historyItemIds }),
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: "always",
     refetchIntervalInBackground: false,
@@ -2404,14 +2350,9 @@ function App() {
       )
         return false;
       const data = query.state.data;
-      const activeWork =
-        data?.items.some((item) => item.preparation === "running") ||
-        data?.prReports.some(
-          (report) =>
-            report.reviewCheckStatus === "running" &&
-            !!report.reviewCheckStartedAt &&
-            Date.now() - Date.parse(report.reviewCheckStartedAt) < 20 * 60_000,
-        );
+      const activeWork = data?.items.some(
+        (item) => item.preparation === "running",
+      );
       return activeWork ? 5_000 : 60_000;
     },
   });
@@ -2600,6 +2541,118 @@ function App() {
     }
   };
   const d = query.data;
+  const isWork = view === "work";
+  const activeCheckoutSorts = checkoutSorts.filter(({ key }) =>
+    [
+      "ticket",
+      "checkout",
+      "root",
+      "repository",
+      "branch",
+      "gitStatus",
+    ].includes(key),
+  );
+  const checkoutTableFilters = {
+    name: (isWork ? checkoutNameFilter : checkoutsNameFilter)
+      .trim()
+      .toLowerCase(),
+    ticket: (isWork ? workspaceTicketFilter : checkoutsTicketFilter)
+      .trim()
+      .toLowerCase(),
+    text: (isWork ? workspaceDescriptionFilter : checkoutsDescriptionFilter)
+      .trim()
+      .toLowerCase(),
+    number: (isWork ? workspacePrFilter : checkoutsPrFilter)
+      .trim()
+      .replace(/^#/, ""),
+    branch: (isWork ? workspaceBranchFilter : checkoutsBranchFilter)
+      .trim()
+      .toLowerCase(),
+    repositories: filterValues(
+      isWork ? workspaceRepositoryFilter : checkoutsRepositoryFilter,
+    ),
+    reservation: isWork
+      ? workspaceReservationFilter
+      : checkoutsReservationFilter,
+    git: filterValues(isWork ? workspaceGitFilter : checkoutsGitFilter),
+    statuses: filterValues(
+      isWork ? workspaceStatusFilter : checkoutsStatusFilter,
+    ).filter((status) => status in labels),
+    prStatus: isWork ? filterValues(workspacePrStatusFilter) : [],
+    checks: isWork ? workspaceChecksFilter : "",
+    approval: isWork ? workspaceApprovalFilter : "",
+    analysis: isWork ? workspaceAnalysisFilter : "",
+    conflicts: isWork ? workspaceConflictsFilter : "",
+    quick: isWork ? workspaceQuickFilter : null,
+    approvalIds:
+      isWork && approvalCheckouts ? [...approvalCheckouts].sort() : undefined,
+  };
+  const prTableFilters = {
+    name: pullRequestsCheckoutFilter.trim().toLowerCase(),
+    number: pullRequestsNumberFilter.trim().replace(/^#/, ""),
+    text: pullRequestsTextFilter.trim().toLowerCase(),
+    ticket: pullRequestsTicketFilter.trim().toLowerCase(),
+    branch: pullRequestsBranchFilter.trim().toLowerCase(),
+    repositories: filterValues(pullRequestsRepositoryFilter),
+    git: filterValues(knownGitFilter(pullRequestsGitFilter)),
+    prStatus: filterValues(knownPrStatusFilter(pullRequestsStatusFilter)),
+    reservation: pullRequestsReservationFilter,
+  };
+  const tableInterval = (pages: { active?: boolean }[]) =>
+    activeSessions ||
+    pages.some((page) => page.active) ||
+    d?.items.some((item) => item.preparation === "running")
+      ? 5_000
+      : 60_000;
+  const checkoutTable = useCheckoutTable(
+    isWork ? "work" : "checkouts",
+    checkoutTableFilters,
+    isWork ? checkoutSorts : activeCheckoutSorts,
+    isWork || (view === "checkouts" && checkoutsTab === "checkouts"),
+    tableInterval,
+  );
+  const approvalRevision = JSON.stringify(checkoutTableFilters.approvalIds);
+  useEffect(() => {
+    if (isWork)
+      void cache.invalidateQueries({
+        queryKey: [
+          "dashboard",
+          "checkout-table",
+          dashboardActor,
+          { view: "work" },
+        ],
+      });
+  }, [cache, isWork, approvalRevision]);
+  const pullRequestsTable = useCheckoutTable(
+    "pullRequests",
+    prTableFilters,
+    pullRequestSorts,
+    view === "pullRequests",
+    tableInterval,
+  );
+  const removedCheckoutsTable = useInfiniteTable<
+    { id: string; path: string },
+    {
+      results: { id: string; path: string }[];
+      offset: number;
+      limit: number;
+      count?: number | null;
+      hasMore: boolean;
+    }
+  >({
+    key: ["dashboard", "removed-checkouts", dashboardActor],
+    enabled: view === "checkouts" && checkoutsTab === "removed",
+    interval: 60_000,
+    loadPage: (offset, signal) =>
+      unwrap(
+        rpc.listRemovedCheckouts({
+          headers: headers(),
+          fields: ["id", "path"],
+          fetchOptions: { signal },
+          page: { offset, limit: TABLE_PAGE_SIZE, count: true },
+        }),
+      ),
+  });
   const idleTimeoutMinutes = d?.session.idle_effective_minutes;
   useEffect(() => {
     if (typeof idleTimeoutMinutes === "number")
@@ -2607,123 +2660,86 @@ function App() {
   }, [idleTimeoutMinutes]);
   // A row's PR health is its PR's report, keyed by URL, whether or not the
   // checkout holds a work item. DOM ids use the work item's id when there is one.
-  const rowSubject = (
-    dir: Dashboard["checkouts"][number],
-    item: WorkItem | undefined,
-    prUrl?: string | null,
-  ) =>
-    reviewSubject(
-      item?.id ?? dir.id,
-      prUrl
-        ? d?.prReports.find((report) => report.url === prUrl.toLowerCase())
-        : undefined,
-    );
+  const rowSubject = (dir: Checkout, item: WorkItem | undefined) =>
+    reviewSubject(item?.id ?? dir.id, dir.report ?? undefined);
+  const jumpTable = view === "pullRequests" ? pullRequestsTable : checkoutTable;
+  const jumpFilters =
+    view === "pullRequests" ? pullRequestsFilters : checkoutsFilters;
+  const canJump =
+    !!d &&
+    (view === "work" ||
+      view === "pullRequests" ||
+      (view === "checkouts" && checkoutsTab === "checkouts"));
   useEffect(() => {
-    if (view !== "work" || !d) return;
-    const frame = requestAnimationFrame(() =>
-      scrollToWorkspaceCheckout(workspaceHash),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [workspaceHash, workspaceVisit, view, workspaceLayout, !!d]);
-  // Scrolls to the Checkouts row a link asked for. Filters that hide the
-  // row are lifted for this visit so it shows.
-  useEffect(() => {
-    if (view !== "checkouts" || !checkoutsTarget || !d) return;
-    const frame = requestAnimationFrame(() => {
-      const hash = `#checkouts-checkout-${checkoutsTarget}`;
-      if (document.getElementById(hash.slice(1))) {
-        scrollToWorkspaceCheckout(hash);
-        setCheckoutsTarget(null);
-      } else if (
-        checkoutsNameFilter ||
-        checkoutsTicketFilter ||
-        checkoutsDescriptionFilter ||
-        checkoutsPrFilter ||
-        checkoutsBranchFilter ||
-        checkoutsRepositoryFilter ||
-        checkoutsReservationFilter ||
-        checkoutsGitFilter ||
-        checkoutsStatusFilter
-      ) {
-        checkoutsFilters.lift();
-      } else {
-        setCheckoutsTarget(null);
-      }
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [
-    view,
-    checkoutsTarget,
-    checkoutsTab,
-    !!d,
-    checkoutsNameFilter,
-    checkoutsTicketFilter,
-    checkoutsDescriptionFilter,
-    checkoutsPrFilter,
-    checkoutsBranchFilter,
-    checkoutsRepositoryFilter,
-    checkoutsReservationFilter,
-    checkoutsGitFilter,
-    checkoutsStatusFilter,
-  ]);
-  useEffect(() => {
-    const count = query.data?.ticketPage.count;
-    if (
-      !query.isPlaceholderData &&
-      count != null &&
-      offset > 0 &&
-      offset >= count
-    ) {
-      setOffset(
-        Math.max(0, Math.ceil(count / TICKET_PAGE_SIZE) - 1) * TICKET_PAGE_SIZE,
-      );
+    if (!checkoutJump || !canJump) return;
+    const controller = new AbortController();
+    let frame = 0;
+    const prefix =
+      view === "work"
+        ? "workspace-checkout-"
+        : view === "pullRequests"
+          ? "pull-request-row-"
+          : "checkouts-checkout-";
+    const anchor = prefix + checkoutJump.id;
+    const focus = () => {
+      scrollToWorkspaceCheckout(`#${anchor}`);
+      setCheckoutJump(null);
+    };
+    if (document.getElementById(anchor)) frame = requestAnimationFrame(focus);
+    else {
+      void jumpTable
+        .locate(checkoutJump.id, controller.signal)
+        .then((found) => {
+          if (controller.signal.aborted) return;
+          if (found) {
+            frame = requestAnimationFrame(focus);
+          } else if (
+            checkoutJump.linked &&
+            view !== "work" &&
+            Object.values(jumpFilters.filters).some(([value]) => !!value)
+          ) {
+            jumpFilters.lift();
+          } else {
+            setCheckoutJump(null);
+          }
+        })
+        .catch((error: Error) => {
+          if (controller.signal.aborted) return;
+          setNotice(error.message);
+          setCheckoutJump(null);
+        });
     }
-  }, [query.data?.ticketPage.count, query.isPlaceholderData, offset]);
-  const descriptionTicket = d?.tickets.find(
-    (t) => t.id === descriptionTicketId,
-  );
+    return () => {
+      controller.abort();
+      cancelAnimationFrame(frame);
+    };
+  }, [canJump, checkoutJump, jumpTable.identity, view]);
+  const description = useQuery({
+    queryKey: [
+      "dashboard",
+      "ticket-detail",
+      dashboardActor,
+      descriptionTicketId,
+    ],
+    queryFn: ({ signal }) => loadTicketsById([descriptionTicketId!], signal),
+    enabled: !!descriptionTicketId,
+    initialData: () => {
+      const ticket =
+        trackedTickets.rows.find((t) => t.id === descriptionTicketId) ??
+        d?.tickets.find((t) => t.id === descriptionTicketId);
+      return ticket ? [ticket] : undefined;
+    },
+    staleTime: 0,
+    gcTime: 0,
+  });
+  const descriptionTicket = descriptionTicketId
+    ? (description.data?.[0] ??
+      trackedTickets.rows.find((t) => t.id === descriptionTicketId) ??
+      d?.tickets.find((t) => t.id === descriptionTicketId))
+    : undefined;
   // Shows a tracked ticket by filtering the tracked tickets table to it.
   const showTrackedTicket = (identifier: string) =>
     navigate(ticketRowPath(identifier));
-  // A /tickets/<identifier> link starts its filtered table on the first page.
-  useEffect(() => {
-    if (linkedTicket) setOffset(0);
-  }, [here]);
-  // The Pull Requests row a /pull-requests/<checkout id> path asks for,
-  // until it is shown. Filters that hide the row are lifted for this visit.
-  const [pullRequestTarget, setPullRequestTarget] = useState<string | null>(
-    null,
-  );
-  useEffect(() => {
-    if (route.view === "pullRequests" && route.checkoutId)
-      setPullRequestTarget(route.checkoutId);
-  }, [here]);
-  const pullRequestFilters = [
-    pullRequestsNumberFilter,
-    pullRequestsTextFilter,
-    pullRequestsTicketFilter,
-    pullRequestsCheckoutFilter,
-    pullRequestsBranchFilter,
-    pullRequestsRepositoryFilter,
-    pullRequestsGitFilter,
-    pullRequestsStatusFilter,
-    pullRequestsReservationFilter,
-  ];
-  useEffect(() => {
-    if (view !== "pullRequests" || !pullRequestTarget || !d) return;
-    const frame = requestAnimationFrame(() => {
-      const hash = `#pull-request-row-${pullRequestTarget}`;
-      if (document.getElementById(hash.slice(1))) {
-        scrollToWorkspaceCheckout(hash);
-        setPullRequestTarget(null);
-      } else if (pullRequestFilters.some(Boolean)) {
-        pullRequestsFilters.lift();
-      } else {
-        setPullRequestTarget(null);
-      }
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [view, pullRequestTarget, !!d, ...pullRequestFilters]);
   const ticketItems = (t: Ticket) =>
     d?.items.filter(
       (i) =>
@@ -2755,7 +2771,7 @@ function App() {
         setNotice("Ticket deleted");
       },
     });
-  const filtered = d?.ticketPage.results || [];
+  const filtered = trackedTickets.rows;
   const reservedCheckouts = (ticket: Ticket) => {
     const itemIds = new Set(ticketItems(ticket).map((item) => item.id));
     const checkoutIds = new Set(
@@ -2803,7 +2819,6 @@ function App() {
           setTicketSorts((current) =>
             toggleCheckoutSort(current, key, event.shiftKey),
           );
-          setOffset(0);
         }}
       >
         {label}
@@ -3387,146 +3402,39 @@ function App() {
   }
   function pullRequestsPanel() {
     if (!d) return null;
-    const repositoriesById = new Map(
-      d.repositories.map((repository) => [repository.id, repository]),
-    );
-    const checkoutName = (dir: Dashboard["checkouts"][number]) =>
-      dir.title || dir.path.split("/").filter(Boolean).at(-1) || dir.path;
-    // One row per checkout with a PR: its own, or its work item's on that branch.
-    const rows = d.checkouts.flatMap((dir) => {
-      const reservation = d.reservations.find(
-        (r) => r.checkoutId === dir.id && !r.releasedAt,
-      );
-      const item = d.items.find((i) => i.id === reservation?.workItemId);
-      const ticket = d.tickets.find((t) => t.id === item?.ticketId);
-      // The primary ticket first, then the work item's other tickets.
+    const filtered = pullRequestsTable.rows.flatMap((dir) => {
+      const pr = dir.pullRequest;
+      if (!pr) return [];
+      const item = d.items.find((item) => item.id === dir.workItemId);
+      const ticket = d.tickets.find((ticket) => ticket.id === item?.ticketId);
       const tickets = [
         ...(ticket ? [ticket] : []),
-        ...(item?.additionalTickets || []).filter((t) => t.id !== ticket?.id),
+        ...(item?.additionalTickets || []).filter(
+          (other) => other.id !== ticket?.id,
+        ),
       ];
-      const pr = d.prs.find(
-        (pr) => pr.workItemId === item?.id && pr.head === dir.branch,
-      );
-      const url = dir.prUrl || pr?.url;
-      if (!url) return [];
-      const number = dir.prUrl ? dir.prNumber : pr?.number;
-      const title = (dir.prUrl ? dir.prTitle : pr?.title) || null;
-      const state = dir.prUrl
-        ? dir.prError
-          ? null
-          : dir.prState
-        : pr?.error
-          ? null
-          : pr?.state;
-      const draft = dir.prUrl ? dir.prDraft : pr?.draft;
-      const headSha = pr?.url === url ? pr?.headSha : null;
-      const health = rowSubject(dir, item, url);
-      const checks = checksPassed(health, url, headSha);
-      const conflicts = hasMergeConflicts(health, url, headSha, state);
-      const approval = checkoutApprovalState(dir);
       return [
-        {
-          dir,
-          item,
-          ticket,
-          tickets,
-          url,
-          number,
-          title,
-          body: dir.prUrl ? dir.prBody : null,
-          state,
-          draft,
-          headSha,
-          health,
-          values: {
-            number: number ?? null,
-            title,
-            checkout: checkoutName(dir),
-            branch: dir.branch || null,
-            gitStatus: gitStatusRank(dir),
-            status: checkoutPrStatus(dir, pr),
-            ticket: tickets[0] ? ticketSortKey(tickets[0]) : null,
-            repository:
-              repositoriesById.get(dir.repositoryId || "")?.name || null,
-            approval: approval
-              ? ["approved", "awaiting", "none", "changes"].indexOf(approval)
-              : null,
-            checks: checks === null ? null : checks ? 0 : 1,
-            conflicts: conflicts === null ? null : conflicts ? 1 : 0,
-          },
-        },
+        { dir, item, ticket, tickets, ...pr, health: rowSubject(dir, item) },
       ];
     });
-    const numberFilter = pullRequestsNumberFilter.trim().replace(/^#/, "");
-    const textFilter = pullRequestsTextFilter.trim().toLowerCase();
-    const ticketFilter = pullRequestsTicketFilter.trim().toLowerCase();
-    const nameFilter = pullRequestsCheckoutFilter.trim().toLowerCase();
-    const matchesCheckout = nameMatcher(
-      rows.map((row) => row.values.checkout),
-      nameFilter,
-    );
-    const branchFilter = pullRequestsBranchFilter.trim().toLowerCase();
-    // A saved value that is no longer a choice is ignored.
+    const {
+      number: numberFilter,
+      text: textFilter,
+      ticket: ticketFilter,
+      name: nameFilter,
+      branch: branchFilter,
+      reservation: reservationFilter,
+    } = prTableFilters;
     const gitFilter = knownGitFilter(pullRequestsGitFilter);
     const prStatusFilter = knownPrStatusFilter(pullRequestsStatusFilter);
-    const reservationFilter = ["reserved", "unreserved"].includes(
-      pullRequestsReservationFilter,
-    )
-      ? pullRequestsReservationFilter
-      : "";
-    const repositoryNames = [
-      ...new Set(rows.flatMap((row) => row.values.repository || [])),
-    ].sort((a, b) => a.localeCompare(b));
-    // Saved repositories with no PRs left are ignored.
-    const repositoryFilters = pullRequestsRepositoryFilter
-      .split(",")
-      .filter((name) => repositoryNames.includes(name));
+    const metadata = pullRequestsTable.pages.at(-1);
+    const repositoryNames = (pullRequestsTable.metadata?.repositories ?? [])
+      .slice()
+      .sort((a, b) => a.localeCompare(b));
+    const repositoryFilters = prTableFilters.repositories.filter((name) =>
+      repositoryNames.includes(name),
+    );
     const repositoryFilter = repositoryFilters.join(",");
-    const filtered = rows
-      .filter(
-        (row) =>
-          !numberFilter ||
-          (row.number != null && String(row.number).includes(numberFilter)),
-      )
-      .filter(
-        (row) =>
-          !textFilter ||
-          [row.title, row.body].some((text) =>
-            text?.toLowerCase().includes(textFilter),
-          ),
-      )
-      .filter(
-        (row) =>
-          !ticketFilter ||
-          row.tickets.some((ticket) =>
-            ticket.identifier.toLowerCase().includes(ticketFilter),
-          ),
-      )
-      .filter((row) => matchesCheckout(row.values.checkout))
-      .filter(
-        (row) =>
-          !branchFilter ||
-          !!row.values.branch?.toLowerCase().includes(branchFilter),
-      )
-      .filter(
-        (row) =>
-          !repositoryFilter ||
-          repositoryFilters.includes(row.values.repository ?? ""),
-      )
-      .filter((row) => matchesGitFilter(row.dir, gitFilter))
-      .filter((row) =>
-        matchesPrStatusFilter(row.dir, row.values.status, prStatusFilter),
-      )
-      .filter(
-        (row) =>
-          !reservationFilter ||
-          !!row.item === (reservationFilter === "reserved"),
-      )
-      .sort(
-        (a, b) =>
-          compareColumns(a.values, b.values, pullRequestSorts) ||
-          a.dir.path.localeCompare(b.dir.path, undefined, { numeric: true }),
-      );
     const sortHeader = (key: PullRequestSortKey, label: string) => {
       const index = pullRequestSorts.findIndex((sort) => sort.key === key);
       const sort = pullRequestSorts[index];
@@ -3581,8 +3489,8 @@ function App() {
           <div className="row-count-heading">
             <h2>
               <RowCount
-                shown={filtered.length}
-                total={rows.length}
+                shown={pullRequestsTable.count ?? 0}
+                total={metadata?.total ?? 0}
                 filtering={!!filtering}
                 noun="pull request"
               />
@@ -3644,7 +3552,7 @@ function App() {
               label="Checkout"
               value={pullRequestsCheckoutFilter}
               onChange={setPullRequestsCheckoutFilter}
-              options={rows.map((row) => row.values.checkout)}
+              options={pullRequestsTable.metadata?.names ?? []}
             />
             <WorkspaceSearchFilter
               idPrefix="pull-requests"
@@ -3710,13 +3618,20 @@ function App() {
         </div>
         <JumpToFilters id="pull-requests-jump-to-filters" />
         <CheckoutJumpBar
-          checkouts={filtered.map((row) => ({
-            anchor: `pull-request-row-${row.dir.id}`,
-            label: row.values.checkout,
+          checkouts={pullRequestsTable.targets.map(({ id, label }) => ({
+            anchor: `pull-request-row-${id}`,
+            href: pullRequestRowPath(id),
+            label,
           }))}
+          onJump={(anchor) =>
+            setCheckoutJump({ id: anchor.slice("pull-request-row-".length) })
+          }
         />
-        {filtered.length ? (
-          <TableScroll>
+        {pullRequestsTable.isPending ||
+        (pullRequestsTable.isError && !pullRequestsTable.data) ? (
+          <TableLoadState table={pullRequestsTable} label="pull requests" />
+        ) : filtered.length ? (
+          <TableScroll table={pullRequestsTable}>
             <table id="pull-requests-table">
               <thead>
                 <tr className="table-reset-sorting-row">
@@ -3757,10 +3672,17 @@ function App() {
                 </tr>
               </thead>
               <tbody>
+                <TableEdge
+                  table={pullRequestsTable}
+                  direction="previous"
+                  columns={14}
+                />
                 {filtered.map((row) => (
                   <React.Fragment key={row.dir.id}>
                     <tr
                       id={`pull-request-row-${row.dir.id}`}
+                      data-table-row={row.dir.id}
+                      data-table-anchor={row.dir.id}
                       className="linked-row"
                       tabIndex={-1}
                     >
@@ -3776,7 +3698,7 @@ function App() {
                             checkout={row.dir}
                             ticket={row.ticket}
                             workItemId={row.item?.id}
-                            repository={row.values.repository || ""}
+                            repository={row.dir.repositoryName || ""}
                             disabled={
                               !row.dir.available ||
                               row.item?.preparation === "running"
@@ -3845,14 +3767,14 @@ function App() {
                             }
                             className="ticket-link ticket-checkout-link"
                             data-tooltip={`${row.dir.path}\n${CHECKOUTS_ROW_HINT}`}
-                            aria-label={`View ${row.values.checkout} in Checkouts`}
+                            aria-label={`View ${row.dir.checkoutName} in Checkouts`}
                           >
                             <LinkIcon kind="checkout" />
-                            <strong>{row.values.checkout}</strong>
+                            <strong>{row.dir.checkoutName}</strong>
                           </a>
                           <CopyIconButton
                             text={row.dir.path}
-                            label={`Copy path of ${row.values.checkout}`}
+                            label={`Copy path of ${row.dir.checkoutName}`}
                             tooltip="Copy full path"
                           />
                         </span>
@@ -3882,7 +3804,7 @@ function App() {
                         <GitStatus checkout={row.dir} />
                       </td>
                       <td>
-                        <PRStatus state={row.state} draft={row.draft} />
+                        <PRStatus label={row.dir.prStatus} />
                       </td>
                       <td className="pr-approval-cell">
                         <PRApproval
@@ -3961,12 +3883,17 @@ function App() {
                     )}
                   </React.Fragment>
                 ))}
+                <TableEdge
+                  table={pullRequestsTable}
+                  direction="next"
+                  columns={14}
+                />
               </tbody>
             </table>
           </TableScroll>
         ) : (
           <p className="muted" id="pull-requests-empty">
-            {rows.length
+            {metadata?.total
               ? "No pull requests match these filters."
               : "No checkouts have a pull request."}
           </p>
@@ -3976,75 +3903,26 @@ function App() {
   }
   function checkoutPanel() {
     if (!d) return null;
-    const itemsByCheckout = new Map(
-      d.reservations
-        .filter((r) => !r.releasedAt)
-        .map((reservation) => [
-          reservation.checkoutId,
-          d.items.find((item) => item.id === reservation.workItemId),
-        ]),
-    );
-    const ticketsById = new Map(d.tickets.map((ticket) => [ticket.id, ticket]));
-    const checkoutName = (dir: Dashboard["checkouts"][number]) =>
-      dir.title || dir.path.split("/").filter(Boolean).at(-1) || dir.path;
-    const scanRootPaths = d.roots
-      .map((root) => root.path.replace(/\/+$/, "") || "/")
-      .sort((left, right) => right.length - left.length);
-    const checkoutRoot = (dir: Dashboard["checkouts"][number]) =>
-      scanRootPaths.find(
-        (root) =>
-          dir.path === root ||
-          dir.path.startsWith(root === "/" ? "/" : `${root}/`),
-      ) || null;
     const repositoriesById = new Map(
       d.repositories.map((repository) => [repository.id, repository]),
     );
-    const valuesFor = (dir: Dashboard["checkouts"][number]) => {
-      const item = itemsByCheckout.get(dir.id);
-      return {
-        priority: item?.priority || null,
-        approvals:
-          dir.prUrl && !dir.prError && dir.prApprovalSyncedAt
-            ? dir.prApprovals.length
-            : null,
-        gitStatus: gitStatusRank(dir),
-        branch: (dir.repositoryId && dir.branch) || null,
-        status:
-          item && ticketsById.get(item.ticketId) && item.status in labels
-            ? Object.keys(labels).indexOf(item.status)
-            : null,
-        reserved: view === "work" && !!item,
-        checkout: checkoutName(dir),
-        root: checkoutRoot(dir),
-        repository: repositoriesById.get(dir.repositoryId || "")?.name || null,
-        ticket:
-          item && ticketsById.get(item.ticketId)
-            ? ticketSortKey(ticketsById.get(item.ticketId)!)
-            : null,
-        path: dir.path,
-      };
-    };
-    const activeSorts =
-      view === "work"
-        ? checkoutSorts
-        : checkoutSorts.filter(
-            (sort) =>
-              sort.key === "ticket" ||
-              sort.key === "checkout" ||
-              sort.key === "root" ||
-              sort.key === "repository" ||
-              sort.key === "branch" ||
-              sort.key === "gitStatus",
-          );
-    const nameFilter = (
-      view === "work" ? checkoutNameFilter : checkoutsNameFilter
-    )
-      .trim()
-      .toLowerCase();
-    const matchesCheckout = nameMatcher(
-      d.checkouts.map(checkoutName),
-      nameFilter,
-    );
+    const activeSorts = view === "work" ? checkoutSorts : activeCheckoutSorts;
+    const metadata = checkoutTable.pages.at(-1);
+    const {
+      name: nameFilter,
+      text: descriptionFilter,
+      number: prFilter,
+      branch: branchFilter,
+      ticket: ticketFilter,
+      reservation: reservationFilter,
+      checks: checksFilter,
+      approval: approvalFilter,
+      analysis: analysisFilter,
+      conflicts: conflictsFilter,
+    } = checkoutTableFilters;
+    const gitFilter = view === "work" ? workspaceGitFilter : checkoutsGitFilter;
+    const prStatusFilter = view === "work" ? workspacePrStatusFilter : "";
+    const statusFilter = checkoutTableFilters.statuses;
     const workRepositoryNames = [
       ...new Set(
         d.items.flatMap((item) => {
@@ -4053,212 +3931,21 @@ function App() {
         }),
       ),
     ].sort((a, b) => a.localeCompare(b));
-    const checkoutsRepositoryNames = [
-      ...new Set(
-        d.checkouts.flatMap((dir) => {
-          const name = repositoriesById.get(dir.repositoryId || "")?.name;
-          return name ? [name] : [];
-        }),
-      ),
-    ].sort((a, b) => a.localeCompare(b));
-    // Saved repositories that name no listed repository are ignored.
-    const repositoryFilters = (
-      view === "work" ? workspaceRepositoryFilter : checkoutsRepositoryFilter
+    const checkoutsRepositoryNames = (
+      checkoutTable.metadata?.repositories ?? []
     )
-      .split(",")
-      .filter((name) =>
-        (view === "work"
-          ? workRepositoryNames
-          : checkoutsRepositoryNames
-        ).includes(name),
-      );
+      .slice()
+      .sort((a, b) => a.localeCompare(b));
+    const repositoryFilters = checkoutTableFilters.repositories.filter((name) =>
+      (view === "work"
+        ? workRepositoryNames
+        : checkoutsRepositoryNames
+      ).includes(name),
+    );
     const repositoryFilter = repositoryFilters.join(",");
-    const ticketFilter = (
-      view === "work" ? workspaceTicketFilter : checkoutsTicketFilter
-    )
-      .trim()
-      .toLowerCase();
-    const descriptionFilter = (
-      view === "work" ? workspaceDescriptionFilter : checkoutsDescriptionFilter
-    ).toLowerCase();
-    const prFilter = (view === "work" ? workspacePrFilter : checkoutsPrFilter)
-      .trim()
-      .replace(/^#/, "");
-    const branchFilter = (
-      view === "work" ? workspaceBranchFilter : checkoutsBranchFilter
-    )
-      .trim()
-      .toLowerCase();
-    // A saved value that is no longer a choice is ignored.
-    const reservationFilter = ["reserved", "unreserved"].includes(
-      view === "work" ? workspaceReservationFilter : checkoutsReservationFilter,
-    )
-      ? view === "work"
-        ? workspaceReservationFilter
-        : checkoutsReservationFilter
-      : "";
-    const checksFilter = view === "work" ? workspaceChecksFilter : "";
-    const approvalFilter = view === "work" ? workspaceApprovalFilter : "";
-    const analysisFilter = view === "work" ? workspaceAnalysisFilter : "";
-    const gitFilter = view === "work" ? workspaceGitFilter : checkoutsGitFilter;
-    const prStatusFilter = view === "work" ? workspacePrStatusFilter : "";
-    const conflictsFilter = view === "work" ? workspaceConflictsFilter : "";
-    // Saved statuses that no longer exist are ignored.
-    const statusFilter = (
-      view === "work" ? workspaceStatusFilter : checkoutsStatusFilter
-    )
-      .split(",")
-      .filter((status) => status in labels);
-    const scopedCheckouts = d.checkouts
-      .filter((dir) => matchesCheckout(checkoutName(dir)))
-      .filter(
-        (dir) =>
-          !reservationFilter ||
-          !!itemsByCheckout.get(dir.id) === (reservationFilter === "reserved"),
-      )
-      .filter((dir) => {
-        if (!repositoryFilter) return true;
-        return repositoryFilters.includes(
-          repositoriesById.get(dir.repositoryId || "")?.name ?? "",
-        );
-      })
-      .filter((dir) => {
-        if (!ticketFilter) return true;
-        const item = itemsByCheckout.get(dir.id);
-        if (!item) return false;
-        const tickets = [
-          ticketsById.get(item.ticketId),
-          ...item.additionalTickets,
-        ];
-        return tickets.some((ticket) =>
-          ticket?.identifier.toLowerCase().includes(ticketFilter),
-        );
-      })
-      .filter((dir) => {
-        if (!descriptionFilter) return true;
-        const item = itemsByCheckout.get(dir.id);
-        if (!item) return false;
-        const tickets = [
-          ticketsById.get(item.ticketId),
-          ...item.additionalTickets,
-        ];
-        return tickets.some((ticket) =>
-          [ticket?.title, ticket?.description].some((text) =>
-            text?.toLowerCase().includes(descriptionFilter),
-          ),
-        );
-      })
-      .filter((dir) => {
-        if (!prFilter) return true;
-        const item = itemsByCheckout.get(dir.id);
-        const pr = d.prs.find(
-          (pr) => pr.workItemId === item?.id && pr.head === dir.branch,
-        );
-        const number = dir.prUrl ? dir.prNumber : pr?.number;
-        return number != null && String(number).includes(prFilter);
-      })
-      .filter(
-        (dir) =>
-          !branchFilter ||
-          (!!dir.repositoryId &&
-            !!dir.branch?.toLowerCase().includes(branchFilter)),
-      )
-      .filter((dir) => {
-        if (!checksFilter) return true;
-        const item = itemsByCheckout.get(dir.id);
-        const pr = d.prs.find(
-          (pr) => pr.workItemId === item?.id && pr.head === dir.branch,
-        );
-        const prUrl = dir.prUrl || pr?.url;
-        const passed = checksPassed(
-          rowSubject(dir, item, prUrl),
-          prUrl,
-          pr?.url === prUrl ? pr?.headSha : null,
-        );
-        return passed === (checksFilter === "yes");
-      })
-      .filter(
-        (dir) =>
-          !approvalFilter || checkoutApprovalState(dir) === approvalFilter,
-      )
-      .filter((dir) => {
-        if (!analysisFilter) return true;
-        const item = itemsByCheckout.get(dir.id);
-        const pr = d.prs.find(
-          (pr) => pr.workItemId === item?.id && pr.head === dir.branch,
-        );
-        const prUrl = dir.prUrl || pr?.url;
-        if (!prUrl) return false;
-        return (
-          reviewAnalysisTone(
-            rowSubject(dir, item, prUrl),
-            prUrl,
-            pr?.url === prUrl ? pr?.headSha : null,
-            !dir.prError && dir.prApprovalSyncedAt
-              ? dir.prReviewDecision
-              : null,
-          ).tone === analysisFilter
-        );
-      })
-      .filter((dir) => matchesGitFilter(dir, gitFilter))
-      .filter((dir) => {
-        if (!prStatusFilter) return true;
-        const item = itemsByCheckout.get(dir.id);
-        const pr = d.prs.find(
-          (pr) => pr.workItemId === item?.id && pr.head === dir.branch,
-        );
-        return matchesPrStatusFilter(
-          dir,
-          checkoutPrStatus(dir, pr),
-          prStatusFilter,
-        );
-      })
-      .filter((dir) => {
-        if (!conflictsFilter) return true;
-        const item = itemsByCheckout.get(dir.id);
-        const pr = d.prs.find(
-          (pr) => pr.workItemId === item?.id && pr.head === dir.branch,
-        );
-        const prUrl = dir.prUrl || pr?.url;
-        const conflicts = hasMergeConflicts(
-          rowSubject(dir, item, prUrl),
-          prUrl,
-          pr?.url === prUrl ? pr?.headSha : null,
-          dir.prUrl
-            ? dir.prError
-              ? null
-              : dir.prState
-            : pr?.error
-              ? null
-              : pr?.state,
-        );
-        return conflicts === (conflictsFilter === "yes");
-      })
-      .filter((dir) => {
-        if (!statusFilter.length) return true;
-        const item = itemsByCheckout.get(dir.id);
-        return !!item && statusFilter.includes(item.status);
-      })
-      .sort((a, b) =>
-        compareCheckouts(valuesFor(a), valuesFor(b), activeSorts),
-      );
-    // Count the same rows that the underlying filters permit. Selecting a
-    // quick filter only narrows that set; it does not change the other counts.
     const quickFilter = view === "work" ? workspaceQuickFilter : null;
-    const summary =
-      view === "work"
-        ? workspaceSummary(
-            scopedCheckouts.map(({ id }) => ({
-              id,
-              status: itemsByCheckout.get(id)?.status,
-            })),
-            approvalCheckouts,
-          )
-        : undefined;
-    const checkouts =
-      quickFilter && summary
-        ? scopedCheckouts.filter(({ id }) => summary[quickFilter].has(id))
-        : scopedCheckouts;
+    const summary = view === "work" ? metadata?.summary : undefined;
+    const checkouts = checkoutTable.rows;
     const activeFilterCount = [
       quickFilter,
       nameFilter,
@@ -4438,9 +4125,9 @@ function App() {
         {summary && (
           <WorkspaceSummaryStrip
             counts={{
-              testing: summary.testing.size,
-              approval: approvalCheckouts ? summary.approval.size : undefined,
-              development: summary.development.size,
+              testing: summary.testing,
+              approval: approvalCheckouts ? summary.approval : undefined,
+              development: summary.development,
             }}
             active={quickFilter}
             onChange={setWorkspaceQuickFilter}
@@ -4457,8 +4144,8 @@ function App() {
               <div className="row-count-heading">
                 <h2>
                   <RowCount
-                    shown={checkouts.length}
-                    total={d.checkouts.length}
+                    shown={checkoutTable.count ?? 0}
+                    total={metadata?.total ?? 0}
                     filtering={
                       !!(
                         nameFilter ||
@@ -4511,7 +4198,7 @@ function App() {
                   label="Checkout"
                   value={checkoutsNameFilter}
                   onChange={setCheckoutsNameFilter}
-                  options={d.checkouts.map(checkoutName)}
+                  options={checkoutTable.metadata?.names ?? []}
                 />
                 <WorkspaceSearchFilter
                   idPrefix="checkouts"
@@ -4605,8 +4292,8 @@ function App() {
               <div className="workspace-filters-heading">
                 <h2 id="workspace-row-count">
                   <RowCount
-                    shown={checkouts.length}
-                    total={d.checkouts.length}
+                    shown={checkoutTable.count ?? 0}
+                    total={metadata?.total ?? 0}
                     filtering={activeFilterCount > 0}
                     noun="item"
                   />
@@ -4776,7 +4463,7 @@ function App() {
                     label="Checkout"
                     value={checkoutNameFilter}
                     onChange={setCheckoutNameFilter}
-                    options={d.checkouts.map(checkoutName)}
+                    options={checkoutTable.metadata?.names ?? []}
                   />
                   <WorkspaceSearchFilter
                     field="ticket"
@@ -4819,9 +4506,9 @@ function App() {
             </div>
           )}
           {(view === "work" || view === "checkouts") &&
-            checkouts.length > 0 && (
+            checkoutTable.targets.length > 0 && (
               <CheckoutNavigation>
-                {checkouts.map((checkout) => (
+                {checkoutTable.targets.map((checkout) => (
                   <a
                     key={checkout.id}
                     href={
@@ -4840,12 +4527,10 @@ function App() {
                         return;
                       // Jumping within the page leaves the URL alone.
                       event.preventDefault();
-                      scrollToWorkspaceCheckout(
-                        `#${view === "work" ? "workspace" : "checkouts"}-checkout-${checkout.id}`,
-                      );
+                      setCheckoutJump({ id: checkout.id });
                     }}
                   >
-                    {checkoutName(checkout)}
+                    {checkout.label}
                   </a>
                 ))}
               </CheckoutNavigation>
@@ -4877,7 +4562,10 @@ function App() {
             </div>
           )}
         </CheckoutControls>
-        {!d.checkouts.length ? (
+        {checkoutTable.isPending ||
+        (checkoutTable.isError && !checkoutTable.data) ? (
+          <TableLoadState table={checkoutTable} label="checkouts" />
+        ) : !metadata?.total ? (
           <div className="empty">
             <h3>No checkouts discovered</h3>
             <p>
@@ -4897,696 +4585,688 @@ function App() {
                 : "No checkouts match these filters."}
           </div>
         ) : (
-          <CollectionWrapper>
-            <Collection
-              id={
-                cards
-                  ? "workspace-cards"
-                  : view === "work"
-                    ? "development-table"
-                    : "checkouts-table"
-              }
-              className={cards ? "workspace-cards" : undefined}
-            >
-              {!cards && (
-                <thead>
-                  {/* Sits in the sticky header so it stays reachable while scrolled. */}
-                  {(view === "work" || checkoutSorts.length > 0) && (
-                    <tr className="table-reset-sorting-row">
-                      <th colSpan={columnOrder.length}>
-                        {view === "work" && layoutToggle}
-                        {checkoutSorts.length > 0 && (
-                          <button
-                            id={
-                              view === "work"
-                                ? "reset-workspace-sorting"
-                                : "reset-checkouts-sorting"
-                            }
-                            type="button"
-                            className="secondary small"
-                            onClick={() => setCheckoutSorts([])}
-                          >
-                            Reset sorting
-                          </button>
-                        )}
-                        <small>
-                          Shift-click a column heading to sort by multiple
-                          columns. Numbers show sort precedence.
-                        </small>
-                      </th>
-                    </tr>
-                  )}
-                  <tr>
-                    {columnOrder.map((column) => (
-                      <React.Fragment key={column}>
-                        {columnHeaders[column]}
-                      </React.Fragment>
-                    ))}
-                  </tr>
-                </thead>
-              )}
-              <CollectionBody>
-                {checkouts.map((dir) => {
-                  const root = checkoutRoot(dir);
-                  const reservations = d.reservations.filter(
-                    (r) => r.checkoutId === dir.id,
-                  );
-                  const active = reservations.find((r) => !r.releasedAt);
-                  const item = d.items.find((i) => i.id === active?.workItemId);
-                  const ticket = d.tickets.find((t) => t.id === item?.ticketId);
-                  const pr = d.prs.find(
-                    (pr) =>
-                      pr.workItemId === item?.id && pr.head === dir.branch,
-                  );
-                  const prUrl = dir.prUrl || pr?.url;
-                  const health = rowSubject(dir, item, prUrl);
-                  // The work item's PR is the one shown only on its branch;
-                  // otherwise the row shows, and checks, the checkout's PR.
-                  const checkTarget =
-                    item && item.branch === dir.branch
-                      ? { workItemId: item.id }
-                      : { checkoutId: dir.id };
-                  const historicalItems = d.items.filter((i) =>
-                    reservations.some((r) => r.workItemId === i.id),
-                  );
-                  const cells = {
-                    priority: (
-                      <td className="work-item-priority-cell">
-                        {item ? (
-                          <select
-                            aria-label={`Priority for ${checkoutName(dir)}`}
-                            value={item.priority}
-                            disabled={busy}
-                            onChange={(event) => {
-                              const priority = Number(event.target.value);
-                              void run(
-                                () =>
-                                  unwrap(
-                                    rpc.setPriority({
-                                      headers: headers(),
-                                      input: { workItemId: item.id, priority },
-                                    }),
-                                  ),
-                                "Priority updated",
-                              );
-                            }}
-                          >
-                            {priorities.map((priority) => (
-                              <option
-                                key={priority.value}
-                                value={priority.value}
-                              >
-                                {priority.label}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <span className="muted">—</span>
-                        )}
-                      </td>
-                    ),
-                    repository: (
-                      <td className="checkout-repository-cell">
-                        {(() => {
-                          const name = repositoriesById.get(
-                            dir.repositoryId || "",
-                          )?.name;
-                          return (
-                            <span className="checkout-copy-value">
-                              <span className="checkout-repository-value">
-                                {name ? (
-                                  <a
-                                    className="external-link"
-                                    href={githubRepositoryUrl(name)}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    aria-label={`Open repository ${name} on GitHub`}
-                                  >
-                                    {name.split("/").map((part, i) => (
-                                      <React.Fragment key={i}>
-                                        {i > 0 && (
-                                          <>
-                                            /<wbr />
-                                          </>
-                                        )}
-                                        {part}
-                                      </React.Fragment>
-                                    ))}
-                                    {"\u00a0"}
-                                    <span aria-hidden="true">↗</span>
-                                  </a>
-                                ) : (
-                                  <button
-                                    id={`clone-repository-${dir.id}`}
-                                    type="button"
-                                    className="secondary small"
-                                    disabled={!dir.available}
-                                    title="Clone a repository into this folder"
-                                    onClick={() => setCloneTarget(dir)}
-                                  >
-                                    Clone repository
-                                  </button>
-                                )}
-                              </span>
-                              {name && (
-                                <CopyIconButton
-                                  text={name}
-                                  label={`Copy repository ${name}`}
-                                  tooltip="Copy repository"
-                                />
-                              )}
-                            </span>
-                          );
-                        })()}
-                      </td>
-                    ),
-                    root: (
-                      <td className="checkout-root-cell">
-                        <span className="checkout-copy-value">
-                          <code className="checkout-root-value">
-                            {root
-                              ? root.split("/").map((part, i) => (
-                                  <React.Fragment key={i}>
-                                    {i > 0 && (
-                                      <>
-                                        /<wbr />
-                                      </>
-                                    )}
-                                    {part}
-                                  </React.Fragment>
-                                ))
-                              : "—"}
-                          </code>
-                          {root && (
-                            <CopyIconButton
-                              text={root}
-                              label={`Copy root ${root}`}
-                              tooltip="Copy root path"
-                            />
+          <TableWindowScroll
+            table={checkoutTable}
+            className="table-window"
+            layout={cards ? "cards" : "table"}
+          >
+            <CollectionWrapper>
+              <Collection
+                id={
+                  cards
+                    ? "workspace-cards"
+                    : view === "work"
+                      ? "development-table"
+                      : "checkouts-table"
+                }
+                className={cards ? "workspace-cards" : undefined}
+              >
+                {!cards && (
+                  <thead>
+                    {/* Sits in the sticky header so it stays reachable while scrolled. */}
+                    {(view === "work" || checkoutSorts.length > 0) && (
+                      <tr className="table-reset-sorting-row">
+                        <th colSpan={columnOrder.length}>
+                          {view === "work" && layoutToggle}
+                          {checkoutSorts.length > 0 && (
+                            <button
+                              id={
+                                view === "work"
+                                  ? "reset-workspace-sorting"
+                                  : "reset-checkouts-sorting"
+                              }
+                              type="button"
+                              className="secondary small"
+                              onClick={() => setCheckoutSorts([])}
+                            >
+                              Reset sorting
+                            </button>
                           )}
-                        </span>
-                      </td>
-                    ),
-                    checkout: (
-                      <td className="checkout-identity-cell">
-                        <CheckoutPath
-                          path={dir.path}
-                          title={dir.title}
-                          nameClassName="checkout-parent-name"
-                          link={
-                            view === "checkouts"
-                              ? {
-                                  href: routePath({
-                                    view: "work",
-                                    checkoutId: dir.id,
-                                  }),
-                                  label: `View ${checkoutName(dir)} in Workspace`,
-                                  hint: WORKSPACE_ROW_HINT,
-                                  onClick: (event) => followLink(event),
-                                }
-                              : {
-                                  href: checkoutRowPath(dir.id),
-                                  label: `View ${checkoutName(dir)} in Checkouts`,
-                                  hint: CHECKOUTS_ROW_HINT,
-                                  onClick: (event) => followLink(event),
-                                }
-                          }
-                        />
-                        {/* Renaming lives in the Checkouts table only. */}
-                        {view === "checkouts" && (
-                          <button
-                            className="secondary small"
-                            onClick={() =>
-                              setDialog({
-                                title: "Rename checkout",
-                                description: dir.path,
-                                fields: [
-                                  {
-                                    name: "title",
-                                    label: "Display title",
-                                    value:
-                                      dir.title ||
-                                      dir.path
-                                        .split("/")
-                                        .filter(Boolean)
-                                        .at(-1),
-                                  },
-                                ],
-                                submit: "Save title",
-                                onSubmit: (values) =>
-                                  unwrap(
-                                    rpc.renameCheckout({
-                                      headers: headers(),
-                                      input: {
-                                        checkoutId: dir.id,
-                                        title: values.title,
-                                      },
-                                    }),
-                                  ),
-                              })
-                            }
-                          >
-                            Rename
-                          </button>
-                        )}
-                        {view === "checkouts" && (
-                          <button
-                            id={`remove-checkout-${dir.id}`}
-                            className="secondary small"
-                            type="button"
-                            aria-busy={busy}
-                            disabled={busy || !!active}
-                            title={
-                              active
-                                ? "Unreserve this checkout before removing it"
-                                : "Hide this checkout; history is retained"
-                            }
-                            aria-label={`Remove ${checkoutName(dir)}`}
-                            onClick={() =>
-                              void run(
-                                () =>
-                                  unwrap(
-                                    rpc.removeCheckout({
-                                      headers: headers(),
-                                      input: { checkoutId: dir.id },
-                                    }),
-                                  ),
-                                "Checkout removed",
-                              )
-                            }
-                          >
-                            Remove
-                          </button>
-                        )}
-                        {dir.error && (
-                          <small className="error">{dir.error}</small>
-                        )}
-                      </td>
-                    ),
-                    ticket: (
-                      <td className="reserved-ticket-cell">
-                        {item ? (
-                          <div className="stack-tight">
-                            {workItemTickets(item, "checkout")}
-                            <button
-                              id={`unreserve-checkout-${dir.id}`}
-                              type="button"
-                              className="secondary small"
-                              disabled={busy}
-                              title="Release this checkout from its ticket"
-                              onClick={() => unreserveCheckout(item)}
-                            >
-                              Unreserve
-                            </button>
-                            <button
-                              id={`change-primary-ticket-${dir.id}`}
-                              type="button"
-                              className="secondary small"
-                              disabled={busy}
-                              title="Choose a different primary ticket for this work item"
-                              onClick={() =>
-                                setPrimaryTicketItem({
-                                  item,
-                                  branch: dir.branch,
-                                })
-                              }
-                            >
-                              Change ticket
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="stack-tight">
-                            {!active && dir.available && dir.repositoryId && (
-                              <button
-                                id={`reserve-checkout-${dir.id}`}
-                                type="button"
-                                className="secondary small"
-                                title="Reserve this checkout for a ticket"
-                                onClick={() => setReserveCheckout(dir)}
-                              >
-                                Reserve
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </td>
-                    ),
-                    status: (
-                      <td className="workflow-status-cell">
-                        {item && ticket ? (
-                          <>
-                            <Badge
-                              className="workflow-status-chip"
-                              data-status={item.status}
-                            >
-                              {labels[item.status]}
-                            </Badge>
+                          <small>
+                            Shift-click a column heading to sort by multiple
+                            columns. Numbers show sort precedence.
+                          </small>
+                        </th>
+                      </tr>
+                    )}
+                    <tr>
+                      {columnOrder.map((column) => (
+                        <React.Fragment key={column}>
+                          {columnHeaders[column]}
+                        </React.Fragment>
+                      ))}
+                    </tr>
+                  </thead>
+                )}
+                <CollectionBody>
+                  <TableEdge
+                    table={checkoutTable}
+                    direction="previous"
+                    columns={cards ? undefined : columnOrder.length}
+                  />
+                  {checkouts.map((dir) => {
+                    const root = dir.rootPath;
+                    const reservations = d.reservations.filter(
+                      (r) => r.checkoutId === dir.id,
+                    );
+                    const active = !!dir.workItemId;
+                    const item = d.items.find((i) => i.id === dir.workItemId);
+                    const ticket = d.tickets.find(
+                      (t) => t.id === item?.ticketId,
+                    );
+                    const pr = d.prs.find(
+                      (pr) =>
+                        pr.workItemId === item?.id && pr.head === dir.branch,
+                    );
+                    const prUrl = dir.pullRequest?.url;
+                    const health = rowSubject(dir, item);
+                    // The work item's PR is the one shown only on its branch;
+                    // otherwise the row shows, and checks, the checkout's PR.
+                    const checkTarget =
+                      item && item.branch === dir.branch
+                        ? { workItemId: item.id }
+                        : { checkoutId: dir.id };
+                    const historicalItems = d.items.filter((i) =>
+                      reservations.some((r) => r.workItemId === i.id),
+                    );
+                    const cells = {
+                      priority: (
+                        <td className="work-item-priority-cell">
+                          {item ? (
                             <select
-                              aria-label={`Change workflow status for ${dir.path}`}
-                              value=""
+                              aria-label={`Priority for ${dir.checkoutName}`}
+                              value={item.priority}
                               disabled={busy}
-                              onChange={(event) =>
-                                changeStatus(item, event.target.value)
-                              }
+                              onChange={(event) => {
+                                const priority = Number(event.target.value);
+                                void run(
+                                  () =>
+                                    unwrap(
+                                      rpc.setPriority({
+                                        headers: headers(),
+                                        input: {
+                                          workItemId: item.id,
+                                          priority,
+                                        },
+                                      }),
+                                    ),
+                                  "Priority updated",
+                                );
+                              }}
                             >
-                              <option value="">Change status…</option>
-                              {Object.keys(labels).map((target: string) => (
-                                <option key={target} value={target}>
-                                  {labels[target]}
+                              {priorities.map((priority) => (
+                                <option
+                                  key={priority.value}
+                                  value={priority.value}
+                                >
+                                  {priority.label}
                                 </option>
                               ))}
                             </select>
-                          </>
-                        ) : (
-                          <span className="muted">No active work item</span>
-                        )}
-                      </td>
-                    ),
-                    recommended: (
-                      <td className="recommended-step-cell">
-                        {item && d.recommendations[item.id] ? (
-                          <div id={`recommended-step-${dir.id}`}>
-                            {d.recommendations[item.id].text}
-                            <small>{d.recommendations[item.id].owner}</small>
-                          </div>
-                        ) : (
-                          <span className="muted">—</span>
-                        )}
-                      </td>
-                    ),
-                    next: (
-                      <td>
-                        <CheckoutCommentCell
-                          id={`checkouts-comment-${dir.id}`}
-                          checkoutId={dir.id}
-                          comment={dir.comment}
-                          wrap={view === "work"}
-                        />
-                      </td>
-                    ),
-                    analysis: (
-                      <td className="review-check-cell">
-                        {prUrl ? (
-                          <>
-                            <ReviewAnalysis
-                              key={`analysis-${health.id}`}
-                              item={health}
-                              context={{
-                                checkout: dir,
-                                ticket,
-                                prUrl: dir.prUrl || pr?.url,
-                              }}
-                              prUrl={dir.prUrl || pr?.url}
-                              reviewDecision={
-                                !dir.prError && dir.prApprovalSyncedAt
-                                  ? dir.prReviewDecision
-                                  : null
-                              }
-                              headSha={
-                                pr?.url === (dir.prUrl || pr?.url)
-                                  ? pr?.headSha
-                                  : null
-                              }
-                            />
-                            <ReviewCheckCell
-                              key={health.id}
-                              item={health}
-                              target={checkTarget}
-                              context={{
-                                checkout: dir,
-                                ticket,
-                                prUrl: dir.prUrl || pr?.url,
-                              }}
-                              reviewDecision={
-                                !dir.prError && dir.prApprovalSyncedAt
-                                  ? dir.prReviewDecision
-                                  : null
-                              }
-                            />
-                          </>
-                        ) : (
-                          <span className="muted">No PR</span>
-                        )}
-                      </td>
-                    ),
-                    pr: (
-                      <td className="review-check-cell pull-request-cell">
-                        <div className="stack-tight">
-                          {dir.prUrl ? (
-                            <PullRequestLink href={dir.prUrl} icon>
-                              #{dir.prNumber}
-                            </PullRequestLink>
-                          ) : pr ? (
-                            <PullRequestLink href={pr.url} icon>
-                              #{pr.number}
-                            </PullRequestLink>
                           ) : (
-                            <span className="muted">
-                              {dir.prError || "No PR found"}
-                            </span>
+                            <span className="muted">—</span>
                           )}
-                          {dir.repositoryId && dir.branch ? (
-                            <button
-                              type="button"
-                              id={`choose-pr-${dir.id}`}
-                              className="secondary small"
-                              disabled={busy}
-                              onClick={() =>
-                                // On its work item's branch, a checkout shows
-                                // the work item's PR, so choose it there.
-                                item?.branch === dir.branch
-                                  ? choosePullRequest(
-                                      { workItemId: item.id },
-                                      `Choose PR · ${ticket?.identifier ?? dir.branch}`,
-                                      pr?.number,
-                                    )
-                                  : choosePullRequest(
-                                      { checkoutId: dir.id },
-                                      `Choose PR · ${dir.branch}`,
-                                      dir.prNumber,
-                                    )
-                              }
-                            >
-                              {dir.prUrl || pr ? "Change PR" : "Choose PR"}
-                            </button>
-                          ) : null}
-                        </div>
-                      </td>
-                    ),
-                    prStatus: (
-                      <td>
-                        {dir.prUrl || pr?.url ? (
-                          <PRStatus
-                            state={
-                              dir.prUrl
-                                ? !dir.prError
-                                  ? dir.prState
-                                  : null
-                                : !pr?.error
-                                  ? pr?.state
-                                  : null
-                            }
-                            draft={dir.prUrl ? dir.prDraft : pr?.draft}
-                          />
-                        ) : (
-                          <span className="muted">No PR</span>
-                        )}
-                      </td>
-                    ),
-                    conflicts: (
-                      <td>
-                        <MergeConflicts
-                          item={health}
-                          prUrl={dir.prUrl || pr?.url}
-                          prState={
-                            dir.prUrl
-                              ? !dir.prError
-                                ? dir.prState
-                                : null
-                              : !pr?.error
-                                ? pr?.state
-                                : null
-                          }
-                          headSha={
-                            pr?.url === (dir.prUrl || pr?.url)
-                              ? pr?.headSha
-                              : null
-                          }
-                        />
-                      </td>
-                    ),
-                    checks: (
-                      <td>
-                        <ChecksPassed
-                          item={health}
-                          prUrl={dir.prUrl || pr?.url}
-                          headSha={
-                            pr?.url === (dir.prUrl || pr?.url)
-                              ? pr?.headSha
-                              : null
-                          }
-                        />
-                      </td>
-                    ),
-                    approval: (
-                      <td className="pr-approval-cell">
-                        <PRApproval checkout={dir} reviewCheck={health} />
-                      </td>
-                    ),
-                    reviewers: (
-                      <td className="reviewed-by-cell">
-                        <ApprovedBy checkout={dir} />
-                      </td>
-                    ),
-                    git: (
-                      <td title={`Git state checked: ${date(dir.observedAt)}`}>
-                        {dir.repositoryId ? (
-                          <IconLabeled kind="branch">
-                            <BranchName
-                              branch={dir.branch}
-                              repositoryId={dir.repositoryId}
-                              checkoutId={dir.id}
-                            />
-                          </IconLabeled>
-                        ) : (
-                          <span className="muted">No Git repository</span>
-                        )}
-                      </td>
-                    ),
-                    gitStatus: (
-                      <td>
-                        <GitStatus checkout={dir} />
-                      </td>
-                    ),
-                    actions: (
-                      <td className="checkout-actions-cell">
-                        <div className="stack-tight checkout-actions">
-                          {historyButton(
-                            `checkout-${dir.id}`,
-                            historicalItems.map((i) => i.id),
-                            checkoutName(dir),
-                          )}
-                          <AgentActions
-                            checkout={dir}
-                            ticket={ticket}
-                            workItemId={item?.id}
-                            repository={
-                              d.repositories.find(
-                                (r) => r.id === dir.repositoryId,
-                              )?.name || ""
-                            }
-                            disabled={
-                              !dir.available || item?.preparation === "running"
-                            }
-                            // Workspace shows Reserve in the Ticket column.
-                            onReserve={
-                              view !== "work" &&
-                              !active &&
-                              dir.available &&
-                              dir.repositoryId
-                                ? () => setReserveCheckout(dir)
-                                : undefined
-                            }
-                            onUnreserve={
-                              item ? () => unreserveCheckout(item) : undefined
-                            }
-                          />
-                        </div>
-                      </td>
-                    ),
-                  };
-                  return (
-                    <React.Fragment key={dir.id}>
-                      <ItemRow
-                        id={`${view === "work" ? "workspace" : "checkouts"}-checkout-${dir.id}`}
-                        tabIndex={-1}
-                        className={
-                          cards
-                            ? "workspace-card workspace-checkout-entry"
-                            : "workspace-checkout-entry"
-                        }
-                        aria-label={cards ? checkoutName(dir) : undefined}
-                      >
-                        {(cards
-                          ? ([
-                              ...(
-                                ["checkout", "root", "ticket"] as const
-                              ).filter((column) =>
-                                columnOrder.includes(column),
-                              ),
-                              ...columnOrder.filter(
-                                (column) =>
-                                  column !== "checkout" &&
-                                  column !== "root" &&
-                                  column !== "ticket",
-                              ),
-                            ] as typeof columnOrder)
-                          : columnOrder
-                        ).map((column) => {
-                          const content = (
-                            <>
-                              {view === "work" &&
-                                !active &&
-                                column !== "priority" &&
-                                column !== "checkout" &&
-                                column !== "next" &&
-                                column !== "root" &&
-                                column !== "repository" &&
-                                column !== "ticket" && (
-                                  <div className="unreserved-ticket-notice">
-                                    <Badge tone="red">No ticket</Badge>
-                                  </div>
+                        </td>
+                      ),
+                      repository: (
+                        <td className="checkout-repository-cell">
+                          {(() => {
+                            const name = repositoriesById.get(
+                              dir.repositoryId || "",
+                            )?.name;
+                            return (
+                              <span className="checkout-copy-value">
+                                <span className="checkout-repository-value">
+                                  {name ? (
+                                    <a
+                                      className="external-link"
+                                      href={githubRepositoryUrl(name)}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      aria-label={`Open repository ${name} on GitHub`}
+                                    >
+                                      {name.split("/").map((part, i) => (
+                                        <React.Fragment key={i}>
+                                          {i > 0 && (
+                                            <>
+                                              /<wbr />
+                                            </>
+                                          )}
+                                          {part}
+                                        </React.Fragment>
+                                      ))}
+                                      {"\u00a0"}
+                                      <span aria-hidden="true">↗</span>
+                                    </a>
+                                  ) : (
+                                    <button
+                                      id={`clone-repository-${dir.id}`}
+                                      type="button"
+                                      className="secondary small"
+                                      disabled={!dir.available}
+                                      title="Clone a repository into this folder"
+                                      onClick={() => setCloneTarget(dir)}
+                                    >
+                                      Clone repository
+                                    </button>
+                                  )}
+                                </span>
+                                {name && (
+                                  <CopyIconButton
+                                    text={name}
+                                    label={`Copy repository ${name}`}
+                                    tooltip="Copy repository"
+                                  />
                                 )}
-                              {cells[column].props.children}
-                            </>
-                          );
-
-                          return cards ? (
-                            <section
-                              key={column}
-                              className={`workspace-card-field workspace-card-${column}`}
-                            >
-                              {column !== "checkout" && (
-                                <h3>{cardLabels[column]}</h3>
-                              )}
-                              <div
-                                className={`workspace-card-value ${cells[column].props.className || ""}`}
-                                title={cells[column].props.title}
-                              >
-                                {content}
-                              </div>
-                            </section>
-                          ) : (
-                            <React.Fragment key={column}>
-                              {React.cloneElement(cells[column], {}, content)}
-                            </React.Fragment>
-                          );
-                        })}
-                      </ItemRow>
-                      {historyOpen(`checkout-${dir.id}`) && (
-                        <DetailRow
-                          className={
-                            cards ? "workspace-card-history" : undefined
-                          }
-                        >
-                          <DetailCell
-                            className="checkout-detail-cell"
-                            colSpan={cards ? undefined : columnOrder.length}
-                          >
-                            {workItemHistory(
-                              historicalItems.map((i) => i.id),
-                              "Work items associated with this checkout",
-                              "History is retained after reservations are removed. Each work item’s history follows it across checkouts.",
+                              </span>
+                            );
+                          })()}
+                        </td>
+                      ),
+                      root: (
+                        <td className="checkout-root-cell">
+                          <span className="checkout-copy-value">
+                            <code className="checkout-root-value">
+                              {root
+                                ? root.split("/").map((part, i) => (
+                                    <React.Fragment key={i}>
+                                      {i > 0 && (
+                                        <>
+                                          /<wbr />
+                                        </>
+                                      )}
+                                      {part}
+                                    </React.Fragment>
+                                  ))
+                                : "—"}
+                            </code>
+                            {root && (
+                              <CopyIconButton
+                                text={root}
+                                label={`Copy root ${root}`}
+                                tooltip="Copy root path"
+                              />
                             )}
-                          </DetailCell>
-                        </DetailRow>
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-              </CollectionBody>
-            </Collection>
-          </CollectionWrapper>
+                          </span>
+                        </td>
+                      ),
+                      checkout: (
+                        <td className="checkout-identity-cell">
+                          <CheckoutPath
+                            path={dir.path}
+                            title={dir.title}
+                            nameClassName="checkout-parent-name"
+                            link={
+                              view === "checkouts"
+                                ? {
+                                    href: routePath({
+                                      view: "work",
+                                      checkoutId: dir.id,
+                                    }),
+                                    label: `View ${dir.checkoutName} in Workspace`,
+                                    hint: WORKSPACE_ROW_HINT,
+                                    onClick: (event) => followLink(event),
+                                  }
+                                : {
+                                    href: checkoutRowPath(dir.id),
+                                    label: `View ${dir.checkoutName} in Checkouts`,
+                                    hint: CHECKOUTS_ROW_HINT,
+                                    onClick: (event) => followLink(event),
+                                  }
+                            }
+                          />
+                          {/* Renaming lives in the Checkouts table only. */}
+                          {view === "checkouts" && (
+                            <button
+                              className="secondary small"
+                              onClick={() =>
+                                setDialog({
+                                  title: "Rename checkout",
+                                  description: dir.path,
+                                  fields: [
+                                    {
+                                      name: "title",
+                                      label: "Display title",
+                                      value:
+                                        dir.title ||
+                                        dir.path
+                                          .split("/")
+                                          .filter(Boolean)
+                                          .at(-1),
+                                    },
+                                  ],
+                                  submit: "Save title",
+                                  onSubmit: (values) =>
+                                    unwrap(
+                                      rpc.renameCheckout({
+                                        headers: headers(),
+                                        input: {
+                                          checkoutId: dir.id,
+                                          title: values.title,
+                                        },
+                                      }),
+                                    ),
+                                })
+                              }
+                            >
+                              Rename
+                            </button>
+                          )}
+                          {view === "checkouts" && (
+                            <button
+                              id={`remove-checkout-${dir.id}`}
+                              className="secondary small"
+                              type="button"
+                              aria-busy={busy}
+                              disabled={busy || !!active}
+                              title={
+                                active
+                                  ? "Unreserve this checkout before removing it"
+                                  : "Hide this checkout; history is retained"
+                              }
+                              aria-label={`Remove ${dir.checkoutName}`}
+                              onClick={() =>
+                                void run(
+                                  () =>
+                                    unwrap(
+                                      rpc.removeCheckout({
+                                        headers: headers(),
+                                        input: { checkoutId: dir.id },
+                                      }),
+                                    ),
+                                  "Checkout removed",
+                                )
+                              }
+                            >
+                              Remove
+                            </button>
+                          )}
+                          {dir.error && (
+                            <small className="error">{dir.error}</small>
+                          )}
+                        </td>
+                      ),
+                      ticket: (
+                        <td className="reserved-ticket-cell">
+                          {item ? (
+                            <div className="stack-tight">
+                              {workItemTickets(item, "checkout")}
+                              <button
+                                id={`unreserve-checkout-${dir.id}`}
+                                type="button"
+                                className="secondary small"
+                                disabled={busy}
+                                title="Release this checkout from its ticket"
+                                onClick={() => unreserveCheckout(item)}
+                              >
+                                Unreserve
+                              </button>
+                              <button
+                                id={`change-primary-ticket-${dir.id}`}
+                                type="button"
+                                className="secondary small"
+                                disabled={busy}
+                                title="Choose a different primary ticket for this work item"
+                                onClick={() =>
+                                  setPrimaryTicketItem({
+                                    item,
+                                    branch: dir.branch,
+                                  })
+                                }
+                              >
+                                Change ticket
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="stack-tight">
+                              {!active && dir.available && dir.repositoryId && (
+                                <button
+                                  id={`reserve-checkout-${dir.id}`}
+                                  type="button"
+                                  className="secondary small"
+                                  title="Reserve this checkout for a ticket"
+                                  onClick={() => setReserveCheckout(dir)}
+                                >
+                                  Reserve
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      ),
+                      status: (
+                        <td className="workflow-status-cell">
+                          {item && ticket ? (
+                            <>
+                              <Badge
+                                className="workflow-status-chip"
+                                data-status={item.status}
+                              >
+                                {labels[item.status]}
+                              </Badge>
+                              <select
+                                aria-label={`Change workflow status for ${dir.path}`}
+                                value=""
+                                disabled={busy}
+                                onChange={(event) =>
+                                  changeStatus(item, event.target.value)
+                                }
+                              >
+                                <option value="">Change status…</option>
+                                {Object.keys(labels).map((target: string) => (
+                                  <option key={target} value={target}>
+                                    {labels[target]}
+                                  </option>
+                                ))}
+                              </select>
+                            </>
+                          ) : (
+                            <span className="muted">No active work item</span>
+                          )}
+                        </td>
+                      ),
+                      recommended: (
+                        <td className="recommended-step-cell">
+                          {item && d.recommendations[item.id] ? (
+                            <div id={`recommended-step-${dir.id}`}>
+                              {d.recommendations[item.id].text}
+                              <small>{d.recommendations[item.id].owner}</small>
+                            </div>
+                          ) : (
+                            <span className="muted">—</span>
+                          )}
+                        </td>
+                      ),
+                      next: (
+                        <td>
+                          <CheckoutCommentCell
+                            id={`checkouts-comment-${dir.id}`}
+                            checkoutId={dir.id}
+                            comment={dir.comment}
+                            wrap={view === "work"}
+                          />
+                        </td>
+                      ),
+                      analysis: (
+                        <td className="review-check-cell">
+                          {prUrl ? (
+                            <>
+                              <ReviewAnalysis
+                                key={`analysis-${health.id}`}
+                                item={health}
+                                context={{
+                                  checkout: dir,
+                                  ticket,
+                                  prUrl,
+                                }}
+                                prUrl={prUrl}
+                                reviewDecision={
+                                  !dir.prError && dir.prApprovalSyncedAt
+                                    ? dir.prReviewDecision
+                                    : null
+                                }
+                                headSha={dir.pullRequest?.headSha}
+                              />
+                              <ReviewCheckCell
+                                key={health.id}
+                                item={health}
+                                target={checkTarget}
+                                context={{
+                                  checkout: dir,
+                                  ticket,
+                                  prUrl,
+                                }}
+                                reviewDecision={
+                                  !dir.prError && dir.prApprovalSyncedAt
+                                    ? dir.prReviewDecision
+                                    : null
+                                }
+                              />
+                            </>
+                          ) : (
+                            <span className="muted">No PR</span>
+                          )}
+                        </td>
+                      ),
+                      pr: (
+                        <td className="review-check-cell pull-request-cell">
+                          <div className="stack-tight">
+                            {dir.pullRequest ? (
+                              <PullRequestLink href={dir.pullRequest.url} icon>
+                                #{dir.pullRequest.number}
+                              </PullRequestLink>
+                            ) : (
+                              <span className="muted">
+                                {dir.prError || "No PR found"}
+                              </span>
+                            )}
+                            {dir.repositoryId && dir.branch ? (
+                              <button
+                                type="button"
+                                id={`choose-pr-${dir.id}`}
+                                className="secondary small"
+                                disabled={busy}
+                                onClick={() =>
+                                  // On its work item's branch, a checkout shows
+                                  // the work item's PR, so choose it there.
+                                  item?.branch === dir.branch
+                                    ? choosePullRequest(
+                                        { workItemId: item.id },
+                                        `Choose PR · ${ticket?.identifier ?? dir.branch}`,
+                                        pr?.number,
+                                      )
+                                    : choosePullRequest(
+                                        { checkoutId: dir.id },
+                                        `Choose PR · ${dir.branch}`,
+                                        dir.prNumber,
+                                      )
+                                }
+                              >
+                                {dir.pullRequest ? "Change PR" : "Choose PR"}
+                              </button>
+                            ) : null}
+                          </div>
+                        </td>
+                      ),
+                      prStatus: (
+                        <td>
+                          {prUrl ? (
+                            <PRStatus label={dir.prStatus} />
+                          ) : (
+                            <span className="muted">No PR</span>
+                          )}
+                        </td>
+                      ),
+                      conflicts: (
+                        <td>
+                          <MergeConflicts
+                            item={health}
+                            prUrl={prUrl}
+                            prState={dir.pullRequest?.state}
+                            headSha={dir.pullRequest?.headSha}
+                          />
+                        </td>
+                      ),
+                      checks: (
+                        <td>
+                          <ChecksPassed
+                            item={health}
+                            prUrl={prUrl}
+                            headSha={dir.pullRequest?.headSha}
+                          />
+                        </td>
+                      ),
+                      approval: (
+                        <td className="pr-approval-cell">
+                          <PRApproval checkout={dir} reviewCheck={health} />
+                        </td>
+                      ),
+                      reviewers: (
+                        <td className="reviewed-by-cell">
+                          <ApprovedBy checkout={dir} />
+                        </td>
+                      ),
+                      git: (
+                        <td
+                          title={`Git state checked: ${date(dir.observedAt)}`}
+                        >
+                          {dir.repositoryId ? (
+                            <IconLabeled kind="branch">
+                              <BranchName
+                                branch={dir.branch}
+                                repositoryId={dir.repositoryId}
+                                checkoutId={dir.id}
+                              />
+                            </IconLabeled>
+                          ) : (
+                            <span className="muted">No Git repository</span>
+                          )}
+                        </td>
+                      ),
+                      gitStatus: (
+                        <td>
+                          <GitStatus checkout={dir} />
+                        </td>
+                      ),
+                      actions: (
+                        <td className="checkout-actions-cell">
+                          <div className="stack-tight checkout-actions">
+                            {historyButton(
+                              `checkout-${dir.id}`,
+                              historicalItems.map((i) => i.id),
+                              dir.checkoutName,
+                            )}
+                            <AgentActions
+                              checkout={dir}
+                              ticket={ticket}
+                              workItemId={item?.id}
+                              repository={
+                                d.repositories.find(
+                                  (r) => r.id === dir.repositoryId,
+                                )?.name || ""
+                              }
+                              disabled={
+                                !dir.available ||
+                                item?.preparation === "running"
+                              }
+                              // Workspace shows Reserve in the Ticket column.
+                              onReserve={
+                                view !== "work" &&
+                                !active &&
+                                dir.available &&
+                                dir.repositoryId
+                                  ? () => setReserveCheckout(dir)
+                                  : undefined
+                              }
+                              onUnreserve={
+                                item ? () => unreserveCheckout(item) : undefined
+                              }
+                            />
+                          </div>
+                        </td>
+                      ),
+                    };
+                    return (
+                      <React.Fragment key={dir.id}>
+                        <ItemRow
+                          id={`${view === "work" ? "workspace" : "checkouts"}-checkout-${dir.id}`}
+                          data-table-row={dir.id}
+                          data-table-anchor={dir.id}
+                          tabIndex={-1}
+                          className={
+                            cards
+                              ? "workspace-card workspace-checkout-entry"
+                              : "workspace-checkout-entry"
+                          }
+                          aria-label={cards ? dir.checkoutName : undefined}
+                        >
+                          {(cards
+                            ? ([
+                                ...(
+                                  ["checkout", "root", "ticket"] as const
+                                ).filter((column) =>
+                                  columnOrder.includes(column),
+                                ),
+                                ...columnOrder.filter(
+                                  (column) =>
+                                    column !== "checkout" &&
+                                    column !== "root" &&
+                                    column !== "ticket",
+                                ),
+                              ] as typeof columnOrder)
+                            : columnOrder
+                          ).map((column) => {
+                            const content = (
+                              <>
+                                {view === "work" &&
+                                  !active &&
+                                  column !== "priority" &&
+                                  column !== "checkout" &&
+                                  column !== "next" &&
+                                  column !== "root" &&
+                                  column !== "repository" &&
+                                  column !== "ticket" && (
+                                    <div className="unreserved-ticket-notice">
+                                      <Badge tone="red">No ticket</Badge>
+                                    </div>
+                                  )}
+                                {cells[column].props.children}
+                              </>
+                            );
+
+                            return cards ? (
+                              <section
+                                key={column}
+                                className={`workspace-card-field workspace-card-${column}`}
+                              >
+                                {column !== "checkout" && (
+                                  <h3>{cardLabels[column]}</h3>
+                                )}
+                                <div
+                                  className={`workspace-card-value ${cells[column].props.className || ""}`}
+                                  title={cells[column].props.title}
+                                >
+                                  {content}
+                                </div>
+                              </section>
+                            ) : (
+                              <React.Fragment key={column}>
+                                {React.cloneElement(cells[column], {}, content)}
+                              </React.Fragment>
+                            );
+                          })}
+                        </ItemRow>
+                        {historyOpen(`checkout-${dir.id}`) && (
+                          <DetailRow
+                            className={
+                              cards ? "workspace-card-history" : undefined
+                            }
+                          >
+                            <DetailCell
+                              className="checkout-detail-cell"
+                              colSpan={cards ? undefined : columnOrder.length}
+                            >
+                              {workItemHistory(
+                                historicalItems.map((i) => i.id),
+                                "Work items associated with this checkout",
+                                "History is retained after reservations are removed. Each work item’s history follows it across checkouts.",
+                              )}
+                            </DetailCell>
+                          </DetailRow>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                  <TableEdge
+                    table={checkoutTable}
+                    direction="next"
+                    columns={cards ? undefined : columnOrder.length}
+                  />
+                </CollectionBody>
+              </Collection>
+            </CollectionWrapper>
+            <TableRange table={checkoutTable} />
+          </TableWindowScroll>
         )}
       </section>
     );
@@ -6878,8 +6558,12 @@ function App() {
                         <div className="row-count-heading">
                           <h2>
                             <RowCount
-                              shown={d.ticketPage.count ?? 0}
-                              total={d.ticketPage.total ?? 0}
+                              shown={trackedTickets.count ?? 0}
+                              total={
+                                ticketMetadata.data?.total ??
+                                trackedTickets.count ??
+                                0
+                              }
                               filtering={
                                 !!(
                                   search ||
@@ -6913,7 +6597,6 @@ function App() {
                               setTicketCycle("");
                               setTicketArchived("");
                               setTicketHasCheckout("");
-                              setOffset(0);
                             }}
                           />
                         </div>
@@ -6928,7 +6611,6 @@ function App() {
                             value={ticketIdentifier}
                             onChange={(value) => {
                               setTicketIdentifier(value);
-                              setOffset(0);
                             }}
                           />
                           <WorkspaceSearchFilter
@@ -6938,7 +6620,6 @@ function App() {
                             value={search}
                             onChange={(value) => {
                               setSearch(value);
-                              setOffset(0);
                             }}
                           />
                           <WorkspaceSelectFilter
@@ -6948,11 +6629,13 @@ function App() {
                             value={ticketLinearStatus}
                             onChange={(value) => {
                               setTicketLinearStatus(value);
-                              setOffset(0);
                             }}
-                            options={d.ticketPage.linearStatuses.map(
-                              (status) => ({ value: status, label: status }),
-                            )}
+                            options={(
+                              ticketMetadata.data?.linearStatuses ?? []
+                            ).map((status) => ({
+                              value: status,
+                              label: status,
+                            }))}
                           />
                           <WorkspaceMultiSelectFilter
                             idPrefix="tickets"
@@ -6963,14 +6646,15 @@ function App() {
                               setTicketCycle(
                                 cycles.length ? JSON.stringify(cycles) : "",
                               );
-                              setOffset(0);
                             }}
                             options={[
                               { value: "__none__", label: "No cycle" },
-                              ...d.ticketPage.cycleOptions.map((cycle) => ({
-                                value: cycle,
-                                label: cycle,
-                              })),
+                              ...(ticketMetadata.data?.cycleOptions ?? []).map(
+                                (cycle) => ({
+                                  value: cycle,
+                                  label: cycle,
+                                }),
+                              ),
                             ]}
                           />
                           <WorkspaceChoiceFilter
@@ -6980,7 +6664,6 @@ function App() {
                             value={ticketArchived}
                             onChange={(value) => {
                               setTicketArchived(value);
-                              setOffset(0);
                             }}
                             options={[
                               {
@@ -7002,7 +6685,6 @@ function App() {
                             value={ticketHasCheckout}
                             onChange={(value) => {
                               setTicketHasCheckout(value);
-                              setOffset(0);
                             }}
                             options={[
                               {
@@ -7038,8 +6720,14 @@ function App() {
                             : [],
                         )}
                       />
-                      {filtered.length ? (
-                        <TableScroll>
+                      {trackedTickets.isPending ||
+                      (trackedTickets.isError && !trackedTickets.data) ? (
+                        <TableLoadState
+                          table={trackedTickets}
+                          label="tickets"
+                        />
+                      ) : filtered.length ? (
+                        <TableScroll table={trackedTickets}>
                           <table id="tickets-table">
                             <thead>
                               <tr className="table-reset-sorting-row">
@@ -7051,7 +6739,6 @@ function App() {
                                       className="secondary small"
                                       onClick={() => {
                                         setTicketSorts([]);
-                                        setOffset(0);
                                       }}
                                     >
                                       Reset sorting
@@ -7076,11 +6763,18 @@ function App() {
                               </tr>
                             </thead>
                             <tbody>
+                              <TableEdge
+                                table={trackedTickets}
+                                direction="previous"
+                                columns={columns.length}
+                              />
                               {ticketRows.map((row) => (
                                 <React.Fragment
                                   key={`${row.ticket.id}:${row.checkout?.id ?? ""}`}
                                 >
                                   <tr
+                                    data-table-row={row.ticket.id}
+                                    data-table-anchor={`${row.ticket.id}:${row.checkout?.id ?? ""}`}
                                     id={
                                       row.checkout
                                         ? `tickets-checkout-${row.checkout.id}`
@@ -7113,6 +6807,11 @@ function App() {
                                     )}
                                 </React.Fragment>
                               ))}
+                              <TableEdge
+                                table={trackedTickets}
+                                direction="next"
+                                columns={columns.length}
+                              />
                             </tbody>
                           </table>
                         </TableScroll>
@@ -7126,7 +6825,7 @@ function App() {
                             ticketLinearStatus ||
                             ticketArchived ||
                             ticketHasCheckout ||
-                            d.tickets.length
+                            ticketMetadata.data?.total
                               ? "No matching tickets"
                               : "Your next project starts here"}
                           </h3>
@@ -7137,7 +6836,7 @@ function App() {
                             ticketLinearStatus ||
                             ticketArchived ||
                             ticketHasCheckout ||
-                            d.tickets.length
+                            ticketMetadata.data?.total
                               ? "Try another search or adjust the filters."
                               : "Connect a ticket system in Settings → Tickets, then search for tickets to track. Add directories in Settings to discover your repositories."}
                           </p>
@@ -7147,7 +6846,7 @@ function App() {
                             !ticketLinearStatus &&
                             !ticketArchived &&
                             !ticketHasCheckout &&
-                            !d.tickets.length && (
+                            !ticketMetadata.data?.total && (
                               <button
                                 className="secondary"
                                 onClick={() => {
@@ -7159,22 +6858,6 @@ function App() {
                             )}
                         </div>
                       )}
-                      <Pager
-                        id="tickets"
-                        label="Ticket pagination"
-                        className="actions table-pager"
-                        page={offset / TICKET_PAGE_SIZE}
-                        pageSize={TICKET_PAGE_SIZE}
-                        shown={filtered.length}
-                        total={d.ticketPage.count ?? undefined}
-                        hasMore={d.ticketPage.hasMore}
-                        busy={query.isFetching}
-                        status={
-                          query.isFetching ? "Loading tickets…" : undefined
-                        }
-                        empty="0 tickets"
-                        onPage={(next) => setOffset(next * TICKET_PAGE_SIZE)}
-                      />
                     </section>
                   </div>
                 </>
@@ -7268,45 +6951,74 @@ function App() {
                       aria-labelledby="checkouts-removed-tab"
                     >
                       <div className="toolbar">
-                        <h2>Removed Checkouts ({d.removedCheckouts.length})</h2>
+                        <h2>
+                          Removed Checkouts ({removedCheckoutsTable.count ?? 0})
+                        </h2>
                       </div>
-                      {d.removedCheckouts.length === 0 && (
+                      {removedCheckoutsTable.isPending ||
+                      (removedCheckoutsTable.isError &&
+                        !removedCheckoutsTable.data) ? (
+                        <TableLoadState
+                          table={removedCheckoutsTable}
+                          label="removed checkouts"
+                        />
+                      ) : removedCheckoutsTable.rows.length === 0 ? (
                         <div className="empty">
                           <p>No removed checkouts.</p>
                         </div>
+                      ) : (
+                        <TableWindowScroll
+                          table={removedCheckoutsTable}
+                          className="table-window"
+                        >
+                          <TableEdge
+                            table={removedCheckoutsTable}
+                            direction="previous"
+                          />
+                          {removedCheckoutsTable.rows.map((checkout) => (
+                            <div
+                              className="root-row"
+                              key={checkout.id}
+                              data-table-row={checkout.id}
+                              data-table-anchor={checkout.id}
+                            >
+                              <span className="checkout-copy-value">
+                                <code>{checkout.path}</code>
+                                <CopyIconButton
+                                  text={checkout.path}
+                                  label={`Copy path ${checkout.path}`}
+                                  tooltip="Copy path"
+                                />
+                              </span>
+                              <button
+                                id={`restore-checkout-${checkout.id}`}
+                                className="secondary small"
+                                aria-busy={busy}
+                                disabled={busy}
+                                onClick={() =>
+                                  void run(
+                                    () =>
+                                      unwrap(
+                                        rpc.restoreCheckout({
+                                          headers: headers(),
+                                          input: { checkoutId: checkout.id },
+                                        }),
+                                      ),
+                                    "Checkout restored",
+                                  )
+                                }
+                              >
+                                Restore
+                              </button>
+                            </div>
+                          ))}
+                          <TableEdge
+                            table={removedCheckoutsTable}
+                            direction="next"
+                          />
+                          <TableRange table={removedCheckoutsTable} />
+                        </TableWindowScroll>
                       )}
-                      {d.removedCheckouts.map((checkout) => (
-                        <div className="root-row" key={checkout.id}>
-                          <span className="checkout-copy-value">
-                            <code>{checkout.path}</code>
-                            <CopyIconButton
-                              text={checkout.path}
-                              label={`Copy path ${checkout.path}`}
-                              tooltip="Copy path"
-                            />
-                          </span>
-                          <button
-                            id={`restore-checkout-${checkout.id}`}
-                            className="secondary small"
-                            aria-busy={busy}
-                            disabled={busy}
-                            onClick={() =>
-                              void run(
-                                () =>
-                                  unwrap(
-                                    rpc.restoreCheckout({
-                                      headers: headers(),
-                                      input: { checkoutId: checkout.id },
-                                    }),
-                                  ),
-                                "Checkout restored",
-                              )
-                            }
-                          >
-                            Restore
-                          </button>
-                        </div>
-                      ))}
                     </section>
                   )}
                 </>
@@ -8012,6 +7724,7 @@ const client = new QueryClient({
     },
   },
 });
+window.addEventListener(DASHBOARD_ACTOR_CHANGED, () => client.clear());
 startIdleLogout();
 redirectLegacyLocation();
 

@@ -317,6 +317,66 @@ defmodule Minions.Agents.ActionsTest do
                %{"ticket" => "NOPE-1", "ticket_checkout_ids" => [checkout_id]},
                ctx.owner
              )
+
+    assert {:ok, %{results: offset_rows, hasMore: false}} =
+             Actions.run("closed_session_table", %{"offset" => 0}, ctx.owner)
+
+    assert Enum.map(offset_rows, & &1.key) == Enum.map(listed, & &1.key)
+
+    assert {:ok, %{results: []}} =
+             Actions.run(
+               "closed_session_table",
+               %{"offset" => 1, "name" => "no such session"},
+               ctx.owner
+             )
+
+    assert {:ok, %{results: []}} =
+             Actions.run("closed_session_table", %{"offset" => 0}, ctx.other)
+
+    # More than one scan batch is excluded before the 26 matching launches.
+    for _ <- 1..24, do: create_observed.(Ash.UUID.generate())
+
+    for n <- 1..105 do
+      Store.create(Session, %{
+        owner_id: ctx.owner.id,
+        checkout_id: checkout_id,
+        tmux_name: "excluded-launch-#{n}"
+      })
+    end
+
+    assert {:ok, %{sessions: legacy_first, next_cursor: cursor}} =
+             Actions.run("closed_sessions", %{}, ctx.owner)
+
+    assert {:ok, %{sessions: legacy_last, next_cursor: nil}} =
+             Actions.run("closed_sessions", %{"cursor" => cursor}, ctx.owner)
+
+    assert {:ok, %{results: first_page, hasMore: true}} =
+             Actions.run("closed_session_table", %{"offset" => 0}, ctx.owner)
+
+    assert {:ok, %{results: last_page, hasMore: false}} =
+             Actions.run("closed_session_table", %{"offset" => 25}, ctx.owner)
+
+    assert length(first_page) == 25
+    assert length(last_page) == 1
+
+    assert Enum.map(first_page ++ last_page, & &1.key) ==
+             Enum.map(legacy_first ++ legacy_last, & &1.key)
+
+    sorts = [%{"key" => "session", "descending" => true}]
+    options = %{"sort" => sorts}
+
+    assert {:ok, %{results: sorted_first, count: 26}} =
+             Actions.run("closed_session_table", options, ctx.owner)
+
+    assert {:ok, %{results: sorted_last}} =
+             Actions.run("closed_session_table", Map.put(options, "offset", 25), ctx.owner)
+
+    assert Enum.map(sorted_first ++ sorted_last, & &1.name) ==
+             Enum.sort_by(
+               Enum.map(first_page ++ last_page, & &1.name),
+               &Minions.DashboardTables.natural/1,
+               :desc
+             )
   end
 
   @tag :tmp_dir

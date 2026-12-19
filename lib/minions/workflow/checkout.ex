@@ -16,6 +16,17 @@ defmodule Minions.Workflow.Checkout do
 
   actions do
     defaults [:read, :destroy, create: :*, update: :*]
+
+    read :removed_page do
+      filter expr(not is_nil(removed_at))
+      prepare build(sort: [path: :asc, id: :asc])
+
+      pagination offset?: true,
+                 keyset?: false,
+                 required?: true,
+                 max_page_size: 25,
+                 countable: true
+    end
   end
 
   changes do

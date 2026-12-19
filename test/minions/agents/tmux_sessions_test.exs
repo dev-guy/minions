@@ -38,6 +38,39 @@ defmodule Minions.Agents.TmuxSessionsTest do
     assert Enum.find(sessions, &(&1.name == "old")).status == "Stopped"
   end
 
+  test "live table applies snapshot filters and sorting before paging", %{owner: owner} do
+    panes =
+      for n <- 1..81 do
+        "$#{n}\tsession-#{n}\t123\t0\t1700000000\t#{rem(n, 2)}\tzsh\t/tmp/work"
+      end
+
+    Application.put_env(:minions, :tmux_command, fn
+      "tmux", ["-S", "/tmp/test-default", "list-panes" | _], _ ->
+        {Enum.join(panes, "\n"), 0}
+
+      "tmux", ["-S", "/tmp/test-minions", "list-panes" | _], _ ->
+        {"error connecting: Permission denied", 1}
+    end)
+
+    params = %{
+      "status" => "Stopped",
+      "sort" => [%{"key" => "session", "descending" => true}]
+    }
+
+    assert {:ok,
+            %{results: first, count: 41, total: 81, snapshot: version, unavailable_servers: [_]}} =
+             Actions.run("tmux_table", params, owner)
+
+    assert {:ok, %{results: second, hasMore: false, snapshot: ^version}} =
+             Actions.run(
+               "tmux_table",
+               Map.merge(params, %{"offset" => 25, "snapshot" => version}),
+               owner
+             )
+
+    assert Enum.map(first ++ second, & &1.name) == Enum.map(81..1//-2, &"session-#{&1}")
+  end
+
   test "discovers all users' socket checkouts instead of filtering by the current uid" do
     root = Path.join(System.tmp_dir!(), "tmux-discovery-#{Ash.UUID.generate()}")
 
