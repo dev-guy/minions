@@ -82,6 +82,20 @@ defmodule Minions.Agents.LaunchCharacterizationTest do
       end
     end
 
+    test "fast mode joins the hooks' settings, or is the only settings" do
+      path = Path.join(System.tmp_dir!(), "minions-hooks-#{Ash.UUID.generate()}.json")
+      File.write!(path, Jason.encode!(%{"hooks" => %{"Stop" => []}}))
+      on_exit(fn -> File.rm(path) end)
+
+      argv = Runtime.agent_argv(run("claude", %{fast: true}), "/c", ["--settings", path])
+      [settings] = for {"--settings", i} <- Enum.with_index(argv), do: Enum.at(argv, i + 1)
+      assert Enum.count(argv, &(&1 == "--settings")) == 1
+      assert Jason.decode!(settings) == %{"hooks" => %{"Stop" => []}, "fastMode" => true}
+
+      assert Enum.take(Runtime.agent_argv(run("claude", %{fast: true}), "/c", []), -2) ==
+               ["--settings", ~s({"fastMode":true})]
+    end
+
     test "a skill run puts instructions in the system prompt", ctx do
       save_prompt("Shared.")
 
@@ -125,7 +139,15 @@ defmodule Minions.Agents.LaunchCharacterizationTest do
         assert argv == expected
       end
     end
+
+    test "fast mode is the fast service tier" do
+      argv = Runtime.agent_argv(run("codex", %{fast: true}), "/cwd", [])
+      assert ["--enable", "fast_mode", "-c", ~s(service_tier="fast")] in chunk(argv, 4)
+      refute "fast_mode" in Runtime.agent_argv(run("codex"), "/cwd", [])
+    end
   end
+
+  defp chunk(list, n), do: Enum.chunk_every(list, n, 1, :discard)
 
   test "resume selects an exact conversation without replaying a prompt", ctx do
     id = Ash.UUID.generate()

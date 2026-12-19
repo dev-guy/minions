@@ -13,6 +13,7 @@ defmodule Minions.Agents.Harnesses.Codex do
       if(conversation, do: ["resume"], else: []) ++
       if(Runtime.fullscreen?(run), do: [], else: ["--no-alt-screen"]) ++
       permission_args(Map.get(run, :yolo, false)) ++
+      fast_args(Runtime.fast?(run)) ++
       hook_args ++
       [
         "--model",
@@ -25,6 +26,10 @@ defmodule Minions.Agents.Harnesses.Codex do
         cwd
       ] ++ List.wrap(conversation)
   end
+
+  # Fast mode is the fast service tier, behind its feature flag.
+  defp fast_args(true), do: ["--enable", "fast_mode", "-c", ~s(service_tier="fast")]
+  defp fast_args(false), do: []
 
   defp permission_args(true), do: ["--dangerously-bypass-approvals-and-sandbox"]
 
@@ -55,7 +60,7 @@ defmodule Minions.Agents.Harnesses.Codex do
 
   @impl true
   def capabilities,
-    do: %{inline: true, skills: true, pr_assessment: true, inbox: true}
+    do: %{inline: true, skills: true, pr_assessment: true, inbox: true, fast: true}
 
   @impl true
   def notification_provider, do: "codex"

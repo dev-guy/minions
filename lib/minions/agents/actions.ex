@@ -132,7 +132,7 @@ defmodule Minions.Agents.Actions do
     source = owned!(id, actor.id)
     # Serialize per checkout and owner, including double clicks from different tabs.
     :global.trans({{__MODULE__, actor.id, source.checkout_id}, self()}, fn ->
-      resume_conversation!(source, Map.take(params, ["model", "effort", "yolo"]), actor)
+      resume_conversation!(source, Map.take(params, ["model", "effort", "yolo", "fast"]), actor)
     end)
   end
 
@@ -255,6 +255,7 @@ defmodule Minions.Agents.Actions do
     %{
       profile: profile(definition.key, harness),
       fullscreen: fullscreen(actor, harness.key),
+      fast: fast(actor, harness.key),
       context: context,
       defaults: SkillForm.defaults(definition, context),
       options: options,
@@ -368,6 +369,7 @@ defmodule Minions.Agents.Actions do
     %{
       profile: profile("plain", harness),
       fullscreen: fullscreen(actor, harness.key),
+      fast: fast(actor, harness.key),
       prompt: Runtime.plain_prompt()
     }
   end
@@ -462,16 +464,21 @@ defmodule Minions.Agents.Actions do
   # The user's last fullscreen choice for each harness prefills its next launch.
   defp fullscreen(actor, key), do: key in (actor.fullscreen_harnesses || [])
 
-  defp remember_fullscreen!(actor, key, value) do
-    current = actor.fullscreen_harnesses || []
+  defp remember_fullscreen!(actor, key, value),
+    do: remember_choice!(actor, :fullscreen_harnesses, :update_fullscreen, key, value)
+
+  # Likewise the user's last fast mode choice for each harness.
+  defp fast(actor, key), do: key in (actor.fast_harnesses || [])
+
+  defp remember_fast!(actor, key, value),
+    do: remember_choice!(actor, :fast_harnesses, :update_fast, key, value)
+
+  defp remember_choice!(actor, field, action, key, value) do
+    current = Map.get(actor, field) || []
 
     if key in current != value do
       harnesses = if value, do: current ++ [key], else: List.delete(current, key)
-
-      Ash.update!(actor, %{fullscreen_harnesses: harnesses},
-        action: :update_fullscreen,
-        actor: actor
-      )
+      Ash.update!(actor, %{field => harnesses}, action: action, actor: actor)
     end
   end
 
@@ -855,19 +862,23 @@ defmodule Minions.Agents.Actions do
     snapshot(session, run)
   end
 
-  # The model, effort, YOLO and fullscreen choices a launch runs with.
+  # The model, effort, YOLO, fullscreen and fast choices a launch runs with.
   defp launch_settings(actor, harness, profile_base, params) do
-    settings =
-      Minions.Agents.LaunchOptions.resolve(
-        harness,
-        Map.put(profile(profile_base, harness), :fullscreen, fullscreen(actor, harness.key)),
-        params
-      )
+    defaults =
+      profile(profile_base, harness)
+      |> Map.put(:fullscreen, fullscreen(actor, harness.key))
+      |> Map.put(:fast, fast(actor, harness.key))
 
-    # A harness that can't run inline always runs fullscreen.
-    if Harnesses.capabilities(harness.key).inline,
-      do: settings,
-      else: %{settings | fullscreen: true}
+    settings = Minions.Agents.LaunchOptions.resolve(harness, defaults, params)
+    capabilities = Harnesses.capabilities(harness.key)
+
+    # A harness that can't run inline always runs fullscreen, and one without fast
+    # mode never runs fast.
+    %{
+      settings
+      | fullscreen: settings.fullscreen or not capabilities.inline,
+        fast: settings.fast and capabilities.fast
+    }
   end
 
   # One argument as a shell would need it written.
@@ -931,10 +942,16 @@ defmodule Minions.Agents.Actions do
                  effort: settings.effort,
                  yolo: settings.yolo,
                  fullscreen: settings.fullscreen,
+                 fast: settings.fast,
                  inputs: inputs
                })
 
              remember_fullscreen!(actor, agent, settings.fullscreen)
+
+             # A harness without fast mode keeps its saved choice for when it has one.
+             if Harnesses.capabilities(agent).fast,
+               do: remember_fast!(actor, agent, settings.fast)
+
              remember_profile!(profile_base, harness, configured, settings)
 
              {session, run, checkout.path}
@@ -1178,6 +1195,7 @@ defmodule Minions.Agents.Actions do
       model: run.model,
       effort: run.effort,
       yolo: run.yolo,
+      fast: run.fast,
       error: run.error,
       inserted_at: run.inserted_at,
       finished_at: run.finished_at,

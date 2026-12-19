@@ -48,7 +48,9 @@ defmodule Minions.Agents.Harnesses.Antigravity do
       inline: false,
       skills: true,
       pr_assessment: true,
-      inbox: Minions.Agents.AntigravityHooks.installed?()
+      inbox: Minions.Agents.AntigravityHooks.installed?(),
+      # agy has no fast mode for a session.
+      fast: false
     }
   end
 

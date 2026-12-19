@@ -203,6 +203,7 @@ defmodule Minions.Agents.Runtime do
   end
 
   def fullscreen?(run), do: Map.get(run, :fullscreen, false) == true
+  def fast?(run), do: Map.get(run, :fast, false) == true
 
   # tmux execs a multi-argument command directly, without a shell. Panes take TERM
   # from default-terminal, which overrides `new-session -e`. Variables any harness's

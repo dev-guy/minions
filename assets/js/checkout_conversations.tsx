@@ -86,6 +86,8 @@ export function CheckoutConversations({
       );
       void client.invalidateQueries({ queryKey: key });
       void client.invalidateQueries({ queryKey: workspaceSessionsKey });
+      // A resume saves its fast mode choice for the next launch.
+      void client.invalidateQueries({ queryKey: ["agent-launch"] });
       if (
         row.kind !== "shell" &&
         row.conversation_action === "resume" &&

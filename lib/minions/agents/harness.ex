@@ -196,7 +196,8 @@ defmodule Minions.Agents.Harness do
                   inline: [type: :boolean, allow_nil?: false],
                   skills: [type: :boolean, allow_nil?: false],
                   pr_assessment: [type: :boolean, allow_nil?: false],
-                  inbox: [type: :boolean, allow_nil?: false]
+                  inbox: [type: :boolean, allow_nil?: false],
+                  fast: [type: :boolean, allow_nil?: false]
                 ]
               ]
   end

@@ -58,6 +58,10 @@ defmodule Minions.Accounts.User do
       accept [:fullscreen_harnesses]
     end
 
+    update :update_fast do
+      accept [:fast_harnesses]
+    end
+
     read :get_by_subject do
       description "Get a user by the subject claim in a JWT"
       argument :subject, :string, allow_nil?: false
@@ -102,7 +106,7 @@ defmodule Minions.Accounts.User do
       authorize_if actor_attribute_equals(:admin, true)
     end
 
-    policy action([:update_profile, :update_terminal_settings, :update_fullscreen]) do
+    policy action([:update_profile, :update_terminal_settings, :update_fullscreen, :update_fast]) do
       authorize_if expr(id == ^actor(:id))
     end
 
@@ -144,6 +148,9 @@ defmodule Minions.Accounts.User do
     # tmux history.
     # Keys of the harnesses whose last launch was fullscreen; each prefills the next.
     attribute :fullscreen_harnesses, {:array, :string}, allow_nil?: false, default: []
+
+    # Keys of the harnesses whose last launch ran in fast mode; each prefills the next.
+    attribute :fast_harnesses, {:array, :string}, allow_nil?: false, default: []
 
     # Minutes without keyboard or pointer input before this user is signed out; nil
     # uses the installation's default. SessionSettings caps it at its maximum.

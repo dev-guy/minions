@@ -9,6 +9,8 @@ export type HarnessCapabilities = {
   skills: boolean;
   prAssessment: boolean;
   inbox: boolean;
+  // Whether the CLI can start in its fast mode.
+  fast: boolean;
 };
 
 // An agent CLI minions can start. `key` is what runs store; `executable` is the command.
@@ -54,7 +56,7 @@ export async function listHarnesses(): Promise<Harness[]> {
         "usageCommand",
         "installed",
         {
-          capabilities: ["inline", "skills", "prAssessment", "inbox"],
+          capabilities: ["inline", "skills", "prAssessment", "inbox", "fast"],
         },
         { models: ["id", "name"] },
       ],
