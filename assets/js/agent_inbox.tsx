@@ -1,4 +1,3 @@
-import { Pager } from "./pager";
 import React, { useEffect, useRef, useState } from "react";
 import {
   keepPreviousData,
@@ -8,6 +7,18 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { headers, rpc, unwrap } from "./api";
+import {
+  TABLE_PAGE_SIZE,
+  useInfiniteTable,
+  type TablePage,
+  type TableWindow,
+} from "./infinite_table";
+import {
+  TableEdge,
+  TableLoadState,
+  TableRange,
+  TableWindowScroll,
+} from "./table_window";
 import type { Run } from "./agent_actions";
 import { ElapsedTime } from "./elapsed_time";
 import { SessionHeaderLinks, useOpenSession } from "./terminal_history_menu";
@@ -75,9 +86,8 @@ const FIELDS = [
   "sessionId",
 ] as const;
 const attentionKey = ["agent-inbox", "attention"] as const;
+const attentionWindowKey = ["agent-inbox", "attention-window"] as const;
 const historyKey = ["agent-inbox", "history"] as const;
-const HISTORY_PAGE_SIZE = 10;
-type HistoryPage = { results: InboxItem[]; count: number; hasMore: boolean };
 const healthKey = ["agent-inbox", "health"] as const;
 const conversationsKey = ["agent-inbox", "conversations"] as const;
 // The drainer runs every half second, so new items show within two seconds.
@@ -314,20 +324,52 @@ const watchingItsTerminal = (item: InboxItem) =>
   document.hasFocus() &&
   shownSession() === `agent:${item.sessionId}`;
 
-// Items no longer waiting on the operator, most recent first, one page at a time.
-function useHistory(offset: number) {
-  return useQuery({
-    queryKey: [...historyKey, offset],
-    queryFn: () =>
-      unwrap(
-        rpc.listAgentNotificationHistory({
-          headers: headers(),
-          fields: [...FIELDS],
-          page: { limit: HISTORY_PAGE_SIZE, offset, count: true },
-        }),
-      ) as Promise<HistoryPage>,
-    placeholderData: keepPreviousData,
+// Items no longer waiting on the operator, most recent first.
+async function loadHistoryPage(
+  offset: number,
+  signal: AbortSignal,
+): Promise<TablePage<InboxItem>> {
+  const page = (await unwrap(
+    rpc.listAgentNotificationHistory({
+      headers: headers(),
+      fetchOptions: { signal },
+      fields: [...FIELDS],
+      page: { limit: TABLE_PAGE_SIZE, offset, count: true },
+    }),
+  )) as { results: InboxItem[]; count: number; hasMore: boolean };
+  return {
+    results: page.results,
+    offset,
+    limit: TABLE_PAGE_SIZE,
+    hasMore: page.hasMore,
+    count: page.count,
+  };
+}
+
+// The badge, toasts and terminal tabs need every open item, and a session
+// keeps only its newest, so Needs attention is one list. The window pages
+// through it here.
+function useAttentionWindow(attention: InboxItem[]) {
+  const latest = useRef(attention);
+  latest.current = attention;
+  const table = useInfiniteTable<InboxItem, TablePage<InboxItem>>({
+    key: attentionWindowKey,
+    loadPage: async (offset) => {
+      const items = byUnreadThenTime(latest.current);
+      return {
+        results: items.slice(offset, offset + TABLE_PAGE_SIZE),
+        offset,
+        limit: TABLE_PAGE_SIZE,
+        hasMore: offset + TABLE_PAGE_SIZE < items.length,
+        count: items.length,
+      };
+    },
   });
+  const { refetch } = table;
+  useEffect(() => {
+    void refetch({ cancelRefetch: false });
+  }, [attention, refetch]);
+  return table;
 }
 
 // An ended session's conversation as its newest launch, with the checkout it
@@ -575,7 +617,8 @@ function InboxDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   // The inbox sits at the window's right edge, so previews open to its left.
   const preview = useTerminalPreview(dialog, "left");
-  const conversations = useConversations(attention);
+  const attentionTable = useAttentionWindow(attention);
+  const conversations = useConversations(attentionTable.rows);
   // The ended conversation whose run settings are being chosen.
   const [resuming, setResuming] = useState<ItemConversation>();
   const [confirmingDismissRead, setConfirmingDismissRead] = useState(false);
@@ -621,7 +664,7 @@ function InboxDialog({
         />
       )}
       {/* Hidden, not unmounted, so History keeps its page while settings show. */}
-      <div hidden={!!resuming}>
+      <div className="agent-inbox-body" hidden={!!resuming}>
         <HealthNote health={health} />
         {health?.enabled && (
           <NotificationOptIn id="agent-inbox-notify" {...notify} />
@@ -632,7 +675,7 @@ function InboxDialog({
           </p>
         )}
         <section
-          className="agent-inbox-section"
+          className="agent-inbox-section agent-inbox-attention"
           aria-labelledby="agent-inbox-attention-title"
         >
           <h3 id="agent-inbox-attention-title">
@@ -652,8 +695,12 @@ function InboxDialog({
               </button>
             )}
           </h3>
-          <ul id="agent-inbox-attention" className="agent-inbox-list">
-            {byUnreadThenTime(attention).map((item) => (
+          <InboxWindow
+            id="agent-inbox-attention"
+            table={attentionTable}
+            empty={loading ? undefined : "No agent is waiting on you."}
+          >
+            {attentionTable.rows.map((item) => (
               <InboxRow
                 key={item.id}
                 item={item}
@@ -663,17 +710,13 @@ function InboxDialog({
                 onResume={setResuming}
               />
             ))}
-            {!loading && attention.length === 0 && (
-              <li className="agent-inbox-empty muted">
-                No agent is waiting on you.
-              </li>
-            )}
-          </ul>
+          </InboxWindow>
         </section>
         <HistorySection
           onOpen={close}
           preview={preview}
           onResume={setResuming}
+          attention={attention}
         />
         <p className="agent-inbox-footnote">
           Opening an item marks it read; it stays in Needs attention until you
@@ -791,37 +834,103 @@ function ResumeItem({
   );
 }
 
+// A section's cards in their own scroll window, which loads the next or
+// previous page as either end comes into view.
+function InboxWindow({
+  id,
+  table,
+  empty,
+  stickyHeader,
+  children,
+}: {
+  id: string;
+  table: TableWindow;
+  empty?: string;
+  // Scroll with the dialog under this sticky heading rather than in a window
+  // of its own.
+  stickyHeader?: string;
+  children: React.ReactNode;
+}) {
+  const rows = table.start > 0;
+  return (
+    <>
+      <TableWindowScroll
+        table={table}
+        localScroll={!stickyHeader}
+        scrollParent={stickyHeader && "#agent-inbox-dialog"}
+        stickyHeader={stickyHeader}
+        className={`${stickyHeader ? "agent-inbox-flow" : "agent-inbox-window"} table-window`}
+      >
+        {rows && <TableEdge table={table} direction="previous" />}
+        <ul id={id} className="agent-inbox-list">
+          {children}
+          {!rows && empty && table.data && (
+            <li className="agent-inbox-empty muted">{empty}</li>
+          )}
+        </ul>
+        {rows && <TableEdge table={table} direction="next" />}
+      </TableWindowScroll>
+      {rows && <TableRange table={table} />}
+    </>
+  );
+}
+
 function HistorySection({
   onOpen,
   preview,
   onResume,
+  attention,
 }: {
   onOpen: () => void;
   preview: TerminalPreviewControl;
   onResume: (conversation: ItemConversation) => void;
+  attention: InboxItem[];
 }) {
-  const [offset, setOffset] = useState(0);
-  const history = useHistory(offset);
-  const page = history.data;
-  const conversations = useConversations(page?.results ?? []);
-  // Dismissing or a smaller total can leave this page past the end.
+  const history = useInfiniteTable<InboxItem, TablePage<InboxItem>>({
+    key: historyKey,
+    loadPage: loadHistoryPage,
+  });
+  const conversations = useConversations(history.rows);
+  // Items leave Needs attention for History.
+  const { refetch } = history;
   useEffect(() => {
-    if (page && offset > 0 && offset >= page.count)
-      setOffset(Math.max(0, offset - HISTORY_PAGE_SIZE));
-  }, [page, offset]);
+    void refetch({ cancelRefetch: false });
+  }, [attention, refetch]);
   return (
     <section
-      className="agent-inbox-section"
+      className="agent-inbox-section agent-inbox-history"
       aria-labelledby="agent-inbox-history-title"
     >
-      <h3 id="agent-inbox-history-title">History</h3>
-      {history.error && (
-        <p role="alert" className="error">
-          {history.error.message}
-        </p>
+      {/* Sticks at the dialog's top while its cards scroll under it; a click
+          brings it there. */}
+      <h3 id="agent-inbox-history-title" className="agent-inbox-sticky-title">
+        <button
+          id="agent-inbox-history-jump"
+          type="button"
+          className="agent-inbox-title-button"
+          data-tooltip="Scroll History to the top"
+          onClick={(event) =>
+            event.currentTarget.closest("section")?.scrollIntoView({
+              block: "start",
+              behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+                ? "instant"
+                : "smooth",
+            })
+          }
+        >
+          History
+        </button>
+      </h3>
+      {(history.isPending || (history.error && !history.data)) && (
+        <TableLoadState table={history} label="history" />
       )}
-      <ul id="agent-inbox-history" className="agent-inbox-list">
-        {page?.results.map((item) => (
+      <InboxWindow
+        id="agent-inbox-history"
+        table={history}
+        empty="Nothing here yet."
+        stickyHeader="#agent-inbox-history-title"
+      >
+        {history.rows.map((item) => (
           <InboxRow
             key={item.id}
             item={item}
@@ -832,26 +941,7 @@ function HistorySection({
             past
           />
         ))}
-        {page && page.count === 0 && (
-          <li className="agent-inbox-empty muted">Nothing here yet.</li>
-        )}
-      </ul>
-      {page && page.count > HISTORY_PAGE_SIZE && (
-        <Pager
-          id="agent-inbox-history"
-          label="History pagination"
-          className="agent-inbox-pages"
-          page={offset / HISTORY_PAGE_SIZE}
-          pageSize={HISTORY_PAGE_SIZE}
-          shown={page.results.length}
-          total={page.count}
-          hasMore={page.hasMore}
-          busy={history.isFetching}
-          status={history.isFetching ? "Loading…" : undefined}
-          small
-          onPage={(next) => setOffset(next * HISTORY_PAGE_SIZE)}
-        />
-      )}
+      </InboxWindow>
     </section>
   );
 }
@@ -953,6 +1043,8 @@ function InboxRow({
   return (
     <li
       id={`agent-inbox-item-${item.id}`}
+      data-table-row={item.id}
+      data-table-anchor={item.id}
       className={[
         "agent-inbox-item",
         approval && !past && "agent-inbox-item-approval",

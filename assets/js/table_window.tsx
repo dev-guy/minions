@@ -10,6 +10,10 @@ type ScrollProps = {
   children: React.ReactNode;
   className?: string;
   localScroll?: boolean;
+  // An ancestor that scrolls the rows instead of the window, and a sticky
+  // heading inside it that covers the rows' top edge.
+  scrollParent?: string;
+  stickyHeader?: string;
   layout?: string;
 };
 
@@ -77,8 +81,6 @@ export function TableRange({ table }: { table: TableWindow }) {
       {table.start
         ? `Rows ${table.start}–${table.end}${table.count == null ? "" : ` of ${table.count}`}`
         : "0 rows"}
-      {table.start > 0 && !table.hasPreviousPage && " · Start of results"}
-      {table.start > 0 && !table.hasNextPage && " · End of results"}
     </p>
   );
 }
@@ -97,18 +99,36 @@ export class TableWindowScroll extends React.Component<
   position = 0;
   autoArmed = false;
 
+  get parent() {
+    const { scrollParent } = this.props;
+    return scrollParent
+      ? this.element.current!.closest<HTMLElement>(scrollParent)
+      : null;
+  }
+
   get scrollRoot() {
-    return this.props.localScroll ? this.element.current! : window;
+    return this.props.localScroll
+      ? this.element.current!
+      : (this.parent ?? window);
   }
 
   get scrollPosition() {
-    return this.props.localScroll
-      ? this.element.current!.scrollTop
-      : window.scrollY;
+    const root = this.scrollRoot;
+    return root === window ? window.scrollY : (root as HTMLElement).scrollTop;
   }
 
   get top() {
     const element = this.element.current!;
+    const parent = this.parent;
+    if (parent) {
+      const header = this.props.stickyHeader
+        ? parent.querySelector(this.props.stickyHeader)
+        : null;
+      return Math.max(
+        parent.getBoundingClientRect().top,
+        header?.getBoundingClientRect().bottom ?? 0,
+      );
+    }
     const rootTop = this.props.localScroll
       ? element.getBoundingClientRect().top
       : Math.max(
@@ -189,7 +209,7 @@ export class TableWindowScroll extends React.Component<
         this.maybeLoad();
       },
       {
-        root: this.props.localScroll ? this.element.current : null,
+        root: this.props.localScroll ? this.element.current : this.parent,
         rootMargin: "120px 0px",
       },
     );
@@ -224,9 +244,11 @@ export class TableWindowScroll extends React.Component<
           : "next"
         : undefined;
     const top = this.top;
-    const bottom = this.props.localScroll
-      ? this.element.current!.getBoundingClientRect().bottom
-      : window.innerHeight;
+    const root = this.scrollRoot;
+    const bottom =
+      root === window
+        ? window.innerHeight
+        : (root as HTMLElement).getBoundingClientRect().bottom;
     const row = rows.find((row) => {
       const bounds = row.getBoundingClientRect();
       return (
@@ -314,7 +336,12 @@ export function TableLoadState({
   table: { isPending: boolean; error: Error | null; refetch: () => unknown };
   label: string;
 }) {
-  if (table.isPending) return <p role="status">Loading {label}…</p>;
+  if (table.isPending)
+    return (
+      <p role="status" className="table-load-state">
+        Loading {label}…
+      </p>
+    );
   if (!table.error) return null;
   return (
     <p role="alert" className="error">

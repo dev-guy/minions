@@ -248,6 +248,25 @@ The sync only rewrites the part between the `<!-- usage-rules-start -->` and
 `<!-- usage-rules-end -->` comments. Write project-specific guidelines above
 that block; edits inside it are overwritten.
 
+### Known dependency advisories
+
+Dependency audits flag two vulnerable packages. Neither affects this app as
+configured, and neither can be upgraded yet:
+
+- **assent 0.2.13**: [EEF-CVE-2026-117656](https://osv.dev/vulnerability/EEF-CVE-2026-117656)
+  (critical), unverified Sign in with Apple callback parameters can override
+  the verified ID token's claims. The app signs in with username and password
+  only (`lib/minions/accounts/user.ex`), not Apple. assent comes in through
+  `ash_authentication`, whose latest release still requires assent 0.2.x; the
+  fix is in assent 0.4.0. Upgrade once `ash_authentication` allows it.
+- **cloak 1.1.4**: [EEF-CVE-2026-95105](https://osv.dev/vulnerability/EEF-CVE-2026-95105)
+  (high), the AES-CTR cipher doesn't authenticate ciphertext, so it can be
+  forged by flipping bits. The vault uses AES-GCM (`lib/minions/vault.ex`),
+  which does. No fixed cloak release exists yet.
+
+These would matter if the app added Apple sign-in or switched the vault to
+AES-CTR.
+
 ## Why
 
 The [ultimate goal of minions](https://terrislinenbach.medium.com/teaching-codex-to-run-my-development-workflow-48bf26412963) is for it to be used by an AI software development manager. Humans should use more of their time to talk to other humans and discover novel ways to improve their lives.
