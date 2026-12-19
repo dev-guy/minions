@@ -1,13 +1,7 @@
 defmodule MinionsWeb.AshTypescriptRpcController do
   use MinionsWeb, :controller
 
-  def run(conn, params) do
-    result = AshTypescript.Rpc.run_action(:minions, conn, params)
-    json(conn, result)
-  end
+  def run(conn, _params), do: AshRpc.Plug.run(conn, AshTypescript.RpcProfile)
 
-  def validate(conn, params) do
-    result = AshTypescript.Rpc.validate_action(:minions, conn, params)
-    json(conn, result)
-  end
+  def validate(conn, _params), do: AshRpc.Plug.validate(conn, AshTypescript.RpcProfile)
 end

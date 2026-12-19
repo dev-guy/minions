@@ -282,7 +282,7 @@ defmodule Minions.Workflow.PlanTest do
   test "the RPC reports a stale save as stale_record, not an internal error" do
     error = Ash.Error.Changes.StaleRecord.exception(resource: "Plan", filter: %{version: 1})
 
-    assert %{type: "stale_record", message: message} = AshTypescript.Rpc.Error.to_error(error)
+    assert %{type: "stale_record", message: message} = AshRpc.Error.to_error(error)
     assert message =~ "Reload"
   end
 

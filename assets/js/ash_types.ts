@@ -178,20 +178,20 @@ export type SkillFieldAttributesOnlySchema = {
 
 
 export type SkillFieldInputSchema = {
-  default?: string | null;
-  help?: string | null;
+  default?: string | null | undefined;
+  help?: string | null | undefined;
   kind: "boolean" | "integer" | "multiselect" | "pattern" | "select" | "text";
   label: string;
-  max?: number | null;
-  min?: number | null;
-  multiline?: boolean;
+  max?: number | null | undefined;
+  min?: number | null | undefined;
+  multiline?: boolean | undefined;
   name: string;
-  options?: Array<SkillOptionInputSchema> | null;
-  optionsFrom?: "branches" | "releases" | "tags" | null;
-  pattern?: string | null;
-  placeholder?: string | null;
-  required?: boolean;
-  showIf?: string | null;
+  options?: Array<SkillOptionInputSchema> | null | undefined;
+  optionsFrom?: "branches" | "releases" | "tags" | null | undefined;
+  pattern?: string | null | undefined;
+  placeholder?: string | null | undefined;
+  required?: boolean | undefined;
+  showIf?: string | null | undefined;
 };
 
 
@@ -540,17 +540,17 @@ export type PlanQueueRowAttributesOnlySchema = {
 
 
 export type PlanQueueRowInputSchema = {
-  dependsOn?: Array<UUID>;
+  dependsOn?: Array<UUID> | undefined;
   id: UUID;
-  identifier?: string | null;
+  identifier?: string | null | undefined;
   reason: string;
-  repository?: string | null;
+  repository?: string | null | undefined;
   repositoryId: UUID;
   state: "done" | "ready" | "waiting";
   ticketId: UUID;
-  title?: string | null;
-  url?: string | null;
-  workItem?: PlanQueueWorkItemInputSchema | null;
+  title?: string | null | undefined;
+  url?: string | null | undefined;
+  workItem?: PlanQueueWorkItemInputSchema | null | undefined;
 };
 
 
@@ -581,10 +581,10 @@ export type PlanQueueWorkItemAttributesOnlySchema = {
 
 
 export type PlanQueueWorkItemInputSchema = {
-  branch?: string | null;
-  checkoutId?: UUID | null;
+  branch?: string | null | undefined;
+  checkoutId?: UUID | null | undefined;
   id: UUID;
-  nextStep?: string | null;
+  nextStep?: string | null | undefined;
   status: string;
   testing: string;
 };
@@ -616,7 +616,7 @@ export type PlanTicketSummaryInputSchema = {
   id: UUID;
   identifier: string;
   title: string;
-  url?: string | null;
+  url?: string | null | undefined;
 };
 
 
@@ -643,7 +643,7 @@ export type PlanEntryAttributesOnlySchema = {
 
 
 export type PlanEntryInputSchema = {
-  dependsOn?: Array<UUID>;
+  dependsOn?: Array<UUID> | undefined;
   id: UUID;
   repositoryId: UUID;
   ticketId: UUID;
@@ -1055,13 +1055,9 @@ export type HarnessFilterInput = {
   };
 
   capabilities?: {
-    eq?: {inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, fast: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox" | "fast"};
-    notEq?: {inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, fast: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox" | "fast"};
-    in?: Array<{inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, fast: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox" | "fast"}>;
-    lessThan?: {inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, fast: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox" | "fast"};
-    greaterThan?: {inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, fast: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox" | "fast"};
-    lessThanOrEqual?: {inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, fast: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox" | "fast"};
-    greaterThanOrEqual?: {inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, fast: boolean, __type: "TypedMap", __primitiveFields: "inline" | "skills" | "prAssessment" | "inbox" | "fast"};
+    eq?: {inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, fast: boolean};
+    notEq?: {inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, fast: boolean};
+    in?: Array<{inline: boolean, skills: boolean, prAssessment: boolean, inbox: boolean, fast: boolean}>;
   };
 
   color?: {
@@ -1443,10 +1439,7 @@ export type SkillDefinitionFilterInput = {
   };
 
   fields?: {
-    eq?: Array<SkillFieldResourceSchema>;
-    notEq?: Array<SkillFieldResourceSchema>;
-    in?: Array<Array<SkillFieldResourceSchema>>;
-    has?: SkillFieldResourceSchema;
+
   };
 
   harnesses?: {
@@ -1643,10 +1636,6 @@ export type SkillFieldFilterInput = {
 
   options?: {
     isNil?: boolean;
-    eq?: Array<SkillOptionResourceSchema>;
-    notEq?: Array<SkillOptionResourceSchema>;
-    in?: Array<Array<SkillOptionResourceSchema>>;
-    has?: SkillOptionResourceSchema;
   };
 
   optionsFrom?: {
@@ -2222,10 +2211,6 @@ export type DocumentRevisionFilterInput = {
     eq?: Record<string, any>;
     notEq?: Record<string, any>;
     in?: Array<Record<string, any>>;
-    lessThan?: Record<string, any>;
-    greaterThan?: Record<string, any>;
-    lessThanOrEqual?: Record<string, any>;
-    greaterThanOrEqual?: Record<string, any>;
   };
 
   documentId?: {
@@ -2326,10 +2311,6 @@ export type EventFilterInput = {
     eq?: Record<string, any>;
     notEq?: Record<string, any>;
     in?: Array<Record<string, any>>;
-    lessThan?: Record<string, any>;
-    greaterThan?: Record<string, any>;
-    lessThanOrEqual?: Record<string, any>;
-    greaterThanOrEqual?: Record<string, any>;
   };
 
   id?: {
@@ -2605,10 +2586,7 @@ export type PlanFilterInput = {
   };
 
   entries?: {
-    eq?: Array<PlanEntryResourceSchema>;
-    notEq?: Array<PlanEntryResourceSchema>;
-    in?: Array<Array<PlanEntryResourceSchema>>;
-    has?: PlanEntryResourceSchema;
+
   };
 
   id?: {
@@ -2789,13 +2767,6 @@ export type PlanQueueRowFilterInput = {
 
   workItem?: {
     isNil?: boolean;
-    eq?: PlanQueueWorkItemResourceSchema;
-    notEq?: PlanQueueWorkItemResourceSchema;
-    in?: Array<PlanQueueWorkItemResourceSchema>;
-    lessThan?: PlanQueueWorkItemResourceSchema;
-    greaterThan?: PlanQueueWorkItemResourceSchema;
-    lessThanOrEqual?: PlanQueueWorkItemResourceSchema;
-    greaterThanOrEqual?: PlanQueueWorkItemResourceSchema;
   };
 
 
@@ -3731,10 +3702,6 @@ export type ReviewCycleFilterInput = {
     eq?: Record<string, any>;
     notEq?: Record<string, any>;
     in?: Array<Record<string, any>>;
-    lessThan?: Record<string, any>;
-    greaterThan?: Record<string, any>;
-    lessThanOrEqual?: Record<string, any>;
-    greaterThanOrEqual?: Record<string, any>;
   };
 
   sequence?: {
@@ -4560,12 +4527,14 @@ export type UnionToIntersection<U> = (U extends any ? (k: U) => void : never) ex
 // undefined: hoisting a selection with `satisfies` widens the array to a
 // union whose object members grow synthetic `?: undefined` siblings, and
 // walking those as real selections would collapse the result to never.
+// They also drop `readonly` (`-readonly`): selections may be readonly
+// (`as const`), and the result keys would inherit it.
 // `FieldSelection[FieldIndex] extends infer Sel` re-binds the element to a
 // naked type parameter so widened (non-tuple) selections distribute over
 // their element union instead of falling through to never.
 export type InferUnionFieldValue<
   UnionSchema extends { __type: "Union"; __primitiveFields: any },
-  FieldSelection extends any[],
+  FieldSelection extends readonly any[],
 > = UnionToIntersection<
   {
     [FieldIndex in keyof FieldSelection]: FieldSelection[FieldIndex] extends infer Sel
@@ -4575,9 +4544,9 @@ export type InferUnionFieldValue<
           : never
         : Sel extends Record<string, any>
           ? {
-              [UnionKey in keyof Sel as Sel[UnionKey] extends undefined ? never : UnionKey]: UnionKey extends keyof UnionSchema
+              -readonly [UnionKey in keyof Sel as Sel[UnionKey] extends undefined ? never : UnionKey]: UnionKey extends keyof UnionSchema
                 ? NonNullable<UnionSchema[UnionKey]> extends { __array: true; __type: "TypedMap"; __primitiveFields: infer TypedMapFields }
-                  ? Sel[UnionKey] extends any[]
+                  ? Sel[UnionKey] extends readonly any[]
                     ? Array<
                         UnionToIntersection<
                           {
@@ -4591,7 +4560,7 @@ export type InferUnionFieldValue<
                       > | null
                     : never
                   : NonNullable<UnionSchema[UnionKey]> extends { __type: "TypedMap"; __primitiveFields: infer TypedMapFields }
-                    ? Sel[UnionKey] extends any[]
+                    ? Sel[UnionKey] extends readonly any[]
                       ? UnionToIntersection<
                           {
                             [FieldIdx in keyof Sel[UnionKey]]: Sel[UnionKey][FieldIdx] extends TypedMapFields
@@ -4639,7 +4608,7 @@ export type RelationshipQueryEnvelope<
   F extends boolean = true,
   S extends boolean = true,
 > = {
-  fields: UnifiedFieldSelection<Dest, F, S>[];
+  fields: readonly UnifiedFieldSelection<Dest, F, S>[];
 } & (F extends true
   ? Meta extends { __filterInput: infer FI }
     ? { filter?: FI }
@@ -4669,9 +4638,9 @@ export type ComplexFieldSelection<
     ? NonNullable<Resource> extends TypedSchema
       ? T[K] extends { __array: true }
         ?
-            | UnifiedFieldSelection<NonNullable<Resource>, F, S>[]
+            | readonly UnifiedFieldSelection<NonNullable<Resource>, F, S>[]
             | RelationshipQueryEnvelope<T[K], NonNullable<Resource>, F, S>
-        : UnifiedFieldSelection<NonNullable<Resource>, F, S>[]
+        : readonly UnifiedFieldSelection<NonNullable<Resource>, F, S>[]
       : never
     : T[K] extends {
           __type: "ComplexCalculation";
@@ -4681,34 +4650,34 @@ export type ComplexFieldSelection<
         ? NonNullable<ReturnType> extends TypedSchema
           ? {
               args: Args;
-              fields: UnifiedFieldSelection<NonNullable<ReturnType>, F, S>[];
+              fields: readonly UnifiedFieldSelection<NonNullable<ReturnType>, F, S>[];
             }
           : { args: Args }
         : NonNullable<ReturnType> extends TypedSchema
-          ? { fields: UnifiedFieldSelection<NonNullable<ReturnType>, F, S>[] }
+          ? { fields: readonly UnifiedFieldSelection<NonNullable<ReturnType>, F, S>[] }
           : never
       : T[K] extends { __type: "TypedMap" }
         ? NonNullable<T[K]> extends TypedSchema
-          ? UnifiedFieldSelection<NonNullable<T[K]>, F, S>[]
+          ? readonly UnifiedFieldSelection<NonNullable<T[K]>, F, S>[]
           : never
         : T[K] extends { __type: "Union"; __primitiveFields: infer PrimitiveFields }
           ? T[K] extends { __array: true }
-            ? (PrimitiveFields | {
+            ? readonly (PrimitiveFields | {
                 [UnionKey in keyof Omit<T[K], "__type" | "__primitiveFields" | "__array">]?: NonNullable<T[K][UnionKey]> extends { __type: "TypedMap"; __primitiveFields: any }
-                  ? NonNullable<T[K][UnionKey]>["__primitiveFields"][]
+                  ? readonly NonNullable<T[K][UnionKey]>["__primitiveFields"][]
                   : NonNullable<T[K][UnionKey]> extends TypedSchema
-                    ? UnifiedFieldSelection<NonNullable<T[K][UnionKey]>, F, S>[]
+                    ? readonly UnifiedFieldSelection<NonNullable<T[K][UnionKey]>, F, S>[]
                     : never;
               })[]
-            : (PrimitiveFields | {
+            : readonly (PrimitiveFields | {
                 [UnionKey in keyof Omit<T[K], "__type" | "__primitiveFields">]?: NonNullable<T[K][UnionKey]> extends { __type: "TypedMap"; __primitiveFields: any }
-                  ? NonNullable<T[K][UnionKey]>["__primitiveFields"][]
+                  ? readonly NonNullable<T[K][UnionKey]>["__primitiveFields"][]
                   : NonNullable<T[K][UnionKey]> extends TypedSchema
-                    ? UnifiedFieldSelection<NonNullable<T[K][UnionKey]>, F, S>[]
+                    ? readonly UnifiedFieldSelection<NonNullable<T[K][UnionKey]>, F, S>[]
                     : never;
               })[]
             : NonNullable<T[K]> extends TypedSchema
-              ? UnifiedFieldSelection<NonNullable<T[K]>, F, S>[]
+              ? readonly UnifiedFieldSelection<NonNullable<T[K]>, F, S>[]
               : never;
 };
 
@@ -4731,7 +4700,7 @@ export type InferTypedMapMemberValue<M, Selection> = M extends {
   __resource: infer Resource;
 }
   ? NonNullable<Resource> extends TypedSchema
-    ? Selection extends UnifiedFieldSelection<NonNullable<Resource>>[] | undefined
+    ? Selection extends readonly UnifiedFieldSelection<NonNullable<Resource>>[] | undefined
       ? M extends { __array: true }
         ? null extends Resource
           ? Array<InferResult<NonNullable<Resource>, Selection>> | null
@@ -4742,7 +4711,7 @@ export type InferTypedMapMemberValue<M, Selection> = M extends {
       : never
     : never
   : NonNullable<M> extends TypedSchema
-    ? Selection extends UnifiedFieldSelection<NonNullable<M>>[] | undefined
+    ? Selection extends readonly UnifiedFieldSelection<NonNullable<M>>[] | undefined
       ? null extends M
         ? InferResult<NonNullable<M>, Selection> | null
         : InferResult<NonNullable<M>, Selection>
@@ -4758,14 +4727,14 @@ export type InferFieldValue<
     : never
   : Field extends Record<string, any>
     ? {
-        [K in keyof Field as Field[K] extends undefined ? never : K]: K extends keyof T
+        -readonly [K in keyof Field as Field[K] extends undefined ? never : K]: K extends keyof T
           ? T[K] extends {
               __type: "Relationship";
               __resource: infer Resource;
             }
             ? NonNullable<Resource> extends TypedSchema
               ? Field[K] extends { fields: infer NestedFields }
-                ? NestedFields extends UnifiedFieldSelection<NonNullable<Resource>>[]
+                ? NestedFields extends readonly UnifiedFieldSelection<NonNullable<Resource>>[]
                   ? Field[K] extends { page: infer Page }
                     ? T[K] extends { __pagination: infer P extends string }
                       ? NestedPageResult<NonNullable<Resource>, NestedFields, P, Page>
@@ -4793,7 +4762,7 @@ export type InferFieldValue<
               : ReturnType
             : NonNullable<T[K]> extends { __type: "TypedMap"; __primitiveFields: infer TypedMapFields }
               ? NonNullable<T[K]> extends { __array: true }
-                ? Field[K] extends any[]
+                ? Field[K] extends readonly any[]
                   ? null extends T[K]
                     ? Array<
                         UnionToIntersection<
@@ -4805,7 +4774,7 @@ export type InferFieldValue<
                                   : never
                                 : E extends Record<string, any>
                                   ? {
-                                      [NestedKey in keyof E as E[NestedKey] extends undefined ? never : NestedKey]: NestedKey extends keyof NonNullable<T[K]>
+                                      -readonly [NestedKey in keyof E as E[NestedKey] extends undefined ? never : NestedKey]: NestedKey extends keyof NonNullable<T[K]>
                                           ? InferTypedMapMemberValue<NonNullable<T[K]>[NestedKey], E[NestedKey]>
                                         : never;
                                     }
@@ -4826,7 +4795,7 @@ export type InferFieldValue<
                                   : never
                                 : E extends Record<string, any>
                                   ? {
-                                      [NestedKey in keyof E as E[NestedKey] extends undefined ? never : NestedKey]: NestedKey extends keyof NonNullable<T[K]>
+                                      -readonly [NestedKey in keyof E as E[NestedKey] extends undefined ? never : NestedKey]: NestedKey extends keyof NonNullable<T[K]>
                                           ? InferTypedMapMemberValue<NonNullable<T[K]>[NestedKey], E[NestedKey]>
                                         : never;
                                     }
@@ -4838,7 +4807,7 @@ export type InferFieldValue<
                         >
                       >
                   : never
-                : Field[K] extends any[]
+                : Field[K] extends readonly any[]
                   ? null extends T[K]
                     ? UnionToIntersection<
                         {
@@ -4849,7 +4818,7 @@ export type InferFieldValue<
                                 : never
                               : E extends Record<string, any>
                                 ? {
-                                    [NestedKey in keyof E as E[NestedKey] extends undefined ? never : NestedKey]: NestedKey extends keyof NonNullable<T[K]>
+                                    -readonly [NestedKey in keyof E as E[NestedKey] extends undefined ? never : NestedKey]: NestedKey extends keyof NonNullable<T[K]>
                                         ? InferTypedMapMemberValue<NonNullable<T[K]>[NestedKey], E[NestedKey]>
                                       : never;
                                   }
@@ -4868,7 +4837,7 @@ export type InferFieldValue<
                                 : never
                               : E extends Record<string, any>
                                 ? {
-                                    [NestedKey in keyof E as E[NestedKey] extends undefined ? never : NestedKey]: NestedKey extends keyof NonNullable<T[K]>
+                                    -readonly [NestedKey in keyof E as E[NestedKey] extends undefined ? never : NestedKey]: NestedKey extends keyof NonNullable<T[K]>
                                         ? InferTypedMapMemberValue<NonNullable<T[K]>[NestedKey], E[NestedKey]>
                                       : never;
                                   }
@@ -4881,12 +4850,12 @@ export type InferFieldValue<
                   : never
               : T[K] extends { __type: "Union"; __primitiveFields: any }
                 ? T[K] extends { __array: true }
-                  ? Field[K] extends any[]
+                  ? Field[K] extends readonly any[]
                     ? null extends T[K]
                       ? Array<InferUnionFieldValue<T[K], Field[K]>> | null
                       : Array<InferUnionFieldValue<T[K], Field[K]>>
                     : never
-                  : Field[K] extends any[]
+                  : Field[K] extends readonly any[]
                     ? null extends T[K]
                       ? InferUnionFieldValue<T[K], Field[K]> | null
                       : InferUnionFieldValue<T[K], Field[K]>
@@ -4902,12 +4871,12 @@ export type InferFieldValue<
 
 export type InferResult<
   T extends TypedSchema,
-  SelectedFields extends UnifiedFieldSelection<T>[] | undefined,
+  SelectedFields extends readonly UnifiedFieldSelection<T>[] | undefined,
 > = SelectedFields extends undefined
   ? {}
-  : SelectedFields extends []
+  : SelectedFields extends readonly never[]
   ? {}
-  : SelectedFields extends UnifiedFieldSelection<T>[]
+  : SelectedFields extends readonly UnifiedFieldSelection<T>[]
   ? UnionToIntersection<
       {
         [K in keyof SelectedFields]: InferFieldValue<T, SelectedFields[K]>;
@@ -4926,8 +4895,9 @@ export type HasPaginationParams<Page> =
   false;
 
 // Infer which pagination type is being used from the page config.
-// A limit-only page resolves to keyset — when an action supports both
-// strategies, Ash paginates limit-only requests with keyset.
+// A limit-only page resolves to `config :ash, :default_page_type`, read at
+// codegen — when an action supports both strategies, Ash paginates
+// limit-only requests with that page type.
 export type InferPaginationType<Page> =
   Page extends { offset: any } ? "offset" :
   Page extends { after: any } | { before: any } ? "keyset" :
@@ -4968,7 +4938,7 @@ export type ConditionalPaginatedResultMixed<
 // Nested relationship pagination results — shaped identically to the
 // top-level page payloads, but generic over the destination schema.
 export type NestedOffsetPageResult<R extends TypedSchema, Fields> = {
-  results: Fields extends UnifiedFieldSelection<R>[] ? Array<InferResult<R, Fields>> : never;
+  results: Fields extends readonly UnifiedFieldSelection<R>[] ? Array<InferResult<R, Fields>> : never;
   hasMore: boolean;
   limit: number;
   offset: number;
@@ -4977,7 +4947,7 @@ export type NestedOffsetPageResult<R extends TypedSchema, Fields> = {
 };
 
 export type NestedKeysetPageResult<R extends TypedSchema, Fields> = {
-  results: Fields extends UnifiedFieldSelection<R>[] ? Array<InferResult<R, Fields>> : never;
+  results: Fields extends readonly UnifiedFieldSelection<R>[] ? Array<InferResult<R, Fields>> : never;
   hasMore: boolean;
   limit: number;
   after: string | null;
@@ -5015,7 +4985,7 @@ export type ErrorData<T extends (...args: any[]) => Promise<any>> = Extract<
 /**
  * Represents an error from an unsuccessful RPC call.
  *
- * This type matches the error structure defined in the AshTypescript.Rpc.Error protocol.
+ * This type matches the error structure defined in the AshRpc.Error protocol.
  *
  * @example
  * const error: AshRpcError = {
@@ -5026,6 +4996,17 @@ export type ErrorData<T extends (...args: any[]) => Promise<any>> = Extract<
  *   fields: ["email"],
  *   path: ["user", "email"],
  *   details: { suggestion: "Provide a valid email address" }
+ * }
+ *
+ * @example
+ * // An error on the second item of an array input: indexes are numbers
+ * const error: AshRpcError = {
+ *   type: "invalid_attribute",
+ *   message: "must be less than or equal to %{max}",
+ *   shortMessage: "Invalid attribute",
+ *   vars: { field: "priorityScore", max: 100 },
+ *   fields: ["priorityScore"],
+ *   path: ["metadataHistory", 1]
  * }
  *
  * @example
@@ -5051,8 +5032,8 @@ export type AshRpcError = {
   vars: Record<string, any>;
   /** List of affected field names (for field-level errors) */
   fields: string[];
-  /** Path to the error location in the data structure */
-  path: string[];
+  /** Path to the error location in the data structure (array indexes are numbers) */
+  path: Array<string | number>;
   /** Optional map with extra details (e.g., suggestions, hints) */
   details?: Record<string, any>;
   /**

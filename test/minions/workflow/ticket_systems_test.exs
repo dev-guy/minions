@@ -99,7 +99,7 @@ defmodule Minions.Workflow.TicketSystemsTest do
   defp rpc(user, action, params) do
     conn = Phoenix.ConnTest.build_conn() |> Ash.PlugHelpers.set_actor(user)
 
-    AshTypescript.Rpc.run_action(:minions, conn, Map.put(params, "action", action))
+    AshRpc.run_action(AshTypescript.RpcProfile, conn, Map.put(params, "action", action))
     |> Jason.encode!()
     |> Jason.decode!()
   end

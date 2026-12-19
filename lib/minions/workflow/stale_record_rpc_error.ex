@@ -1,5 +1,5 @@
 # An optimistic-lock conflict: someone else saved the record first.
-defimpl AshTypescript.Rpc.Error, for: Ash.Error.Changes.StaleRecord do
+defimpl AshRpc.Error, for: Ash.Error.Changes.StaleRecord do
   @message "Someone else changed this since you loaded it. Reload and try again."
 
   def to_error(error) do

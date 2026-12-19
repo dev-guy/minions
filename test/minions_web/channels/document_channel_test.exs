@@ -30,7 +30,7 @@ defmodule MinionsWeb.DocumentChannelTest do
     conn = Phoenix.ConnTest.build_conn() |> Ash.PlugHelpers.set_actor(user)
 
     %{"success" => true, "data" => token} =
-      AshTypescript.Rpc.run_action(:minions, conn, %{"action" => "document_live_token"})
+      AshRpc.run_action(AshTypescript.RpcProfile, conn, %{"action" => "document_live_token"})
 
     token
   end
@@ -118,7 +118,7 @@ defmodule MinionsWeb.DocumentChannelTest do
 
   test "no token without a signed-in user" do
     assert %{"success" => false} =
-             AshTypescript.Rpc.run_action(:minions, Phoenix.ConnTest.build_conn(), %{
+             AshRpc.run_action(AshTypescript.RpcProfile, Phoenix.ConnTest.build_conn(), %{
                "action" => "document_live_token"
              })
   end

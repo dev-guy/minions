@@ -3,7 +3,7 @@ defmodule Minions.Workflow.Error do
   def message(error), do: error.detail
 end
 
-defimpl AshTypescript.Rpc.Error, for: Minions.Workflow.Error do
+defimpl AshRpc.Error, for: Minions.Workflow.Error do
   def to_error(error) do
     %{
       type: error.code,
