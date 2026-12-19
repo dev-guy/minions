@@ -23,7 +23,7 @@ defmodule MinionsWeb.CSRFProtection do
   end
 
   defp auth_path?(["auth" | _]), do: true
-  defp auth_path?(["sign-out"]), do: true
+  defp auth_path?([path]) when path in ["sign-out", "logout"], do: true
   defp auth_path?(_), do: false
 
   defp restart_sign_in(conn) do
