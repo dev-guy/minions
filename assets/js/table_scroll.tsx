@@ -2,6 +2,9 @@ import React, { useLayoutEffect, useRef } from "react";
 import type { TableWindow } from "./infinite_table";
 import { TableRange, TableWindowScroll } from "./table_window";
 
+// How many tables that scroll with the page are mounted.
+let pageTables = 0;
+
 export function TableScroll({
   children,
   table,
@@ -43,7 +46,15 @@ export function TableScroll({
       if (element.style.getPropertyValue("--table-header-offset") !== offset) {
         element.style.setProperty("--table-header-offset", offset);
       }
+      // The page's scrollbar starts below the column names where they stick.
+      const scrollTop = `${Math.round(stickyBottom + headerHeight)}px`;
+      if (root.style.getPropertyValue("--page-scroll-top") !== scrollTop) {
+        root.style.setProperty("--page-scroll-top", scrollTop);
+      }
     };
+    const root = document.documentElement;
+    root.classList.add("page-table-scroll");
+    pageTables += 1;
     const observer = new ResizeObserver(resize);
     observer.observe(element);
     const header = element.querySelector("thead");
@@ -57,6 +68,11 @@ export function TableScroll({
     window.addEventListener("resize", resize);
     window.addEventListener("scroll", resize, true);
     return () => {
+      pageTables -= 1;
+      if (!pageTables) {
+        root.classList.remove("page-table-scroll");
+        root.style.removeProperty("--page-scroll-top");
+      }
       observer.disconnect();
       window.removeEventListener("resize", resize);
       window.removeEventListener("scroll", resize, true);

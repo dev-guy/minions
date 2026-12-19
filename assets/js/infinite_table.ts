@@ -191,8 +191,58 @@ export function useInfiniteTable<
     cache.setQueryData(key, { pages: [page], pageParams: [offset] });
   }
 
+  // Replaces the window with the first or the last page, for a scrollbar
+  // dragged to an end: paging there one page at a time would take ages.
+  const jumping = useRef<AbortController | undefined>(undefined);
+  useEffect(() => () => jumping.current?.abort(), [identity]);
+  async function jump(direction: EdgeDirection) {
+    const more =
+      direction === "previous" ? query.hasPreviousPage : query.hasNextPage;
+    if (!enabled || !more) return;
+    jumping.current?.abort();
+    const controller = new AbortController();
+    jumping.current = controller;
+    const { signal } = controller;
+    const lastOffset = (count: number) =>
+      Math.max(0, Math.ceil(count / TABLE_PAGE_SIZE) - 1) * TABLE_PAGE_SIZE;
+    try {
+      if (direction === "previous") {
+        await seed(0, signal);
+        return;
+      }
+      const count = pages.at(-1)?.count;
+      if (count == null) {
+        // Without a count the last page can only be found by paging to it.
+        let result = await query.fetchNextPage({ cancelRefetch: false });
+        while (result.hasNextPage && !result.isError) {
+          signal.throwIfAborted();
+          result = await query.fetchNextPage({ cancelRefetch: false });
+        }
+        return;
+      }
+      await cache.cancelQueries({ queryKey: key, exact: true });
+      let offset = lastOffset(count);
+      let page = await loadPage(offset, signal);
+      // Rows deleted since the count can leave that offset past the end.
+      while (offset > 0 && page.results.length === 0) {
+        signal.throwIfAborted();
+        offset =
+          page.count == null
+            ? offset - TABLE_PAGE_SIZE
+            : Math.min(offset - TABLE_PAGE_SIZE, lastOffset(page.count));
+        page = await loadPage(offset, signal, page.snapshot);
+      }
+      signal.throwIfAborted();
+      cache.setQueryData(key, { pages: [page], pageParams: [offset] });
+    } catch (error) {
+      if (!signal.aborted)
+        console.error("Could not jump to the end of the table.", error);
+    }
+  }
+
   return {
     ...query,
+    jump,
     isFetchPreviousPageError: !expired && query.isFetchPreviousPageError,
     isFetchNextPageError: !expired && query.isFetchNextPageError,
     seed,
@@ -222,4 +272,5 @@ export type TableWindow = Pick<
   | "isFetchPreviousPageError"
   | "isFetchNextPageError"
   | "load"
+  | "jump"
 >;

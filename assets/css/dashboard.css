@@ -8079,8 +8079,14 @@ dialog.agent-inbox-dialog p.agent-inbox-item-meta {
   max-height: max(11rem, calc((100dvh - 400px) * 0.8));
   margin-inline: -6px;
   padding: 2px 6px 6px;
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-gutter: stable;
+}
+/* The rows fit the dialog's width; only a hidden tooltip could widen it, and
+   that must not make it scroll sideways. */
+dialog.agent-inbox-dialog {
+  overflow-x: hidden;
 }
 .agent-inbox-section h3.agent-inbox-sticky-title {
   position: sticky;
@@ -8109,6 +8115,39 @@ dialog button.agent-inbox-title-button:hover {
   background: none;
   color: #264f80;
 }
+.agent-inbox-title-button,
+dialog button.agent-inbox-title-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+/* A small round button beside the heading shows it can be clicked, and which
+   way a click scrolls. */
+.agent-inbox-title-arrow {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid #c9dcf1;
+  border-radius: 999px;
+  background: #fff;
+  color: #5b6f86;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s,
+    transform 0.15s;
+}
+.agent-inbox-title-button:hover .agent-inbox-title-arrow {
+  border-color: #9fc0e6;
+  background: #e6f0fb;
+  color: #264f80;
+  transform: translateY(-1px);
+}
+.agent-inbox-title-button:focus-visible .agent-inbox-title-arrow {
+  outline: 2px solid #264f80;
+  outline-offset: 2px;
+}
 .agent-inbox-flow > .table-edge,
 .agent-inbox-window > .table-edge {
   display: flex;
@@ -8125,6 +8164,39 @@ dialog.agent-inbox-dialog .agent-inbox-history p.table-window-range {
   margin: 0 -28px;
   padding: 8px 28px 10px;
   background: #f2f7fd;
+}
+/* The ? opens this: prose with a list, so it reads like the guide. The guide
+   link is a secondary action, so it sits on the left. */
+dialog.agent-inbox-help-dialog {
+  width: min(560px, calc(100vw - 40px));
+}
+dialog.agent-inbox-help-dialog h2 {
+  margin: 0 0 10px;
+}
+dialog.agent-inbox-help-dialog h3 {
+  margin: 18px 0 6px;
+  font-size: 15px;
+}
+dialog.agent-inbox-help-dialog p,
+dialog.agent-inbox-help-dialog li {
+  font-size: 14px;
+  line-height: 1.5;
+}
+dialog.agent-inbox-help-dialog p {
+  margin: 0 0 8px;
+}
+dialog.agent-inbox-help-dialog ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+}
+dialog.agent-inbox-help-dialog code {
+  overflow-wrap: anywhere;
+}
+.agent-inbox-help-guide {
+  margin-right: auto;
 }
 /* Read state as a chip: Unread stands out in amber, Read is quiet green, and
    history states recede in grey. The chips are buttons, so these selectors
@@ -9197,6 +9269,64 @@ dialog .number-stepper .number-stepper-button:disabled {
 
 .table-window {
   overflow-anchor: none;
+}
+
+/* A page showing a table that scrolls with it: the page's scrollbar starts
+   below the table's sticky column names (TableScroll sets the offset), not
+   beside the top bar. As below, Chrome needs scrollbar-color off for that, so
+   it comes back on for the page's other scrollers. */
+html.page-table-scroll {
+  scrollbar-color: auto;
+}
+html.page-table-scroll body {
+  scrollbar-color: color-mix(in oklch, currentColor 35%, #0000) #0000;
+}
+html.page-table-scroll::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+html.page-table-scroll::-webkit-scrollbar-track {
+  margin-top: var(--page-scroll-top, 0px);
+  background: #dfe8f3;
+}
+html.page-table-scroll::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: #7f9bbd padding-box;
+}
+html.page-table-scroll::-webkit-scrollbar-thumb:hover {
+  background: #56769c padding-box;
+}
+
+/* A table that scrolls in its own box: its scrollbar starts below the sticky
+   column names instead of running up beside them. Browsers only shorten a
+   styled scrollbar's track, so these restyle it (Chrome, Edge and Safari;
+   Firefox keeps its own, full height). Chrome ignores these while a
+   scrollbar-color, here inherited from the page, applies. */
+.table-window-local {
+  scrollbar-color: auto;
+  /* Fills the gutter beside the column names with their color. */
+  background: linear-gradient(
+      #eaf3ff var(--table-head-height, 0px),
+      transparent 0
+    )
+    no-repeat;
+}
+.table-window-local::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.table-window-local::-webkit-scrollbar-track {
+  margin-top: var(--table-head-height, 0px);
+  background: #dfe8f3;
+}
+.table-window-local::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: #7f9bbd padding-box;
+}
+.table-window-local::-webkit-scrollbar-thumb:hover {
+  background: #56769c padding-box;
 }
 
 .app-shell .table-edge td {

@@ -889,6 +889,25 @@ item also stores the last 25 lines of the terminal as minions reads it, which
 holds whatever the agent printed there, secrets included. Only you can see your
 items.
 
+### Where alerts are set up
+
+Each harness reports to the inbox through hooks. There's nothing to set up in
+the inbox itself; the **?** next to its title summarizes this section.
+
+- **Claude Code and Codex:** minions adds the hooks to each session it starts,
+  so there's nothing to configure. Codex runs only hooks you've approved: the
+  first time, type `/hooks` in the session and trust the three
+  `minions-agent-hook` entries (see [Approving the hooks](#approving-the-hooks)).
+  If Codex alerts stop, check `/hooks` first. Sessions started before alerts
+  worked need a restart.
+- **Antigravity:** it reads hooks only from its own configuration, so choose
+  **Connect to the inbox** on its row in **Settings → Harnesses**. That adds a
+  `minions-inbox` entry to `~/.gemini/config/hooks.json`. If that file was
+  edited and alerts stopped, disconnect and connect again.
+- **Every harness:** alerts are on unless `MINIONS_AGENT_NOTIFICATIONS` is
+  exactly `false`. The line under the inbox's title shows whether events are
+  arriving, and why not when they aren't.
+
 ### Turning it on
 
 The inbox is on by default, with `mix phx.server` and in a production build.

@@ -98,6 +98,12 @@ export class TableWindowScroll extends React.Component<
   frame = 0;
   position = 0;
   autoArmed = false;
+  // A scrollbar drag that touches the very top or bottom of the scroll root
+  // jumps to the first or last page at once.
+  manualAt = -Infinity;
+  programmatic = false;
+  jumped: EdgeDirection | undefined;
+  headResize?: ResizeObserver;
 
   get parent() {
     const { scrollParent } = this.props;
@@ -160,7 +166,7 @@ export class TableWindowScroll extends React.Component<
 
   maybeLoad = () => {
     const { table } = this.props;
-    if (table.isFetching || !table.start) return;
+    if (this.jumped || table.isFetching || !table.start) return;
     if (table.pages.length >= TABLE_MAX_PAGES && !this.autoArmed) return;
     const edge =
       this.direction ??
@@ -176,10 +182,84 @@ export class TableWindowScroll extends React.Component<
     void table.load(edge);
   };
 
+  // Which end of the scroll root the view is at, if any.
+  get rootEdge(): EdgeDirection | undefined {
+    const root = this.scrollRoot;
+    const top = this.scrollPosition;
+    const height =
+      root === window ? window.innerHeight : (root as HTMLElement).clientHeight;
+    const total =
+      root === window
+        ? document.documentElement.scrollHeight
+        : (root as HTMLElement).scrollHeight;
+    if (total - height < 1) return undefined;
+    if (top <= 0) return "previous";
+    if (top + height >= total - 1) return "next";
+    return undefined;
+  }
+
+  // Wheel, touch and paging keys scroll a page at a time, as before; Home and
+  // End jump like a dragged scrollbar. Scrolls they set off can run on (smooth
+  // and momentum scrolling), so they count for a moment after the input.
+  onManual = (event: Event) => {
+    if (
+      event instanceof KeyboardEvent &&
+      (event.key === "Home" || event.key === "End")
+    )
+      return;
+    this.manualAt = performance.now() + 500;
+  };
+
+  // A press on the scroll root itself is on its scrollbar. Any other press
+  // (a button that scrolls smoothly, a text selection) is not a drag.
+  onPointerDown = (event: PointerEvent) => {
+    const root = this.scrollRoot;
+    const bar =
+      root === window
+        ? event.target === document.documentElement
+        : event.target === root;
+    if (!bar) this.manualAt = performance.now() + 1000;
+  };
+
+  // Jumps when a drag reaches an end with more pages beyond it. True while a
+  // jump is under way, so the page-at-a-time load stays out of its way.
+  jumpAtEdge() {
+    if (this.jumped) return true;
+    if (performance.now() < this.manualAt) return false;
+    const edge = this.rootEdge;
+    const { table } = this.props;
+    if (
+      !edge ||
+      (edge === "previous" ? !table.hasPreviousPage : !table.hasNextPage)
+    )
+      return false;
+    const bounds = this.element.current!.getBoundingClientRect();
+    const root = this.scrollRoot;
+    const viewport =
+      root === window
+        ? { top: 0, bottom: window.innerHeight }
+        : (root as HTMLElement).getBoundingClientRect();
+    if (bounds.bottom <= viewport.top || bounds.top >= viewport.bottom)
+      return false;
+    this.jumped = edge;
+    void table.jump(edge).finally(() =>
+      // A jump that failed or changed nothing must not hold off loading.
+      requestAnimationFrame(() => {
+        if (this.jumped === edge) this.jumped = undefined;
+      }),
+    );
+    return true;
+  }
+
   onScroll = () => {
     const next = this.scrollPosition;
     const delta = next - this.position;
     this.position = next;
+    if (this.programmatic) {
+      this.programmatic = false;
+    } else if (this.jumpAtEdge()) {
+      return;
+    }
     if (Math.abs(delta) < 1) return;
     this.direction = delta > 0 ? "next" : "previous";
     this.autoArmed = true;
@@ -191,7 +271,32 @@ export class TableWindowScroll extends React.Component<
     this.scrollRoot.addEventListener("scroll", this.onScroll, {
       passive: true,
     });
+    for (const type of ["wheel", "touchmove", "keydown"])
+      window.addEventListener(type, this.onManual, {
+        capture: true,
+        passive: true,
+      });
+    window.addEventListener("pointerdown", this.onPointerDown, true);
     this.observeEdges();
+    if (this.props.localScroll) this.measureHead();
+  }
+
+  // A table that scrolls in its own box starts its scrollbar below the column
+  // names, which stick over the rows (see .table-window-local in the CSS).
+  measureHead() {
+    const element = this.element.current!;
+    const update = () => {
+      const head = element.querySelector("thead");
+      element.style.setProperty(
+        "--table-head-height",
+        `${head?.getBoundingClientRect().height ?? 0}px`,
+      );
+    };
+    this.headResize = new ResizeObserver(update);
+    this.headResize.observe(element);
+    const head = element.querySelector("thead");
+    if (head) this.headResize.observe(head);
+    update();
   }
 
   observeEdges() {
@@ -220,6 +325,10 @@ export class TableWindowScroll extends React.Component<
 
   componentWillUnmount() {
     this.scrollRoot.removeEventListener("scroll", this.onScroll);
+    for (const type of ["wheel", "touchmove", "keydown"])
+      window.removeEventListener(type, this.onManual, true);
+    window.removeEventListener("pointerdown", this.onPointerDown, true);
+    this.headResize?.disconnect();
     this.observer?.disconnect();
     cancelAnimationFrame(this.frame);
   }
@@ -278,9 +387,32 @@ export class TableWindowScroll extends React.Component<
   ) {
     const { table, layout } = this.props;
     if (previous.table.identity !== table.identity) {
+      this.jumped = undefined;
       this.direction = undefined;
       this.autoArmed = false;
       if (this.props.localScroll) this.element.current!.scrollTop = 0;
+      this.position = this.scrollPosition;
+    } else if (
+      this.jumped &&
+      previous.table.data !== table.data &&
+      table.pages.length === 1 &&
+      (this.jumped === "previous" ? !table.hasPreviousPage : !table.hasNextPage)
+    ) {
+      // Show the first page from its top, or the last page down to its end.
+      const edge = this.jumped;
+      this.jumped = undefined;
+      this.direction = undefined;
+      this.autoArmed = false;
+      const root = this.scrollRoot;
+      const end =
+        root === window
+          ? document.documentElement.scrollHeight
+          : (root as HTMLElement).scrollHeight;
+      this.programmatic = true;
+      root.scrollTo({
+        top: edge === "previous" ? 0 : end,
+        behavior: "instant",
+      });
       this.position = this.scrollPosition;
     } else if (snapshot) {
       const rows = this.rows;
@@ -293,6 +425,7 @@ export class TableWindowScroll extends React.Component<
       if (row) {
         const delta =
           row.getBoundingClientRect().top - this.top - (snapshot.offset ?? 0);
+        if (Math.abs(delta) >= 1) this.programmatic = true;
         this.scrollRoot.scrollBy({ top: delta, behavior: "instant" });
         this.position = this.scrollPosition;
       }
@@ -322,7 +455,15 @@ export class TableWindowScroll extends React.Component<
 
   render() {
     return (
-      <div ref={this.element} className={this.props.className}>
+      <div
+        ref={this.element}
+        className={[
+          this.props.className,
+          this.props.localScroll && "table-window-local",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      >
         {this.props.children}
       </div>
     );
