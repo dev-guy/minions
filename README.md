@@ -40,7 +40,7 @@ tmux -V
 | `SHELL` | You should already have this |
 | `REBUILD_ERLEXEC` | Optional. Defaults to `1` (build from source). Set to `0` or an empty value to allow a precompiled helper |
 | `PGUSER`, `PGPASSWORD` | Optional. Overrides the credentials in `config/database.secret.exs` |
-| `PORT` | Optional. Server port, default `4000` |
+| `PORT` | Optional. Server port, default `4107` |
 | `SECRET_KEY_BASE` | Optional. Read from `.local/secret_key_base` if not set. Signs browser sessions |
 | `TOKEN_SIGNING_SECRET` | Optional. Read from `.local/token_signing_secret` if not set. Signs sign-in tokens |
 | `MINIONS_AGENT_NOTIFICATIONS` | Optional. Set to `false` to turn the [inbox](docs/user-guide.md#inbox) off for sessions started afterwards; any other value, or none, leaves it on |
@@ -106,7 +106,7 @@ value. A downloaded helper may be incompatible with the locked version.
    once, when it creates the account. Rerunning the seed leaves the existing
    password in place.
 
-5. Open [localhost:4000](http://localhost:4000) and sign in as `admin` with
+5. Open [localhost:4107](http://localhost:4107) and sign in as `admin` with
    the generated password.
 
 If the browser terminal disconnects and `:exec` logs
@@ -130,7 +130,7 @@ workspace for ticket links, set in **Settings → Tickets**.
 
 ## Optional: use HTTPS
 
-minions serves plain HTTP at `http://localhost:4000` by default. Browsers
+minions serves plain HTTP at `http://localhost:4107` by default. Browsers
 already treat `localhost` as secure, so HTTPS is optional. To use it, make a
 certificate your browsers trust with
 [mkcert](https://github.com/FiloSottile/mkcert):
@@ -149,7 +149,7 @@ On Linux, Chrome and Firefox both keep their trusted roots in NSS, so install
 `mkcert -install`. Homebrew on Linux also works with the `brew` line.
 
 Restart the server. While both files exist in `.local/tls/`, minions serves
-HTTPS only, at `https://localhost:4000`, and plain HTTP gets no answer. Delete
+HTTPS only, at `https://localhost:4107`, and plain HTTP gets no answer. Delete
 them and restart to go back to HTTP.
 
 Before switching, know that:
@@ -171,13 +171,13 @@ Before switching, know that:
 
 [Tidewave](https://tidewave.ai) serves its MCP endpoint from the minions
 server at `/tidewave/mcp`, so once minions serves HTTPS, an agent pointed at
-`http://localhost:4000/tidewave/mcp` can no longer reach it. For Claude Code:
+`http://localhost:4107/tidewave/mcp` can no longer reach it. For Claude Code:
 
 1. Point the MCP server at the HTTPS address:
 
    ```sh
    claude mcp remove tidewave -s local
-   claude mcp add --transport http -s local tidewave https://localhost:4000/tidewave/mcp
+   claude mcp add --transport http -s local tidewave https://localhost:4107/tidewave/mcp
    ```
 
 2. Make Claude Code trust mkcert's root. Add this to your shell profile
@@ -202,7 +202,7 @@ Don't use `NODE_TLS_REJECT_UNAUTHORIZED=0` instead: it turns off certificate
 checking for every connection Claude Code makes, not just this one.
 
 To go back to HTTP, delete the certificate files and point the MCP server at
-`http://localhost:4000/tidewave/mcp` again.
+`http://localhost:4107/tidewave/mcp` again.
 
 ## Development
 

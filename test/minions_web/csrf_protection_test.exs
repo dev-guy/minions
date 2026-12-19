@@ -16,8 +16,9 @@ defmodule MinionsWeb.CSRFProtectionTest do
   end
 
   test "a stale token on sign-out sends the browser back to the sign-in page" do
-    assert "/sign-out" |> stale_token_post(%{"_method" => "delete"}) |> redirected_to() ==
-             "/sign-in"
+    for path <- ["/sign-out", "/logout"] do
+      assert path |> stale_token_post(%{"_method" => "delete"}) |> redirected_to() == "/sign-in"
+    end
   end
 
   test "a stale token elsewhere still raises" do

@@ -87,6 +87,10 @@ defmodule MinionsWeb.Router do
     sign_out_route AuthController, "/sign-out",
       overrides: [MinionsWeb.AuthOverrides, AshAuthentication.Phoenix.Overrides.Default]
 
+    sign_out_route AuthController, "/logout",
+      as: :logout,
+      overrides: [MinionsWeb.AuthOverrides, AshAuthentication.Phoenix.Overrides.Default]
+
     sign_in_route auth_routes_prefix: "/auth",
                   live_view: MinionsWeb.SignInLive,
                   on_mount: [{MinionsWeb.LiveUserAuth, :live_no_user}],

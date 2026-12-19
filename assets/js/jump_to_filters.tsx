@@ -42,7 +42,8 @@ export function JumpToFilters({
         : 0;
       const header = topbarBottom(anchor) + gap;
       const rect = panel.getBoundingClientRect();
-      const clipped = rect.top < header && rect.bottom > header + 60;
+      const clipped =
+        window.scrollY > 0 && rect.top < header && rect.bottom > header + 60;
       setPlacement((current) => {
         if (!clipped) return null;
         const next = { top: header + 8, left: rect.left, width: rect.width };

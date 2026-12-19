@@ -20,7 +20,7 @@ if System.get_env("PHX_SERVER") do
   config :minions, MinionsWeb.Endpoint, server: true
 end
 
-port = String.to_integer(System.get_env("PORT", "4000"))
+port = String.to_integer(System.get_env("PORT", "4107"))
 
 if config_env() != :dev do
   config :minions, MinionsWeb.Endpoint, http: [port: port]

@@ -2537,6 +2537,9 @@ label.reservation-work-item-option {
   min-width: 190px;
   max-width: 250px;
 }
+.app-shell #pull-requests-empty {
+  margin-inline: 24px;
+}
 /* The PR number column fits its link instead of the generic 35% first column. */
 .app-shell #pull-requests-table td:first-child {
   width: 1%;

@@ -45,6 +45,21 @@ defmodule Minions.RegistrationTest do
     assert post(recycle(response), "/rpc/run", %{action: "user_session"}).status == 401
   end
 
+  test "logout confirms before ending the session", %{admin: admin} do
+    page = get(session_conn(admin), "/logout")
+    html = page |> html_response(200) |> LazyHTML.from_document()
+
+    selector = "form[action='/logout'] input[name='_method'][value='delete']"
+    assert Enum.count(LazyHTML.query(html, selector)) == 1
+
+    session = post(recycle(page), "/rpc/run", %{action: "user_session"})
+    assert %{"success" => true} = json_response(session, 200)
+
+    signed_out = post(recycle(session), "/logout", %{"_method" => "delete"})
+    assert redirected_to(signed_out) == "/sign-in"
+    assert post(recycle(session), "/rpc/run", %{action: "user_session"}).status == 401
+  end
+
   test "password form signs in through HTTP without registration or email links", %{admin: admin} do
     assert {:ok, _} = create_user(admin, "web-user")
     page = get(build_conn(), "/sign-in") |> html_response(200) |> LazyHTML.from_document()

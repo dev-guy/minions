@@ -263,7 +263,7 @@ what it's running.
    mix phx.server
    ```
 
-   1. Open [localhost:4000](http://localhost:4000) and sign in with username
+   1. Open [localhost:4107](http://localhost:4107) and sign in with username
       `admin` and the password from step 4.
    2. Open the account menu → **Manage users**.
    3. Add an account for yourself: a username, first and last name, an optional
@@ -338,7 +338,7 @@ user connects with a click:
 
 1. In Linear, open **Settings → API → OAuth applications** and create an
    application.
-2. Set its callback URL to `http://localhost:4000/integrations/linear/callback`.
+2. Set its callback URL to `http://localhost:4107/integrations/linear/callback`.
    If you run minions on another port or scheme, change the URL to match; **OAuth app settings**
    in minions shows the exact URL.
 3. In minions, choose **Settings → Tickets → OAuth app settings** and enter the
