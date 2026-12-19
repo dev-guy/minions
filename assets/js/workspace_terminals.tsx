@@ -444,7 +444,9 @@ export function WorkspaceTerminals({
                               ? "Add a ticket to this checkout's work item"
                               : "Reserve this checkout for a ticket"
                           }
-                          tooltip="Add ticket"
+                          tooltip={
+                            workItemId ? "Add another ticket" : "Reserve"
+                          }
                           disabled={busy}
                           onClick={() => setAddingTicket(true)}
                         />
