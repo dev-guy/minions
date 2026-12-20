@@ -46,6 +46,9 @@ export function TableEdge({
       type="button"
       className="secondary small table-edge-button"
       data-table-edge={direction}
+      data-state={
+        fetching ? "loading" : failed ? "failed" : more ? "more" : "end"
+      }
       aria-disabled={!more || table.isFetching}
       aria-busy={fetching}
       onClick={() => void table.load(direction)}
@@ -63,7 +66,9 @@ export function TableEdge({
   );
   return columns ? (
     <tr className="table-edge">
-      <td colSpan={columns}>{content}</td>
+      <td colSpan={columns}>
+        <div className="table-edge-center">{content}</div>
+      </td>
     </tr>
   ) : (
     <div className="table-edge">{content}</div>
@@ -278,26 +283,35 @@ export class TableWindowScroll extends React.Component<
       });
     window.addEventListener("pointerdown", this.onPointerDown, true);
     this.observeEdges();
-    if (this.props.localScroll) this.measureHead();
+    if (this.props.localScroll) {
+      this.headResize = new ResizeObserver(this.measureHead);
+      this.headResize.observe(this.element.current!);
+      const head = this.element.current!.querySelector("thead");
+      if (head) this.headResize.observe(head);
+      this.measureHead();
+    }
   }
 
   // A table that scrolls in its own box starts its scrollbar below the column
-  // names, which stick over the rows (see .table-window-local in the CSS).
-  measureHead() {
-    const element = this.element.current!;
-    const update = () => {
-      const head = element.querySelector("thead");
-      element.style.setProperty(
-        "--table-head-height",
-        `${head?.getBoundingClientRect().height ?? 0}px`,
-      );
-    };
-    this.headResize = new ResizeObserver(update);
-    this.headResize.observe(element);
+  // names, which stick over the rows, or, without any, at the top of the first
+  // row, below the Start of results chip (see .table-window-local in the CSS).
+  measureHead = () => {
+    const element = this.element.current;
+    if (!element) return;
     const head = element.querySelector("thead");
-    if (head) this.headResize.observe(head);
-    update();
-  }
+    const row = element.querySelector<HTMLElement>("[data-table-row]");
+    const top = head
+      ? head.getBoundingClientRect().height
+      : row
+        ? row.getBoundingClientRect().top -
+          element.getBoundingClientRect().top -
+          element.clientTop +
+          element.scrollTop
+        : 0;
+    const value = `${Math.max(0, Math.round(top))}px`;
+    if (element.style.getPropertyValue("--table-head-height") !== value)
+      element.style.setProperty("--table-head-height", value);
+  };
 
   observeEdges() {
     this.observer?.disconnect();
@@ -445,9 +459,10 @@ export class TableWindowScroll extends React.Component<
       previous.table.data !== table.data ||
       previous.layout !== layout ||
       previous.table.identity !== table.identity
-    )
+    ) {
       this.observeEdges();
-    else if (previous.table.isFetching && !table.isFetching) {
+      if (this.props.localScroll) this.measureHead();
+    } else if (previous.table.isFetching && !table.isFetching) {
       cancelAnimationFrame(this.frame);
       this.frame = requestAnimationFrame(this.maybeLoad);
     }
