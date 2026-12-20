@@ -46,6 +46,11 @@ export function TableScroll({
       if (element.style.getPropertyValue("--table-header-offset") !== offset) {
         element.style.setProperty("--table-header-offset", offset);
       }
+      // Row-wide controls, like the edge chips, center in the visible width.
+      const width = `${element.clientWidth}px`;
+      if (element.style.getPropertyValue("--table-scroll-width") !== width) {
+        element.style.setProperty("--table-scroll-width", width);
+      }
       // The page's scrollbar starts below the column names where they stick.
       const scrollTop = `${Math.round(stickyBottom + headerHeight)}px`;
       if (root.style.getPropertyValue("--page-scroll-top") !== scrollTop) {

@@ -8084,9 +8084,28 @@ dialog.agent-inbox-dialog p.agent-inbox-item-meta {
   scrollbar-gutter: stable;
 }
 /* The rows fit the dialog's width; only a hidden tooltip could widen it, and
-   that must not make it scroll sideways. */
+   that must not make it scroll sideways. History scrolls with the dialog, so
+   the dialog's scrollbar starts at History's first card once History is at
+   the top (the inbox sets the offset), like the tables' scrollbars. */
 dialog.agent-inbox-dialog {
   overflow-x: hidden;
+  scrollbar-color: auto;
+}
+dialog.agent-inbox-dialog::-webkit-scrollbar {
+  width: 10px;
+}
+dialog.agent-inbox-dialog::-webkit-scrollbar-track {
+  margin-top: var(--inbox-scrollbar-top, 0px);
+  margin-bottom: 12px;
+  background: #dfe8f3;
+}
+dialog.agent-inbox-dialog::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: #7f9bbd padding-box;
+}
+dialog.agent-inbox-dialog::-webkit-scrollbar-thumb:hover {
+  background: #56769c padding-box;
 }
 .agent-inbox-section h3.agent-inbox-sticky-title {
   position: sticky;
@@ -9305,7 +9324,9 @@ html.page-table-scroll::-webkit-scrollbar-thumb:hover {
    scrollbar-color, here inherited from the page, applies. */
 .table-window-local {
   scrollbar-color: auto;
-  /* Fills the gutter beside the column names with their color. */
+}
+/* Fills the gutter beside the column names with their color. */
+.table-window-local:has(thead) {
   background: linear-gradient(
       #eaf3ff var(--table-head-height, 0px),
       transparent 0
@@ -9337,6 +9358,59 @@ html.page-table-scroll::-webkit-scrollbar-thumb:hover {
 .table-edge-button[aria-disabled="true"] {
   cursor: default;
 }
+/* Edge chips are tinted by state: blue while there are more rows to load,
+   amber while loading, red when loading failed, and grey at the start or end
+   of the results. */
+.app-shell button.table-edge-button,
+dialog button.table-edge-button {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border-color: #9fc0e6;
+  background: #e6f0fb;
+  color: #245fa5;
+  box-shadow: none;
+}
+.app-shell button.table-edge-button[data-state="more"]:hover,
+dialog button.table-edge-button[data-state="more"]:hover {
+  border-color: #6f9fd6;
+  background: #d3e5f9;
+}
+.app-shell button.table-edge-button[data-state="loading"],
+dialog button.table-edge-button[data-state="loading"] {
+  border-color: #ecd28a;
+  background: #fdf4dc;
+  color: #7a5a06;
+}
+.app-shell button.table-edge-button[data-state="failed"],
+dialog button.table-edge-button[data-state="failed"] {
+  border-color: #f0b4aa;
+  background: #fdecea;
+  color: #a34936;
+}
+.app-shell button.table-edge-button[data-state="end"],
+dialog button.table-edge-button[data-state="end"] {
+  border-color: #d5dee8;
+  background: #eef2f6;
+  color: #5b6f86;
+}
+.app-shell button.table-edge-button[data-state="end"]:hover,
+dialog button.table-edge-button[data-state="end"]:hover,
+.app-shell button.table-edge-button[data-state="loading"]:hover,
+dialog button.table-edge-button[data-state="loading"]:hover {
+  box-shadow: none;
+}
+.app-shell button.table-edge-button[data-state="end"]:hover,
+dialog button.table-edge-button[data-state="end"]:hover {
+  background: #eef2f6;
+}
+.app-shell button.table-edge-button[data-state="loading"]:hover,
+dialog button.table-edge-button[data-state="loading"]:hover {
+  background: #fdf4dc;
+}
+.app-shell button.table-edge-button[data-state="failed"]:hover,
+dialog button.table-edge-button[data-state="failed"]:hover {
+  background: #fbdcd7;
+}
 
 .app-shell .table-window-range {
   margin: 8px 12px;
@@ -9359,9 +9433,20 @@ html.page-table-scroll::-webkit-scrollbar-thumb:hover {
   margin-inline: 12px;
 }
 
-.table-edge td > .table-edge-button {
+/* The Start/End of results chips center in what's visible of a table: the
+   wrapper sticks at the left edge as a wide table scrolls sideways, and spans
+   the visible width (TableScroll sets it), less the cell's padding. */
+.table-edge-center {
   position: sticky;
   left: 12px;
+  display: flex;
+  justify-content: center;
+  width: calc(var(--table-scroll-width, calc(100% + 24px)) - 24px);
+}
+.table-window > .table-edge,
+.workspace-cards > .table-edge {
+  display: flex;
+  justify-content: center;
 }
 
 .workspace-cards > .table-edge {

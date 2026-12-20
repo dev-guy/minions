@@ -998,6 +998,7 @@ function HistorySection({
   }, [attention, refetch]);
   const sectionRef = useRef<HTMLElement>(null);
   const atTop = useHistoryAtTop(sectionRef);
+  useHistoryScrollbarTop(sectionRef, history.rows);
   return (
     <section
       ref={sectionRef}
@@ -1100,6 +1101,37 @@ function useHistoryAtTop(sectionRef: React.RefObject<HTMLElement | null>) {
     };
   }, [sectionRef]);
   return atTop;
+}
+
+// The inbox scrolls History with itself, so its scrollbar starts where
+// History's first card sits once History is at the top: below the sticky
+// title and the Start of results chip.
+function useHistoryScrollbarTop(
+  sectionRef: React.RefObject<HTMLElement | null>,
+  rows: unknown,
+) {
+  useEffect(() => {
+    const section = sectionRef.current;
+    const dialog = section?.closest("dialog");
+    if (!section || !dialog) return;
+    const update = () => {
+      const card = section.querySelector("[data-table-row]");
+      const top = card
+        ? card.getBoundingClientRect().top - section.getBoundingClientRect().top
+        : 0;
+      dialog.style.setProperty(
+        "--inbox-scrollbar-top",
+        `${Math.max(0, Math.round(top))}px`,
+      );
+    };
+    update();
+    const resize = new ResizeObserver(update);
+    resize.observe(section);
+    return () => {
+      resize.disconnect();
+      dialog.style.removeProperty("--inbox-scrollbar-top");
+    };
+  }, [sectionRef, rows]);
 }
 
 // Why an item is in History.
