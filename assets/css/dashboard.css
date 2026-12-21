@@ -1015,19 +1015,17 @@ a:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Checkout, then terminal name; each shrinks to an ellipsis on its own. */
+/* Checkout, then terminal name. */
 .sidebar-session-name:has(.sidebar-session-checkout) {
   display: flex;
 }
 .sidebar-session-checkout {
   font-weight: 600;
 }
+/* Cut to fit by SidebarSessionLabel, never by CSS. */
 .sidebar-session-checkout,
 .sidebar-session-terminal {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: none;
 }
 .sidebar-session-separator {
   flex: none;
@@ -5794,6 +5792,23 @@ input[id^="rename-terminal-name-"]::selection {
 .agent-heading:has(> .terminal-view-tabs) > .agent-heading-actions {
   align-self: center;
 }
+/* The heading's content shares the first row with the line below. */
+.agent-heading:has(> .terminal-view-tabs) > :not(.terminal-view-tabs) {
+  grid-column: 1;
+  grid-row: 1;
+}
+/* A line from the pane's left edge, across its margin, to the first view
+   tab, level with the tabs' bottom edge. */
+.agent-heading:has(> .terminal-view-tabs)::after {
+  content: "";
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
+  height: 1px;
+  margin: 31px -8px 0 calc(-1 * var(--dialog-padding, 24px));
+  background: #c4d9f1;
+  pointer-events: none;
+}
 .agent-heading > .terminal-view-tabs {
   grid-column: 2;
   grid-row: 1;
@@ -6019,6 +6034,15 @@ input[id^="rename-terminal-name-"]::selection {
   outline: none;
   background: #33445f;
   box-shadow: none;
+}
+.app-shell .new-session-menu .new-session-settings-link {
+  color: #9fb3d1;
+  text-decoration: none;
+}
+.new-session-menu-separator {
+  height: 1px;
+  margin: 4px 2px;
+  background: #3b4a63;
 }
 .app-shell .new-session-menu [role="menuitem"]:disabled {
   color: #7c8aa0;
@@ -8115,6 +8139,35 @@ dialog.agent-inbox-dialog::-webkit-scrollbar-thumb:hover {
   margin: 0 -28px 10px;
   padding: 10px 28px;
   background: #f2f7fd;
+}
+/* History's terminal-name filter sits at the right end of its heading. */
+.agent-inbox-history h3.agent-inbox-sticky-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.agent-inbox-history-search {
+  width: min(220px, 50%);
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid #c9dcf1;
+  border-radius: 8px;
+  background: #fff;
+  color: #1f3550;
+  font-size: 13px;
+  font-weight: 400;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.agent-inbox-history-search:hover {
+  border-color: #9fc0e6;
+}
+.agent-inbox-history-search:focus-visible {
+  outline: none;
+  border-color: #264f80;
+  box-shadow: 0 0 0 3px rgb(38 79 128 / 0.18);
 }
 .agent-inbox-title-button,
 .app-shell button.agent-inbox-title-button,

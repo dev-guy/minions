@@ -733,6 +733,33 @@ defmodule Minions.Agents.NotificationsTest do
       assert again.closed_at == closed.closed_at
     end
 
+    test "history searches by the terminal's name, falling back to its run", ctx do
+      Ash.update!(ctx.row, %{}, action: :close, actor: ctx.owner)
+
+      search = fn term ->
+        Notification
+        |> Ash.Query.for_read(:history, %{search: term}, actor: ctx.owner)
+        |> Ash.read!()
+        |> Enum.map(& &1.id)
+      end
+
+      label = Minions.Agents.Harnesses.get("codex").label
+      assert [_] = search.(String.upcase(label))
+      assert [_] = search.("  ")
+      assert [] = search.("monitor ops")
+
+      Ash.update!(Ash.get!(Session, ctx.row.session_id), %{name: "Monitor Ops"})
+      assert [_] = search.("monitor ops")
+      assert [] = search.(label)
+
+      Ash.update!(Ash.get!(Session, ctx.row.session_id), %{name: nil})
+      [run] = Ash.read!(ActionRun) |> Enum.filter(&(&1.session_id == ctx.row.session_id))
+      Ash.update!(run, %{inputs: %{"label" => "Ops monitor"}})
+      Ash.Seed.update!(run, %{skill: "ops-monitor"})
+      assert [_] = search.("ops mon")
+      assert [] = search.(label)
+    end
+
     test "an item seen arriving in its terminal goes to history read", ctx do
       refute ctx.row.seen_at
 

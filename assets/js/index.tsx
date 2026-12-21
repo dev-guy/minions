@@ -70,6 +70,7 @@ import { useSkillDefinitions } from "./skills";
 import { DocumentsView } from "./documents";
 import { PlansView } from "./plans";
 import { ReserveExisting } from "./reserve_existing";
+import { ShowReservedDialog } from "./show_reserved_dialog";
 import { ReminderAlerts, RemindersButton } from "./reminders";
 import { AgentInbox, useInboxAttentionSnapshot } from "./agent_inbox";
 import { WorkspaceSummaryStrip } from "./workspace_summary_strip";
@@ -2022,6 +2023,10 @@ function App() {
     Dashboard["checkouts"][number] | null
   >(null);
   const [workspaceTicket, setWorkspaceTicket] = useState<Ticket | null>(null);
+  // A checkout just reserved, offered to show in Workspace.
+  const [reservedCheckoutId, setReservedCheckoutId] = useState<string | null>(
+    null,
+  );
   const [creatingCheckout, setCreatingCheckout] = useState(false);
   const [addingCheckout, setAddingCheckout] = useState(false);
   const [cloneTarget, setCloneTarget] = useState<
@@ -5675,6 +5680,7 @@ function App() {
                       }),
                     );
                     clearUnreservedFilter();
+                    setReservedCheckoutId(v.checkout);
                   },
                 })
               }
@@ -7667,7 +7673,10 @@ function App() {
               setAddingCheckout(false);
               setCloneTarget(null);
             }}
-            done={refresh}
+            done={(checkoutId) => {
+              refresh();
+              if (checkoutId) setReservedCheckoutId(checkoutId);
+            }}
           />
         )}
       {showScanRootPicker && (
@@ -7680,10 +7689,21 @@ function App() {
         <ReserveExisting
           checkout={reserveCheckout}
           close={() => setReserveCheckout(null)}
-          done={() => {
+          done={(checkoutId) => {
             clearUnreservedFilter();
             refresh();
+            if (checkoutId) setReservedCheckoutId(checkoutId);
           }}
+        />
+      )}
+      {reservedCheckoutId && (
+        <ShowReservedDialog
+          path={d?.checkouts.find((c) => c.id === reservedCheckoutId)?.path}
+          onShow={() => {
+            closeSessionPanels();
+            go({ view: "work", checkoutId: reservedCheckoutId });
+          }}
+          onClose={() => setReservedCheckoutId(null)}
         />
       )}
       {addTicketsItem && (
