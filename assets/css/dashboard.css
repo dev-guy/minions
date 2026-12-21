@@ -3503,10 +3503,26 @@ html:has(.agent-overlay) {
   gap: 8px;
   cursor: pointer;
 }
-.agent-review-mode input:not([type="checkbox"]) {
+/* Drawn rather than native: Safari squashes native radios in a flex label. */
+.agent-review-mode input[type="radio"] {
+  appearance: none;
   width: 16px;
   height: 16px;
-  accent-color: #245fa5;
+  margin: 0;
+  padding: 0;
+  flex-shrink: 0;
+  border: 2px solid #758575;
+  border-radius: 50%;
+  background: #fff;
+  cursor: pointer;
+  transition: border 120ms ease;
+}
+.agent-review-mode input[type="radio"]:checked {
+  border: 5px solid #245fa5;
+}
+.agent-review-mode input[type="radio"]:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .agent-run-settings {
@@ -3536,6 +3552,9 @@ html:has(.agent-overlay) {
 }
 .agent-harness-group > p {
   margin: 0;
+}
+.agent-harness-group > .agent-choice {
+  padding-left: 6px;
 }
 .agent-run-settings > .agent-choice {
   grid-column: 1 / -1;
@@ -5906,7 +5925,6 @@ input[id^="rename-terminal-name-"]::selection {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
-  max-width: 280px;
   margin-top: 4px;
   border-radius: 8px 8px 0 0;
   background: var(--session-color);
@@ -5939,14 +5957,17 @@ input[id^="rename-terminal-name-"]::selection {
   outline: 2px solid #f8fafc;
   outline-offset: -2px;
 }
+/* The label keeps its full width; Safari otherwise shrinks it inside a tab
+   sized for the whole name. Long names end in an ellipsis on their own. */
 .app-shell .session-tab .session-tab-label {
+  flex: none;
   gap: 7px;
-  min-width: 0;
   padding: 7px 12px;
   font-size: 13px;
   font-weight: 600;
 }
 .session-tab-name {
+  max-width: 200px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
