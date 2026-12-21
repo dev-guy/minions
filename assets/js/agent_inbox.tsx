@@ -624,9 +624,10 @@ function InboxDialog({
   const [resuming, setResuming] = useState<ItemConversation>();
   const [confirmingDismissRead, setConfirmingDismissRead] = useState(false);
   const [showingHelp, setShowingHelp] = useState(false);
-  // Approvals stay: their agent is stopped until the operator answers.
-  const readCount = attention.filter(
-    (item) => item.seenAt && item.kind !== "approval_requested",
+  const read = attention.filter((item) => item.seenAt);
+  const readCount = read.length;
+  const readApprovalCount = read.filter(
+    (item) => item.kind === "approval_requested",
   ).length;
   const notify = useNotificationPermission();
   useEffect(() => {
@@ -706,7 +707,7 @@ function InboxDialog({
                 id="agent-inbox-dismiss-read"
                 type="button"
                 className="secondary small agent-inbox-dismiss-read"
-                data-tooltip="Dismiss every read item except approval requests"
+                data-tooltip="Dismiss every read item"
                 onClick={() => setConfirmingDismissRead(true)}
               >
                 Dismiss all read
@@ -756,6 +757,7 @@ function InboxDialog({
       {confirmingDismissRead && (
         <DismissReadDialog
           count={readCount}
+          approvalCount={readApprovalCount}
           onClose={() => setConfirmingDismissRead(false)}
         />
       )}
@@ -840,13 +842,16 @@ function InboxHelpDialog({
   );
 }
 
-// Confirms dismissing every read item in Needs attention but approval requests.
-// Dismissed items move to History and can't be brought back.
+// Confirms dismissing every read item in Needs attention.
+// Dismissed items move to History and can't be brought back. Dismissing an
+// approval request doesn't answer it, so the dialog says its agent stays paused.
 function DismissReadDialog({
   count,
+  approvalCount,
   onClose,
 }: {
   count: number;
+  approvalCount: number;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -870,7 +875,11 @@ function DismissReadDialog({
       ref={ref}
       id="agent-inbox-dismiss-read-dialog"
       aria-labelledby="agent-inbox-dismiss-read-title"
-      aria-describedby="agent-inbox-dismiss-read-description"
+      aria-describedby={
+        approvalCount > 0
+          ? "agent-inbox-dismiss-read-description agent-inbox-dismiss-read-approvals"
+          : "agent-inbox-dismiss-read-description"
+      }
       onCancel={(event) => {
         event.preventDefault();
         if (!dismissRead.isPending) onClose();
@@ -878,9 +887,20 @@ function DismissReadDialog({
     >
       <h2 id="agent-inbox-dismiss-read-title">Dismiss all read items?</h2>
       <p id="agent-inbox-dismiss-read-description">
-        {items} will move to History. Unread items and approval requests stay in
-        Needs attention.
+        {items} will move to History. Unread items stay in Needs attention.
       </p>
+      {approvalCount > 0 && (
+        <p id="agent-inbox-dismiss-read-approvals">
+          {approvalCount === count
+            ? approvalCount === 1
+              ? "It's an approval request. Its agent stays paused"
+              : "They're all approval requests. Their agents stay paused"
+            : approvalCount === 1
+              ? "1 of these is an approval request. Its agent stays paused"
+              : `${approvalCount} of these are approval requests. Their agents stay paused`}{" "}
+          until you answer in the terminal.
+        </p>
+      )}
       {error && (
         <p role="alert" className="error">
           {error}
