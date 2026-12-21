@@ -153,13 +153,14 @@ a:hover {
   align-items: baseline;
   gap: 9px;
   font-weight: 750;
-  font-size: 25px;
+  font-size: 29px;
   letter-spacing: -1px;
   color: #facc15;
   background: #345f8e;
   /* Matches the topbar, which grows when its controls wrap. */
   min-height: var(--topbar-height, 70px);
-  padding: 0 24px;
+  /* The name's ink lines up with the nav icons below, 20px in. */
+  padding: 0 24px 0 19px;
   border-bottom: 1px solid #294e79;
   flex-shrink: 0;
 }
@@ -208,11 +209,11 @@ a:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 33px;
-  height: 33px;
+  width: 31px;
+  height: 27px;
   flex-shrink: 0;
   overflow: hidden;
-  /* A ring rather than a border, so the mark keeps its full 33px. */
+  /* A ring rather than a border, so the mark keeps its full size. */
   border-radius: 7px;
   box-shadow: 0 0 0 2px #facc15;
   cursor: pointer;
@@ -223,11 +224,11 @@ a:hover {
   max-width: none;
   flex-shrink: 0;
 }
-/* Covers the box's window (5px in, 5px down) so the moving copy hides the still minion. */
+/* Covers the box's window (4px in, 2px down) so the moving copy hides the still minion. */
 .brand-window {
   position: absolute;
-  left: 5px;
-  top: 5px;
+  left: 4px;
+  top: 2px;
   width: 22px;
   height: 20px;
   overflow: hidden;

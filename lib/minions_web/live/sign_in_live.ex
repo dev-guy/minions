@@ -27,7 +27,7 @@ defmodule MinionsWeb.SignInLive do
         </span>
         <span
           id="sign-in-brand-name"
-          class="sign-in-brand-name brand-bounce text-3xl leading-none font-semibold tracking-tight"
+          class="sign-in-brand-name brand-bounce text-[34px] leading-none font-semibold tracking-tight"
           phx-hook=".BrandBounce"
           phx-update="ignore"
         >
