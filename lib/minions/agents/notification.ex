@@ -22,6 +22,48 @@ defmodule Minions.Agents.Notification do
   def providers, do: @providers
   def kinds, do: @kinds
 
+  # The inbox names a terminal by its session's name, or, unnamed, by its run:
+  # the harness label for a plain run, else the run's label or skill.
+  @doc false
+  def search_terminal_name(query, _context) do
+    require Ash.Query
+
+    case query |> Ash.Query.get_argument(:search) |> to_string() |> String.trim() do
+      "" ->
+        query
+
+      search ->
+        term = String.downcase(search)
+
+        harnesses =
+          for h <- Minions.Agents.Harnesses.all(),
+              String.contains?(String.downcase(h.label), term),
+              do: h.key
+
+        Ash.Query.filter(
+          query,
+          contains(string_downcase(session.name), ^term) or
+            (is_nil(session.name) and
+               exists(
+                 Minions.Agents.ActionRun,
+                 session_id == parent(session_id) and
+                   ((skill == "plain" and agent in ^harnesses) or
+                      (skill != "plain" and
+                         contains(
+                           string_downcase(
+                             fragment(
+                               "COALESCE(NULLIF(? ->> 'label', ''), ?)",
+                               inputs,
+                               skill
+                             )
+                           ),
+                           ^term
+                         )))
+               ))
+        )
+    end
+  end
+
   postgres do
     table "agent_notifications"
     repo Minions.Repo
@@ -61,12 +103,16 @@ defmodule Minions.Agents.Notification do
     # Rows closed as "handled" before Dismiss was the only close count as
     # dismissed.
     read :history do
+      # Matches the terminal's name as the inbox shows it, ignoring case.
+      argument :search, :string, default: "", constraints: [max_length: 80]
+
       filter expr(
                not (is_nil(closed_at) and
                       (kind == "approval_requested" or is_nil(session.closed_at)))
              )
 
       prepare build(sort: [occurred_at: :desc, id: :desc])
+      prepare &search_terminal_name/2
 
       pagination offset?: true,
                  countable: true,

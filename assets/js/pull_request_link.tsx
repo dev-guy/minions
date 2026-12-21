@@ -26,8 +26,9 @@ function useCachedPullRequest(href: string) {
     checkout?.id ??
     data?.reservations.find((r) => r.workItemId === workItemId && !r.releasedAt)
       ?.checkoutId;
-  const refresh = checkout?.available
-    ? refreshCheckout(checkout.id)
+  const refreshCheckoutId = checkout?.available ? checkout.id : undefined;
+  const refresh = refreshCheckoutId
+    ? refreshCheckout(refreshCheckoutId)
     : workItemId
       ? () =>
           unwrap(
@@ -37,7 +38,12 @@ function useCachedPullRequest(href: string) {
             }),
           )
       : undefined;
-  return { title: checkout?.prTitle || pr?.title, refresh, rowCheckoutId };
+  return {
+    title: checkout?.prTitle || pr?.title,
+    refresh,
+    checkoutId: refreshCheckoutId,
+    rowCheckoutId,
+  };
 }
 
 // A GitHub pull request link with "#number: title" on hover, followed by a
@@ -128,8 +134,16 @@ function TitledPullRequestLink({
       <span className="external-link-label">{children}</span>
     </ExternalLink>
   );
+  // A checkout's refresh also drops a session PR that isn't on its branch, so
+  // it runs after a work item refresh too.
+  const viaCheckout = checkoutId ? refreshCheckout(checkoutId) : undefined;
   const refresh =
-    cached.refresh ?? (checkoutId ? refreshCheckout(checkoutId) : undefined);
+    cached.refresh && viaCheckout && cached.checkoutId !== checkoutId
+      ? async () => {
+          await cached.refresh!();
+          await viaCheckout();
+        }
+      : (cached.refresh ?? viaCheckout);
   if (!refreshable || !refresh) return link;
   return (
     <span className="pull-request-link-actions">

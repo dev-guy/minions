@@ -615,6 +615,10 @@ export async function validateDismissReadAgentNotifications(
 }
 
 
+export type ListAgentNotificationHistoryInput = {
+  search?: string | null | undefined;
+};
+
 export type ListAgentNotificationHistoryFields = UnifiedFieldSelection<AgentNotificationResourceSchema>[];
 
 
@@ -632,6 +636,7 @@ export type InferListAgentNotificationHistoryResult<
 
 export type ListAgentNotificationHistoryConfig = {
   tenant?: string;
+  input?: ListAgentNotificationHistoryInput;
   fields: Readonly<ListAgentNotificationHistoryFields>;
   filter?: AgentNotificationFilterInput;
   sort?: SortString<AgentNotificationSortField> | SortString<AgentNotificationSortField>[];
@@ -663,6 +668,7 @@ export async function listAgentNotificationHistory<Fields extends Readonly<ListA
   const payload = {
     action: "list_agent_notification_history",
     ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input,
     ...(config.fields !== undefined && { fields: config.fields }),
     ...(config.filter && { filter: config.filter }),
     ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
@@ -685,6 +691,7 @@ export async function listAgentNotificationHistory<Fields extends Readonly<ListA
 export async function validateListAgentNotificationHistory(
   config: {
   tenant?: string;
+  input?: ListAgentNotificationHistoryInput;
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -692,7 +699,8 @@ export async function validateListAgentNotificationHistory(
 ): Promise<ValidationResult> {
   const payload = {
     action: "list_agent_notification_history",
-    ...(config.tenant !== undefined && { tenant: config.tenant })
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
   };
 
   return executeValidationRpcRequest<ValidationResult>(

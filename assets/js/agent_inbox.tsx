@@ -325,8 +325,10 @@ const watchingItsTerminal = (item: InboxItem) =>
   document.hasFocus() &&
   shownSession() === `agent:${item.sessionId}`;
 
-// Items no longer waiting on the operator, most recent first.
+// Items no longer waiting on the operator, most recent first, whose
+// terminal's name contains `search`.
 async function loadHistoryPage(
+  search: string,
   offset: number,
   signal: AbortSignal,
 ): Promise<TablePage<InboxItem>> {
@@ -334,6 +336,7 @@ async function loadHistoryPage(
     rpc.listAgentNotificationHistory({
       headers: headers(),
       fetchOptions: { signal },
+      input: { search },
       fields: [...FIELDS],
       page: { limit: TABLE_PAGE_SIZE, offset, count: true },
     }),
@@ -1006,9 +1009,11 @@ function HistorySection({
   onResume: (conversation: ItemConversation) => void;
   attention: InboxItem[];
 }) {
+  const [search, setSearch] = useState("");
+  const term = useDebounced(search.trim(), SEARCH_DELAY_MS);
   const history = useInfiniteTable<InboxItem, TablePage<InboxItem>>({
-    key: historyKey,
-    loadPage: loadHistoryPage,
+    key: [...historyKey, term],
+    loadPage: (offset, signal) => loadHistoryPage(term, offset, signal),
   });
   const conversations = useConversations(history.rows);
   // Items leave Needs attention for History.
@@ -1067,6 +1072,16 @@ function HistorySection({
             />
           </span>
         </button>
+        <input
+          id="agent-inbox-history-search"
+          className="agent-inbox-history-search"
+          type="search"
+          aria-label="Filter History by terminal name"
+          placeholder="Terminal name…"
+          maxLength={80}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
       </h3>
       {(history.isPending || (history.error && !history.data)) && (
         <TableLoadState table={history} label="history" />
@@ -1074,7 +1089,7 @@ function HistorySection({
       <InboxWindow
         id="agent-inbox-history"
         table={history}
-        empty="Nothing here yet."
+        empty={term ? "No terminal by that name." : "Nothing here yet."}
         stickyHeader="#agent-inbox-history-title"
       >
         {history.rows.map((item) => (
@@ -1091,6 +1106,18 @@ function HistorySection({
       </InboxWindow>
     </section>
   );
+}
+
+const SEARCH_DELAY_MS = 250;
+
+// `value` once it has stopped changing for `delay` ms.
+function useDebounced(value: string, delay: number) {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(value), delay);
+    return () => window.clearTimeout(timer);
+  }, [value, delay]);
+  return settled;
 }
 
 // Whether History has scrolled as far up the dialog as it can go: its heading

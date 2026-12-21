@@ -327,6 +327,7 @@ defmodule Minions.Workflow.Actions do
       if current.branch != checkout.branch || current.repository_id != checkout.repository_id,
         do: fail("checkout_changed", "This checkout changed during refresh. Try again.")
 
+      clear_stale_session_prs(current)
       %{}
     end)
   end
@@ -358,6 +359,35 @@ defmodule Minions.Workflow.Actions do
         {:ok, result} = transaction(fn -> execute(action, args) end)
         result
       end)
+
+  # A session keeps the PR it was started with, so once the checkout moves to
+  # another branch its header would still show that PR. Drops it unless it is
+  # the checkout's PR or a known PR whose head is the checkout's branch.
+  defp clear_stale_session_prs(checkout) do
+    sessions =
+      Minions.Agents.Session
+      |> Ash.Query.filter(checkout_id == ^checkout.id and is_nil(closed_at))
+      |> Ash.read!()
+
+    session_ids = Enum.map(sessions, & &1.id)
+
+    Minions.Agents.ActionRun
+    |> Ash.Query.filter(session_id in ^session_ids)
+    |> Ash.read!()
+    |> Enum.filter(&is_binary(&1.inputs["pr_url"]))
+    |> Enum.reject(&on_branch?(&1.inputs["pr_url"], checkout))
+    |> Enum.each(&update(&1, %{inputs: Map.delete(&1.inputs, "pr_url")}))
+  end
+
+  defp on_branch?(pr_url, checkout) do
+    pr_url = String.downcase(pr_url)
+
+    (is_binary(checkout.pr_url) and String.downcase(checkout.pr_url) == pr_url) or
+      (is_binary(checkout.branch) and
+         PullRequest
+         |> Ash.Query.filter(fragment("lower(?)", url) == ^pr_url and head == ^checkout.branch)
+         |> Ash.exists?())
+  end
 
   # Linked non-Linear issues use their local UUID in work-item and checkout pickers.
   defp cached_issue(issue_id) do
@@ -677,7 +707,7 @@ defmodule Minions.Workflow.Actions do
       }
     })
 
-    %{id: reservation.id}
+    %{id: reservation.id, checkout_id: checkout.id}
   end
 
   defp execute(:release_checkout, %{work_item_id: id} = args) do

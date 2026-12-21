@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { skillKind, type ActionKind, type SkillDefinition } from "./skills";
 import type { Harness } from "./harnesses";
+import { followLink, routePath } from "./routes";
+
+const SKILL_SETTINGS_PATH = routePath({ view: "settings", tab: "skills" });
 
 export type SessionType = {
   id: "shell" | ActionKind;
@@ -168,6 +171,19 @@ export function NewSessionMenu({
             enabled[next]?.focus();
           }}
         >
+          <a
+            id={`new-session-skill-settings-${id}`}
+            href={SKILL_SETTINGS_PATH}
+            role="menuitem"
+            className="new-session-settings-link"
+            onClick={(event) => {
+              close(false);
+              followLink(event);
+            }}
+          >
+            Skill settings…
+          </a>
+          <div className="new-session-menu-separator" role="separator" />
           {types.map((type) => (
             <button
               key={type.id}

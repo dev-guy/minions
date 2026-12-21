@@ -59,7 +59,8 @@ export function ReserveExisting({
   currentTicket?: string;
   primary?: boolean;
   close: () => void;
-  done: () => void;
+  // Gets the checkout's ID when this reserved one.
+  done: (reservedCheckoutId?: string) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const guess = branchTicketId(branch ?? checkout?.branch);
@@ -172,7 +173,7 @@ export function ReserveExisting({
                 return;
               }
             }
-            done();
+            done(!workItem && checkout ? checkout.id : undefined);
             close();
           } catch (error) {
             setError(

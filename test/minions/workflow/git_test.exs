@@ -199,6 +199,60 @@ defmodule Minions.LocalGitTest do
     assert {updated.pr_number, updated.pr_error} == {nil, nil}
   end
 
+  test "refreshing a checkout drops session PRs that are not on its branch", %{
+    repo_path: repo_path
+  } do
+    previous = Application.get_env(:minions, :checkout_pr_lookup)
+    on_exit(fn -> Application.put_env(:minions, :checkout_pr_lookup, previous) end)
+    Application.put_env(:minions, :checkout_pr_lookup, fn "example/app", _ -> [] end)
+
+    Command.git!(repo_path, ["switch", "-c", "TEST-9"])
+    Discovery.scan()
+    [checkout] = Store.all(Checkout)
+    owner = Ash.Seed.seed!(Minions.Accounts.User, %{email: "pr-owner@example.test"})
+
+    run = fn pr_url ->
+      session =
+        Store.create(Minions.Agents.Session, %{
+          owner_id: owner.id,
+          checkout_id: checkout.id,
+          tmux_name: "agent-#{Ash.UUID.generate()}"
+        })
+
+      Store.create(Minions.Agents.ActionRun, %{
+        session_id: session.id,
+        skill: "plain",
+        agent: "codex",
+        model: "test",
+        effort: "medium",
+        inputs: %{"pr_url" => pr_url, "branch" => "TEST-9"}
+      })
+    end
+
+    stale = run.("https://github.com/example/app/pull/3")
+    current = run.("https://github.com/example/app/pull/9")
+
+    ticket = Store.create(Ticket, %{linear_id: "pr-9", identifier: "TEST-9", title: "Nine"})
+
+    item =
+      Store.create(WorkItem, %{ticket_id: ticket.id, repository_id: checkout.repository_id})
+
+    Store.create(Minions.Workflow.PullRequest, %{
+      work_item_id: item.id,
+      number: 9,
+      url: "https://github.com/example/app/pull/9",
+      state: "OPEN",
+      head: "TEST-9",
+      head_sha: "abc"
+    })
+
+    assert {:ok, %{}} = Actions.run(:refresh_checkout, %{checkout_id: checkout.id})
+    refute Map.has_key?(Store.get(Minions.Agents.ActionRun, stale.id).inputs, "pr_url")
+
+    assert Store.get(Minions.Agents.ActionRun, current.id).inputs["pr_url"] ==
+             "https://github.com/example/app/pull/9"
+  end
+
   test "local refresh marks changed remotes unavailable without reassigning the repository", %{
     repo_path: repo_path
   } do

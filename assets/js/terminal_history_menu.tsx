@@ -1148,13 +1148,21 @@ function useCheckoutName() {
   };
 }
 
-// Letters of a sidebar session's checkout name that are never cut.
-const MIN_CHECKOUT_LETTERS = 4;
+// Letters of a sidebar session's checkout and terminal names that are never
+// cut.
+const MIN_LABEL_LETTERS = 5;
+
+// `text` cut to at most `cap` letters (never fewer than MIN_LABEL_LETTERS),
+// with an ellipsis when cut.
+function capLabel(text: string, cap: number) {
+  const keep = Math.max(cap, MIN_LABEL_LETTERS);
+  return text.length <= keep ? text : `${text.slice(0, keep).trimEnd()}…`;
+}
 
 // A sidebar session's label: its checkout, then its name, each cut short
-// with an ellipsis when the sidebar is too narrow for it. The checkout is cut
-// here rather than by CSS, whose ellipsis leaves the box at its flex width and
-// so a gap before the separator.
+// with an ellipsis when the sidebar is too narrow for it. Both are cut here
+// rather than by CSS, so each keeps its first few letters and no gap is left
+// before the separator.
 function SidebarSessionLabel({
   checkout,
   name,
@@ -1162,40 +1170,45 @@ function SidebarSessionLabel({
   checkout: string;
   name: string;
 }) {
+  const labelRef = useRef<HTMLSpanElement>(null);
   const checkoutRef = useRef<HTMLSpanElement>(null);
+  const nameRef = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
-    const element = checkoutRef.current;
-    const container = element?.parentElement?.parentElement;
-    if (!element || !container) return;
+    const label = labelRef.current;
+    const checkoutElement = checkoutRef.current;
+    const nameElement = nameRef.current;
+    if (!label || !checkoutElement || !nameElement) return;
+    const show = (cap: number) => {
+      checkoutElement.textContent = capLabel(checkout, cap);
+      nameElement.textContent = capLabel(name, cap);
+      return label.scrollWidth <= label.clientWidth;
+    };
+    // The largest letter cap, shared by both names so the longer one is cut
+    // first, at which the label still fits.
     const fit = () => {
-      element.textContent = checkout;
-      element.style.flex = "";
-      const available = element.clientWidth;
-      if (element.scrollWidth <= available) return;
-      // The longest prefix that still fits with its ellipsis.
-      let low = 0;
-      let high = checkout.length - 1;
+      const longest = Math.max(checkout.length, name.length);
+      if (show(longest)) return;
+      let low = MIN_LABEL_LETTERS;
+      let high = longest - 1;
       while (low < high) {
         const mid = Math.ceil((low + high) / 2);
-        element.textContent = `${checkout.slice(0, mid).trimEnd()}…`;
-        if (element.scrollWidth <= available) low = mid;
+        if (show(mid)) low = mid;
         else high = mid - 1;
       }
-      // At least the first few letters stay, so checkouts remain recognizable;
-      // the terminal name gives up the room instead.
-      element.textContent =
-        checkout.length <= MIN_CHECKOUT_LETTERS
-          ? checkout
-          : `${checkout.slice(0, Math.max(low, MIN_CHECKOUT_LETTERS)).trimEnd()}…`;
-      element.style.flex = "none";
+      show(low);
     };
     const observer = new ResizeObserver(fit);
-    observer.observe(container);
+    observer.observe(label);
     fit();
-    return () => observer.disconnect();
+    let live = true;
+    document.fonts?.ready.then(() => live && fit());
+    return () => {
+      live = false;
+      observer.disconnect();
+    };
   }, [checkout, name]);
   return (
-    <span className="sidebar-session-name">
+    <span ref={labelRef} className="sidebar-session-name">
       <span
         ref={checkoutRef}
         className="sidebar-session-checkout"
@@ -1204,7 +1217,7 @@ function SidebarSessionLabel({
       <span className="sidebar-session-separator" aria-hidden>
         ·
       </span>
-      <span className="sidebar-session-terminal">{name}</span>
+      <span ref={nameRef} className="sidebar-session-terminal" title={name} />
     </span>
   );
 }

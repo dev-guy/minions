@@ -74,7 +74,8 @@ export function TicketWorkspace({
   dashboard: Dashboard;
   onAddDirectory: () => void;
   close: () => void;
-  done: () => void;
+  // Gets the checkout's ID when this reserved one for the ticket.
+  done: (reservedCheckoutId?: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const tree = useRef<TreeApi<Folder>>(null);
@@ -1035,7 +1036,7 @@ export function TicketWorkspace({
                 // A clone may now exist: inspect again before the next submission.
                 if (path) await checkout.refetch();
               } else {
-                done();
+                done(result.checkout_id as string | undefined);
                 close();
               }
             } catch (error) {
