@@ -764,7 +764,7 @@ defmodule Minions.Agents.NotificationsTest do
                Ash.update(ctx.row, %{}, action: :mark_unread, actor: ctx.other)
     end
 
-    test "dismiss read closes the owner's read items but leaves unread ones and approvals",
+    test "dismiss read closes the owner's read items, approvals included, but leaves unread ones",
          ctx do
       at = DateTime.to_iso8601(ctx.row.occurred_at)
 
@@ -785,17 +785,19 @@ defmodule Minions.Agents.NotificationsTest do
       end
 
       assert {:ok, 0} = dismiss.(ctx.other)
-      assert {:ok, 1} = dismiss.(ctx.owner)
+      assert {:ok, 2} = dismiss.(ctx.owner)
 
-      open = Ash.read!(Notification, action: :needs_attention, actor: ctx.owner)
+      assert [%{id: open_id}] =
+               Ash.read!(Notification, action: :needs_attention, actor: ctx.owner)
 
-      assert Enum.sort(Enum.map(open, & &1.id)) ==
-               Enum.sort([read_approval.id, unread_question.id])
+      assert open_id == unread_question.id
 
-      assert [%{id: closed_id, close_reason: "dismissed"}] =
-               Ash.read!(Notification, action: :history, actor: ctx.owner)
+      closed = Ash.read!(Notification, action: :history, actor: ctx.owner)
+      assert Enum.all?(closed, &(&1.close_reason == "dismissed"))
 
-      assert closed_id == read_question.id
+      assert Enum.sort(Enum.map(closed, & &1.id)) ==
+               Enum.sort([read_approval.id, read_question.id])
+
       assert {:ok, 0} = dismiss.(ctx.owner)
     end
 

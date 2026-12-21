@@ -135,19 +135,15 @@ defmodule Minions.Agents.Notification do
       end
     end
 
-    # Dismisses every read item in the actor's Needs attention except approval
-    # requests, whose agent is still stopped until the operator answers it.
-    # Unread items stay too. Returns how many it dismissed.
+    # Dismisses every read item in the actor's Needs attention, approval
+    # requests included. Unread items stay. Returns how many it dismissed.
     action :dismiss_read, :integer do
       run fn _input, context ->
         require Ash.Query
 
         __MODULE__
         |> Ash.Query.for_read(:needs_attention, %{}, actor: context.actor)
-        |> Ash.Query.filter(
-          owner_id == ^context.actor.id and not is_nil(seen_at) and
-            kind != "approval_requested"
-        )
+        |> Ash.Query.filter(owner_id == ^context.actor.id and not is_nil(seen_at))
         |> Ash.bulk_update(:close, %{},
           actor: context.actor,
           strategy: [:stream],
