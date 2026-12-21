@@ -5809,6 +5809,24 @@ input[id^="rename-terminal-name-"]::selection {
   background: #c4d9f1;
   pointer-events: none;
 }
+/* In a session's heading the tabs and the line sit at the bottom of the
+   heading, so when the status wraps to a second line they move down below it.
+   The tabs and the heading's padding keep the line clear of the status
+   select's focus ring, and the line starts at the content's left edge. */
+.app-shell .agent-heading > .session-view-tabs button.terminal-icon-tab,
+.app-shell .agent-heading > .session-view-tabs .run-error-button {
+  height: 42px;
+}
+.agent-heading:has(> .session-view-tabs) > :not(.terminal-view-tabs) {
+  padding-block: 6px;
+}
+.agent-heading > .terminal-view-tabs.session-view-tabs {
+  align-self: end;
+}
+.agent-heading:has(> .session-view-tabs)::after {
+  align-self: end;
+  margin: 0 -8px 0 0;
+}
 .agent-heading > .terminal-view-tabs {
   grid-column: 2;
   grid-row: 1;
