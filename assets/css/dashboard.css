@@ -5972,10 +5972,13 @@ input[id^="rename-terminal-name-"]::selection {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* An explicit width: Safari leaves an empty slot sized only by flex-basis
+   out of the tab's width, cutting the name short. */
 .session-tab-signal {
   display: inline-grid;
   place-items: center;
-  flex: 0 0 16px;
+  flex: none;
+  width: 16px;
   height: 12px;
 }
 .session-tab-approval,
