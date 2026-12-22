@@ -3,7 +3,10 @@ import { skillKind, type ActionKind, type SkillDefinition } from "./skills";
 import type { Harness } from "./harnesses";
 import { followLink, routePath } from "./routes";
 
-const SKILL_SETTINGS_PATH = routePath({ view: "settings", tab: "skills" });
+export const SKILL_SETTINGS_PATH = routePath({
+  view: "settings",
+  tab: "skills",
+});
 
 export type SessionType = {
   id: "shell" | ActionKind;

@@ -1,5 +1,5 @@
-import { routePath } from "./routes";
-import { sessionTypes } from "./new_session_menu";
+import { navigate, routePath } from "./routes";
+import { SKILL_SETTINGS_PATH, sessionTypes } from "./new_session_menu";
 import {
   useSessionSnapshot as useRuns,
   workspaceSessionsKey,
@@ -179,6 +179,10 @@ export function AgentActions({
         value=""
         disabled={disabled}
         onChange={(event) => {
+          if (event.target.value === "skill-settings") {
+            navigate(SKILL_SETTINGS_PATH);
+            return;
+          }
           if (event.target.value === "shell") {
             setTerminalsOpen(true);
             return;
@@ -190,7 +194,11 @@ export function AgentActions({
           }));
         }}
       >
-        <option value="">New session…</option>
+        <option value="" hidden>
+          New session
+        </option>
+        <option value="skill-settings">Skill settings…</option>
+        <hr />
         {sessionTypes({ harnesses: harnesses.data, skills: skills.data }).map(
           (type) => (
             <option
