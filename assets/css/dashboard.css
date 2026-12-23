@@ -393,6 +393,844 @@ a:hover {
     transform: translateY(0.25px);
   }
 }
+/* The minion nods off: its eye droops shut as it tips sideways and sinks, two
+   z's float up from the window's corner, then it jolts awake, eye wide open,
+   and settles back upright. */
+.brand-mark[data-animation="doze"] .brand-window img {
+  /* Runs past the z's, so animationend clears it after they have gone. */
+  animation: brand-doze 2.2s ease-in-out;
+}
+/* The eyelid over the goggle's lens: skin color filling down from the top,
+   with a dark lash line at its edge. It tips with the minion, so it turns
+   about the same point, the window's bottom center. */
+.brand-mark[data-animation="doze"] .brand-window::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 8px;
+  top: 4.4px;
+  width: 7.2px;
+  height: 7.2px;
+  border-radius: 50%;
+  background:
+    linear-gradient(#e8b51f, #f6cf33) 0 0 / 100% 0 no-repeat,
+    linear-gradient(#3b2414, #3b2414) 0 0 / 100% 0.8px no-repeat;
+  transform-origin: 3px 15.6px;
+  pointer-events: none;
+  opacity: 0;
+  animation: brand-doze-eyelid 2.2s ease-in-out both;
+}
+/* Two z's: the glyph, and a copy of it drawn by the text shadow. */
+.brand-mark[data-animation="doze"] .brand-window::after {
+  content: "z";
+  position: absolute;
+  z-index: 1;
+  top: 7px;
+  right: 3px;
+  color: #fff;
+  font:
+    800 6px/1 ui-rounded,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0;
+  text-shadow:
+    0 0 1.5px #0b2e4a,
+    2.5px -4px 0 #fff;
+  pointer-events: none;
+  opacity: 0;
+  animation: brand-doze-z 1.3s ease-out 0.45s both;
+}
+@keyframes brand-doze-eyelid {
+  0% {
+    opacity: 0;
+    transform: none;
+    background-size:
+      100% 0,
+      100% 0.8px;
+    background-position:
+      0 0,
+      0 0;
+  }
+  6% {
+    opacity: 1;
+  }
+  /* Heavy-lidded as it drifts, half shut on the first nod. */
+  18% {
+    transform: rotate(-8deg) translateY(0.5px);
+    background-size:
+      100% 3.4px,
+      100% 0.8px;
+    background-position:
+      0 0,
+      0 3.4px;
+  }
+  28% {
+    transform: rotate(-5deg);
+    background-size:
+      100% 2.2px,
+      100% 0.8px;
+    background-position:
+      0 0,
+      0 2.2px;
+  }
+  /* Shut. */
+  48%,
+  66% {
+    opacity: 1;
+    transform: rotate(-14deg) translateY(1.5px) scale(1.02, 0.97);
+    background-size:
+      100% 6.6px,
+      100% 0.8px;
+    background-position:
+      0 0,
+      0 6.4px;
+  }
+  /* Snaps open as it wakes. */
+  72% {
+    opacity: 1;
+    transform: rotate(3deg) translateY(-1.5px) scale(0.97, 1.04);
+    background-size:
+      100% 0,
+      100% 0.8px;
+    background-position:
+      0 0,
+      0 0;
+  }
+  74% {
+    transform: rotate(5deg) translateY(-2.5px) scale(0.96, 1.06);
+  }
+  78%,
+  100% {
+    opacity: 0;
+    transform: rotate(4deg) translateY(-2px);
+    background-size:
+      100% 0,
+      100% 0.8px;
+    background-position:
+      0 0,
+      0 0;
+  }
+}
+@keyframes brand-doze {
+  0%,
+  100% {
+    transform: none;
+  }
+  /* Drifts off, nodding twice on the way down. */
+  18% {
+    transform: rotate(-8deg) translateY(0.5px);
+  }
+  28% {
+    transform: rotate(-5deg);
+  }
+  48% {
+    transform: rotate(-14deg) translateY(1.5px) scale(1.02, 0.97);
+  }
+  66% {
+    transform: rotate(-14deg) translateY(1.5px) scale(1.02, 0.97);
+  }
+  /* Wakes with a start. */
+  74% {
+    transform: rotate(5deg) translateY(-2.5px) scale(0.96, 1.06);
+  }
+  84% {
+    transform: rotate(-2deg) translateY(0.5px);
+  }
+  92% {
+    transform: rotate(1deg);
+  }
+}
+@keyframes brand-doze-z {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(-10deg) scale(0.6);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(2px, -8px) rotate(12deg) scale(1.15);
+  }
+}
+/* Sugar rush: the minion jitters while its colors cycle through the rainbow. */
+.brand-mark[data-animation="sugar-rush"] .brand-window img {
+  animation: brand-sugar-rush 1.4s linear;
+}
+@keyframes brand-sugar-rush {
+  0%,
+  100% {
+    transform: none;
+    filter: none;
+  }
+  8% {
+    transform: translate(-1px, 0.5px) rotate(-4deg);
+    filter: hue-rotate(50deg) saturate(1.8);
+  }
+  16% {
+    transform: translate(1px, -0.5px) rotate(4deg) scale(1.05, 0.95);
+    filter: hue-rotate(110deg) saturate(2);
+  }
+  24% {
+    transform: translate(-1.5px, -0.5px) rotate(-3deg);
+    filter: hue-rotate(170deg) saturate(2.2);
+  }
+  32% {
+    transform: translate(1.5px, 0.5px) rotate(5deg) scale(0.95, 1.06);
+    filter: hue-rotate(230deg) saturate(2.2);
+  }
+  40% {
+    transform: translate(-1px, -1px) rotate(-5deg);
+    filter: hue-rotate(290deg) saturate(2);
+  }
+  48% {
+    transform: translate(1px, 1px) rotate(3deg) scale(1.06, 0.94);
+    filter: hue-rotate(350deg) saturate(2);
+  }
+  56% {
+    transform: translate(-1.5px, 0.5px) rotate(-4deg);
+    filter: hue-rotate(410deg) saturate(2.2);
+  }
+  64% {
+    transform: translate(1.5px, -0.5px) rotate(4deg);
+    filter: hue-rotate(470deg) saturate(2);
+  }
+  74% {
+    transform: translate(-0.5px, 0) rotate(-2deg);
+    filter: hue-rotate(530deg) saturate(1.6);
+  }
+  86% {
+    transform: translate(0.5px, 0) rotate(1deg);
+    filter: hue-rotate(600deg) saturate(1.2);
+  }
+}
+/* Supervillain boss: a red scarf swoops on and a stern brow drops while the
+   minion puffs up and lifts its chin, then both whisk away. */
+.brand-mark[data-animation="boss"] .brand-window img {
+  animation: brand-boss 2.2s ease-in-out;
+}
+.brand-mark[data-animation="boss"] .brand-window::before,
+.brand-mark[data-animation="boss"] .brand-window::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+}
+.brand-mark[data-animation="boss"] .brand-window::before {
+  left: -3px;
+  top: 13.5px;
+  width: 28px;
+  height: 3px;
+  border-radius: 1.5px;
+  background: repeating-linear-gradient(90deg, #b91c1c 0 3px, #dc2626 3px 4px);
+  box-shadow: 0 0.5px 0 #7f1d1d;
+  rotate: -5deg;
+  animation: brand-boss-scarf 2.2s ease-in-out both;
+}
+.brand-mark[data-animation="boss"] .brand-window::after {
+  left: 7.5px;
+  top: 2.5px;
+  width: 9px;
+  height: 1.6px;
+  border-radius: 1px;
+  background: #1f2937;
+  rotate: 10deg;
+  animation: brand-boss-brow 2.2s ease-in-out both;
+}
+@keyframes brand-boss {
+  0%,
+  100% {
+    transform: none;
+  }
+  18%,
+  70% {
+    transform: translateY(-1px) rotate(-3deg) scale(1.05);
+  }
+  78% {
+    transform: translateY(-0.5px) rotate(2deg) scale(1.03);
+  }
+}
+@keyframes brand-boss-scarf {
+  0% {
+    opacity: 0;
+    transform: translateX(-26px);
+  }
+  10% {
+    opacity: 1;
+  }
+  20% {
+    transform: translateX(1px);
+  }
+  26%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  48% {
+    transform: translateY(-0.5px) skewX(-8deg);
+  }
+  96%,
+  100% {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+@keyframes brand-boss-brow {
+  0%,
+  16% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  24%,
+  84% {
+    opacity: 1;
+    transform: none;
+  }
+  94%,
+  100% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+/* Disguise kit: a mustache pops on, a fedora drops onto its head, it glances
+   shiftily left and right, then the disguise falls off. */
+.brand-mark[data-animation="disguise"] .brand-window img {
+  animation: brand-disguise 2.6s ease-in-out;
+}
+.brand-mark[data-animation="disguise"] .brand-window::before,
+.brand-mark[data-animation="disguise"] .brand-window::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+}
+.brand-mark[data-animation="disguise"] .brand-window::before {
+  left: 7px;
+  top: 11.5px;
+  width: 10px;
+  height: 3px;
+  background:
+    radial-gradient(circle at 35% 35%, #3b2414 0 68%, transparent 72%) 0 0 /
+      5.5px 3px no-repeat,
+    radial-gradient(circle at 65% 35%, #3b2414 0 68%, transparent 72%) 4.5px 0 /
+      5.5px 3px no-repeat;
+  animation: brand-disguise-mustache 2.6s ease-in-out both;
+}
+.brand-mark[data-animation="disguise"] .brand-window::after {
+  left: 3px;
+  top: -2px;
+  width: 17px;
+  height: 6.5px;
+  background:
+    linear-gradient(#262626, #262626) bottom / 17px 1.8px no-repeat,
+    linear-gradient(#404040 0 58%, #8b1d1d 58% 80%, #404040 80%) top center /
+      9px 4.8px no-repeat;
+  animation: brand-disguise-hat 2.6s ease-in-out both;
+}
+@keyframes brand-disguise {
+  0%,
+  30%,
+  100% {
+    transform: none;
+  }
+  38% {
+    transform: translateX(-1.5px);
+  }
+  50% {
+    transform: translateX(1.5px);
+  }
+  62% {
+    transform: translateX(-1px);
+  }
+  70% {
+    transform: none;
+  }
+}
+@keyframes brand-disguise-mustache {
+  0%,
+  6% {
+    opacity: 0;
+    transform: scale(0);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  16%,
+  30% {
+    opacity: 1;
+    transform: none;
+  }
+  38% {
+    transform: translateX(-1.5px);
+  }
+  50% {
+    transform: translateX(1.5px);
+  }
+  62% {
+    transform: translateX(-1px);
+  }
+  70%,
+  82% {
+    opacity: 1;
+    transform: none;
+  }
+  94% {
+    opacity: 1;
+    transform: translateY(8px) rotate(25deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(10px) rotate(30deg);
+  }
+}
+@keyframes brand-disguise-hat {
+  0%,
+  16% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  24% {
+    opacity: 1;
+    transform: translateY(0.6px);
+  }
+  27%,
+  30% {
+    opacity: 1;
+    transform: none;
+  }
+  38% {
+    transform: translateX(-1.5px);
+  }
+  50% {
+    transform: translateX(1.5px);
+  }
+  62% {
+    transform: translateX(-1px);
+  }
+  70%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  92% {
+    opacity: 1;
+    transform: translate(-3px, 12px) rotate(-30deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-4px, 14px) rotate(-35deg);
+  }
+}
+/* Banana phone: a banana slides up to its ear, it answers, a puzzled "…?"
+   pops up, then it eats the banana in three bites. */
+.brand-mark[data-animation="banana"] .brand-window img {
+  animation: brand-banana 2.6s ease-in-out;
+}
+.brand-mark[data-animation="banana"] .brand-window::before,
+.brand-mark[data-animation="banana"] .brand-window::after {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+}
+.brand-mark[data-animation="banana"] .brand-window::before {
+  content: "";
+  left: 0.5px;
+  top: 5px;
+  width: 8px;
+  height: 11px;
+  box-sizing: border-box;
+  border-left: 2.6px solid #fde047;
+  border-radius: 50%;
+  filter: drop-shadow(0 0 0.4px #7a5a00);
+  rotate: 18deg;
+  animation: brand-banana-fruit 2.6s ease-in-out both;
+}
+.brand-mark[data-animation="banana"] .brand-window::after {
+  content: "…?";
+  right: 0.5px;
+  top: 0.5px;
+  padding: 0.5px 1.2px;
+  border-radius: 2px;
+  background: #fff;
+  color: #0b2e4a;
+  font:
+    800 5px/1 system-ui,
+    sans-serif;
+  letter-spacing: 0;
+  box-shadow: 0 0 0 0.4px #0b2e4a66;
+  animation: brand-banana-bubble 2.6s ease-out both;
+}
+@keyframes brand-banana {
+  0%,
+  100% {
+    transform: none;
+  }
+  18%,
+  60% {
+    transform: rotate(-6deg);
+  }
+  66% {
+    transform: none;
+  }
+  72% {
+    transform: scale(1.03, 0.96);
+  }
+  78% {
+    transform: none;
+  }
+  84% {
+    transform: scale(1.03, 0.96);
+  }
+  90% {
+    transform: none;
+  }
+}
+@keyframes brand-banana-fruit {
+  0%,
+  6% {
+    opacity: 0;
+    transform: translate(-8px, 4px);
+    clip-path: inset(0 0 0 0);
+  }
+  18% {
+    opacity: 1;
+    transform: none;
+  }
+  40% {
+    transform: rotate(-4deg);
+  }
+  60% {
+    transform: none;
+    clip-path: inset(0 0 0 0);
+  }
+  72% {
+    clip-path: inset(30% 0 0 0);
+  }
+  78% {
+    opacity: 1;
+    clip-path: inset(55% 0 0 0);
+  }
+  84% {
+    opacity: 1;
+    clip-path: inset(80% 0 0 0);
+  }
+  90%,
+  100% {
+    opacity: 0;
+    clip-path: inset(100% 0 0 0);
+  }
+}
+@keyframes brand-banana-bubble {
+  0%,
+  26% {
+    opacity: 0;
+    transform: scale(0.3) translateY(3px);
+  }
+  32% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  36%,
+  56% {
+    opacity: 1;
+    transform: none;
+  }
+  64%,
+  100% {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+/* Clone stack: the minion shrinks into a corner, two half-size copies drop
+   in to make a three-minion pyramid, it wobbles, then topples over. */
+.brand-mark[data-animation="clones"] .brand-window img {
+  animation: brand-clones 2.4s ease-in-out;
+}
+.brand-mark[data-animation="clones"] .brand-window::before,
+.brand-mark[data-animation="clones"] .brand-window::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  width: 11px;
+  height: 10px;
+  border-radius: 1.5px;
+  /* The minion image at half size, offset to show the window. */
+  background: url("/images/minion-user.png") -7.25px -4px / 26px auto no-repeat;
+  pointer-events: none;
+  opacity: 0;
+}
+/* Each copy turns about the window's bottom center, as the shrunken minion does. */
+.brand-mark[data-animation="clones"] .brand-window::before {
+  left: 11px;
+  top: 10px;
+  transform-origin: 0 10px;
+  animation: brand-clones-right 2.4s ease-in-out both;
+}
+.brand-mark[data-animation="clones"] .brand-window::after {
+  left: 5.5px;
+  top: 0;
+  transform-origin: 5.5px 20px;
+  animation: brand-clones-top 2.4s ease-in-out both;
+}
+@keyframes brand-clones {
+  0%,
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+  12%,
+  55% {
+    transform: translateX(-5.5px) scale(0.5);
+  }
+  62% {
+    transform: rotate(-6deg) translateX(-5.5px) scale(0.5);
+  }
+  69% {
+    transform: rotate(5deg) translateX(-5.5px) scale(0.5);
+  }
+  76% {
+    transform: rotate(-4deg) translateX(-5.5px) scale(0.5);
+  }
+  86% {
+    opacity: 1;
+    transform: rotate(70deg) translateX(-5.5px) scale(0.5);
+  }
+  88% {
+    opacity: 0;
+    transform: rotate(80deg) translateX(-5.5px) scale(0.5);
+  }
+  89% {
+    opacity: 0;
+    transform: none;
+  }
+}
+@keyframes brand-clones-right {
+  0%,
+  18% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  26% {
+    opacity: 1;
+    transform: translateY(0.5px);
+  }
+  30%,
+  55% {
+    opacity: 1;
+    transform: none;
+  }
+  62% {
+    transform: rotate(-6deg);
+  }
+  69% {
+    transform: rotate(5deg);
+  }
+  76% {
+    transform: rotate(-4deg);
+  }
+  86% {
+    opacity: 1;
+    transform: rotate(70deg);
+  }
+  88%,
+  100% {
+    opacity: 0;
+    transform: rotate(80deg);
+  }
+}
+@keyframes brand-clones-top {
+  0%,
+  32% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(0.5px);
+  }
+  44%,
+  55% {
+    opacity: 1;
+    transform: none;
+  }
+  62% {
+    transform: rotate(-6deg);
+  }
+  69% {
+    transform: rotate(5deg);
+  }
+  76% {
+    transform: rotate(-4deg);
+  }
+  86% {
+    opacity: 1;
+    transform: rotate(70deg);
+  }
+  88%,
+  100% {
+    opacity: 0;
+    transform: rotate(80deg);
+  }
+}
+/* AI mode: the goggle eye lights up cyan, a scan line sweeps down and back
+   up, sparkles twinkle, then it powers down with a flicker. */
+.brand-mark[data-animation="ai"] .brand-window img {
+  animation: brand-ai 2.4s ease-in-out;
+}
+.brand-mark[data-animation="ai"] .brand-window::before,
+.brand-mark[data-animation="ai"] .brand-window::after {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+}
+/* The eye's glow over the goggle, and a scan line moved by background-position. */
+.brand-mark[data-animation="ai"] .brand-window::before {
+  content: "";
+  inset: 0;
+  background:
+    radial-gradient(
+        circle at 11.8px 8px,
+        #ecfeff 0 1.2px,
+        #22d3ee 2.2px,
+        #22d3ee66 4px,
+        transparent 6.5px
+      )
+      0 0 / 100% 100% no-repeat,
+    linear-gradient(
+        to bottom,
+        transparent 0 8px,
+        #67e8f988 9.5px,
+        #a5f3fc 10px,
+        #67e8f988 10.5px,
+        transparent 12px
+      )
+      0 -20px / 100% 20px no-repeat;
+  mix-blend-mode: screen;
+  animation: brand-ai-glow 2.4s linear both;
+}
+/* Two sparkles: the glyph, and a copy of it drawn by the text shadow. */
+.brand-mark[data-animation="ai"] .brand-window::after {
+  content: "✦";
+  right: 1px;
+  top: 0;
+  color: #a5f3fc;
+  font:
+    6px/1 system-ui,
+    sans-serif;
+  text-shadow:
+    0 0 2px #22d3ee,
+    -15px 11px 0 #e0f2fe;
+  animation: brand-ai-sparkle 2.4s ease-in-out both;
+}
+@keyframes brand-ai {
+  0%,
+  100% {
+    transform: none;
+    filter: none;
+  }
+  14%,
+  84% {
+    filter: saturate(0.85) brightness(0.92) hue-rotate(-12deg);
+  }
+  30% {
+    transform: translateX(0.3px);
+  }
+  32% {
+    transform: translateX(-0.3px);
+  }
+  34%,
+  60% {
+    transform: none;
+  }
+  62% {
+    transform: translateX(0.3px);
+  }
+  64% {
+    transform: translateX(-0.3px);
+  }
+  66% {
+    transform: none;
+  }
+}
+@keyframes brand-ai-glow {
+  0% {
+    opacity: 0;
+    background-position:
+      0 0,
+      0 -20px;
+  }
+  5% {
+    opacity: 0.6;
+  }
+  7% {
+    opacity: 0;
+  }
+  11%,
+  86% {
+    opacity: 1;
+  }
+  14% {
+    background-position:
+      0 0,
+      0 -20px;
+  }
+  46% {
+    background-position:
+      0 0,
+      0 20px;
+  }
+  80% {
+    background-position:
+      0 0,
+      0 -20px;
+  }
+  89% {
+    opacity: 0.15;
+  }
+  92% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    background-position:
+      0 0,
+      0 -20px;
+  }
+}
+@keyframes brand-ai-sparkle {
+  0%,
+  16% {
+    opacity: 0;
+    transform: scale(0) rotate(0deg);
+  }
+  26% {
+    opacity: 1;
+    transform: scale(1.3) rotate(45deg);
+  }
+  36% {
+    transform: scale(0.8) rotate(90deg);
+  }
+  48% {
+    transform: scale(1.2) rotate(135deg);
+  }
+  60% {
+    transform: scale(0.9) rotate(180deg);
+  }
+  72% {
+    opacity: 1;
+    transform: scale(1.1) rotate(225deg);
+  }
+  86%,
+  100% {
+    opacity: 0;
+    transform: scale(0) rotate(270deg);
+  }
+}
 /* A police line-up: height-chart lines come up behind the minion and a
    camera flashes twice. */
 .brand-mark[data-animation="lineup"] .brand-window img {
@@ -874,7 +1712,19 @@ a:hover {
   .brand-mark[data-animation="lineup"] .brand-window::after,
   .brand-mark[data-animation="curtain"] .brand-window::before,
   .brand-mark[data-animation="curtain"] .brand-window::after,
-  .brand-mark[data-animation="shimmer"] .brand-window::after {
+  .brand-mark[data-animation="shimmer"] .brand-window::after,
+  .brand-mark[data-animation="doze"] .brand-window::before,
+  .brand-mark[data-animation="doze"] .brand-window::after,
+  .brand-mark[data-animation="boss"] .brand-window::before,
+  .brand-mark[data-animation="boss"] .brand-window::after,
+  .brand-mark[data-animation="disguise"] .brand-window::before,
+  .brand-mark[data-animation="disguise"] .brand-window::after,
+  .brand-mark[data-animation="banana"] .brand-window::before,
+  .brand-mark[data-animation="banana"] .brand-window::after,
+  .brand-mark[data-animation="clones"] .brand-window::before,
+  .brand-mark[data-animation="clones"] .brand-window::after,
+  .brand-mark[data-animation="ai"] .brand-window::before,
+  .brand-mark[data-animation="ai"] .brand-window::after {
     display: none;
   }
 }
@@ -6345,11 +7195,17 @@ input[id^="rename-terminal-name-"]::selection {
 .jump-button:focus-visible .jump-button-hint {
   opacity: 1;
 }
+.app-shell .jump-button-far-left {
+  left: 10%;
+}
 .app-shell .jump-button-left {
-  left: 16.667%;
+  left: 30%;
 }
 .app-shell .jump-button-right {
-  left: 83.333%;
+  left: 70%;
+}
+.app-shell .jump-button-far-right {
+  left: 90%;
 }
 /* Blinks like the Workspace's jump-to-top; holds still while hovered or
    focused. */
@@ -6919,7 +7775,7 @@ input[id^="rename-terminal-name-"]::selection {
   color: #25466b;
 }
 /* Settings, beside the reminders bell: a gear in the same circle. */
-.app-shell button.header-settings-button {
+.app-shell .header-settings-button {
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -6934,22 +7790,35 @@ input[id^="rename-terminal-name-"]::selection {
     background 0.15s,
     box-shadow 0.15s;
 }
-.app-shell button.header-settings-button:hover {
+.app-shell .header-settings-button:hover {
   background: #c4ddfb;
   box-shadow: 0 0 0 3px #ffffff30;
 }
-.app-shell button.header-settings-button[aria-current] {
+.app-shell .header-settings-button[aria-current] {
   background: #fff;
   box-shadow: 0 0 0 3px #ffffff50;
 }
-.app-shell button.header-settings-button > span {
+.app-shell .header-settings-button > span {
   transition: transform 0.3s ease;
 }
-.app-shell button.header-settings-button:hover > span {
+.app-shell .header-settings-button:hover > span {
   transform: rotate(45deg);
 }
+/* The user guide's "?" is a link styled like its neighbors; it tips its head
+   rather than turning like the cog. */
+.app-shell a.header-settings-button {
+  text-decoration: none;
+}
+.header-help-mark {
+  font-size: 19px;
+  font-weight: 400;
+  line-height: 1;
+}
+.app-shell a.header-settings-button:hover > span {
+  transform: rotate(-12deg) scale(1.1);
+}
 @media (prefers-reduced-motion: reduce) {
-  .app-shell button.header-settings-button > span {
+  .app-shell .header-settings-button > span {
     transition: none;
   }
 }
