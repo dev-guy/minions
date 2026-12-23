@@ -78,6 +78,9 @@ checkouts, and so on. Your minions instance will
 probably consist of one administrator and one
 regular user.
 
+To read about why minions exists and where it is headed, see
+[Teaching Codex to run my development workflow](https://terrislinenbach.medium.com/teaching-codex-to-run-my-development-workflow-48bf26412963).
+
 ## Integrations
 
 minions reads the directories you give it access to on your local
@@ -217,7 +220,7 @@ what it's running.
 1. **Create the database login.** Make a PostgreSQL login that owns the
    `minions_dev` and `minions_test` databases and requires password
    authentication (`scram-sha-256` in `pg_hba.conf`). minions connects to
-   `localhost:5499` by default.
+   `localhost:5499` by default; set `MINIONS_PGPORT` to use another port.
 
 2. **Save the database credentials.**
 
@@ -226,7 +229,7 @@ what it's running.
    chmod 600 config/database.secret.exs
    ```
 
-   Put your username and password in that file. `PGUSER` and `PGPASSWORD`
+   Put your username and password in that file. `MINIONS_PGUSER` and `MINIONS_PGPASSWORD`
    override it if set. Git ignores the file.
 
 3. **Install and set up.**
@@ -1188,7 +1191,7 @@ migrations (`mix ash.codegen`, `mix ash.migrate`).
   `minions_dev` and `minions_test` databases. Require password authentication
   (`scram-sha-256`) for it in `pg_hba.conf`.
 - Its password lives in `config/database.secret.exs` (git-ignored, mode `0600`)
-  or in `PGUSER`/`PGPASSWORD`.
+  or in `MINIONS_PGUSER`/`MINIONS_PGPASSWORD`.
 - Jira API tokens, Linear API keys, OAuth tokens and client secrets are encrypted in the database
   with AES-GCM (AshCloak). The key is in `.local/vault.key` or `MINIONS_VAULT_KEY`,
   never in the database, so a database dump alone doesn't reveal them.
@@ -1240,8 +1243,8 @@ matching and `{:ok, ...}`/`{:error, ...}` results keep failure handling explicit
 - Code is compiled ahead of time; nothing from users is evaluated as Elixir.
   Skill argument templates are handled by minions' own small template parser
   (fields, workspace values and a fixed list of filters), not by `eval` or EEx.
-- Configuration that holds secrets in production (`SECRET_KEY_BASE`,
-  `TOKEN_SIGNING_SECRET`, the database password, `MINIONS_VAULT_KEY`) is read
+- Configuration that holds secrets in production (`MINIONS_SECRET_KEY_BASE`,
+  `MINIONS_TOKEN_SIGNING_SECRET`, the database password, `MINIONS_VAULT_KEY`) is read
   from the environment in `config/runtime.exs`. The literals in `config/dev.exs`
   and `config/test.exs` are for local development and tests only.
 

@@ -1,10 +1,10 @@
 import Config
 
 config :minions, Minions.Repo,
-  username: System.get_env("PGUSER") || System.get_env("USER"),
-  password: System.get_env("PGPASSWORD"),
+  username: System.get_env("MINIONS_PGUSER") || System.get_env("USER"),
+  password: System.get_env("MINIONS_PGPASSWORD"),
   hostname: "localhost",
-  port: 5499,
+  port: String.to_integer(System.get_env("MINIONS_PGPORT", "5499")),
   database: "minions_test#{System.get_env("MIX_TEST_PARTITION")}",
   pool: Ecto.Adapters.SQL.Sandbox,
   pool_size: 10
