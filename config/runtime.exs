@@ -20,7 +20,7 @@ if System.get_env("PHX_SERVER") do
   config :minions, MinionsWeb.Endpoint, server: true
 end
 
-port = String.to_integer(System.get_env("PORT", "4107"))
+port = String.to_integer(System.get_env("MINIONS_PORT", "4107"))
 
 if config_env() != :dev do
   config :minions, MinionsWeb.Endpoint, http: [port: port]
@@ -70,7 +70,7 @@ if config_env() == :dev do
     end
   end
 
-  dev_secret_key_base = dev_secret.("SECRET_KEY_BASE", "secret_key_base", 64)
+  dev_secret_key_base = dev_secret.("MINIONS_SECRET_KEY_BASE", "secret_key_base", 64)
 
   # Loopback only. HTTPS only, when a certificate made by mkcert is in .local/tls;
   # plain HTTP otherwise. See "Optional: use HTTPS" in README.md.
@@ -95,7 +95,7 @@ if config_env() == :dev do
   config :minions, MinionsWeb.Endpoint, secret_key_base: dev_secret_key_base
 
   config :minions,
-    token_signing_secret: dev_secret.("TOKEN_SIGNING_SECRET", "token_signing_secret", 32)
+    token_signing_secret: dev_secret.("MINIONS_TOKEN_SIGNING_SECRET", "token_signing_secret", 32)
 
   config :ash,
     keyset_signing_secret: :crypto.mac(:hmac, :sha256, dev_secret_key_base, "ash keyset signing")
@@ -123,9 +123,9 @@ if config_env() == :prod do
   # to check this value into version control, so we use an environment
   # variable instead.
   secret_key_base =
-    System.get_env("SECRET_KEY_BASE") ||
+    System.get_env("MINIONS_SECRET_KEY_BASE") ||
       raise """
-      environment variable SECRET_KEY_BASE is missing.
+      environment variable MINIONS_SECRET_KEY_BASE is missing.
       You can generate one by calling: mix phx.gen.secret
       """
 
@@ -149,15 +149,15 @@ if config_env() == :prod do
       :crypto.mac(
         :hmac,
         :sha256,
-        System.get_env("SECRET_KEY_BASE") ||
-          raise("environment variable SECRET_KEY_BASE is missing"),
+        System.get_env("MINIONS_SECRET_KEY_BASE") ||
+          raise("environment variable MINIONS_SECRET_KEY_BASE is missing"),
         "ash keyset signing"
       )
 
   config :minions,
     token_signing_secret:
-      System.get_env("TOKEN_SIGNING_SECRET") ||
-        raise("Missing environment variable `TOKEN_SIGNING_SECRET`!")
+      System.get_env("MINIONS_TOKEN_SIGNING_SECRET") ||
+        raise("Missing environment variable `MINIONS_TOKEN_SIGNING_SECRET`!")
 
   database_url =
     System.get_env("DATABASE_URL") ||

@@ -38,11 +38,12 @@ tmux -V
 | Setting | Purpose |
 | --- | --- |
 | `SHELL` | You should already have this |
-| `REBUILD_ERLEXEC` | Optional. Defaults to `1` (build from source). Set to `0` or an empty value to allow a precompiled helper |
-| `PGUSER`, `PGPASSWORD` | Optional. Overrides the credentials in `config/database.secret.exs` |
-| `PORT` | Optional. Server port, default `4107` |
-| `SECRET_KEY_BASE` | Optional. Read from `.local/secret_key_base` if not set. Signs browser sessions |
-| `TOKEN_SIGNING_SECRET` | Optional. Read from `.local/token_signing_secret` if not set. Signs sign-in tokens |
+| `MINIONS_REBUILD_ERLEXEC` | Optional. Defaults to `1` (build from source). Set to `0` or an empty value to allow a precompiled helper |
+| `MINIONS_PGUSER`, `MINIONS_PGPASSWORD` | Optional. Overrides the credentials in `config/database.secret.exs` |
+| `MINIONS_PGPORT` | Optional. PostgreSQL port, default `5499` |
+| `MINIONS_PORT` | Optional. Server port, default `4107` |
+| `MINIONS_SECRET_KEY_BASE` | Optional. Read from `.local/secret_key_base` if not set. Signs browser sessions |
+| `MINIONS_TOKEN_SIGNING_SECRET` | Optional. Read from `.local/token_signing_secret` if not set. Signs sign-in tokens |
 | `MINIONS_AGENT_NOTIFICATIONS` | Optional. Set to `false` to turn the [inbox](docs/user-guide.md#inbox) off for sessions started afterwards; any other value, or none, leaves it on |
 | `MINIONS_AGENT_NOTIFICATIONS_DIR` | Optional. Moves the inbox's private spool and hook helper; keep it outside every repository |
 | `MINIONS_TMUX_SOCKET` | Optional. Names minions' [tmux server](docs/user-guide.md#how-minions-uses-tmux) instead of deriving it from the install folder; set it to the old name to keep sessions after moving the folder |
@@ -56,9 +57,9 @@ If you lose `.local/vault.key`, Jira and Linear credentials must be reestablishe
 
 ## Building
 
-Minions defaults `REBUILD_ERLEXEC` to `1` when Mix builds erlexec. This builds
+Minions defaults `MINIONS_REBUILD_ERLEXEC` to `1` when Mix builds erlexec. This builds
 the terminal helper from source for the version in `mix.lock`. To let erlexec
-try downloading a precompiled helper, set `REBUILD_ERLEXEC=0` or pass an empty
+try downloading a precompiled helper, set `MINIONS_REBUILD_ERLEXEC=0` or pass an empty
 value. A downloaded helper may be incompatible with the locked version.
 
 1. Start PostgreSQL on loopback port `5499`. Minions uses this port for both
@@ -115,7 +116,7 @@ and rebuild it from the installed dependency. Restart Phoenix afterward.
 
 ```sh
 rm deps/erlexec/priv/exec-port
-REBUILD_ERLEXEC=1 mix deps.compile erlexec --force
+MINIONS_REBUILD_ERLEXEC=1 mix deps.compile erlexec --force
 ```
 
 ## Usage

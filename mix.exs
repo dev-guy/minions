@@ -42,7 +42,7 @@ defmodule Minions.MixProject do
   # Type `mix help deps` for examples and options.
   defp deps do
     rebuild_erlexec =
-      case System.get_env("REBUILD_ERLEXEC", "1") do
+      case System.get_env("MINIONS_REBUILD_ERLEXEC", "1") do
         "0" -> ""
         value -> value
       end
