@@ -171,7 +171,7 @@ defmodule Minions.Agents.Harness do
   end
 
   relationships do
-    has_many :models, Minions.Workflow.Model, public?: true, sort: [name: :asc]
+    has_many :models, Minions.Workflow.Model, public?: true, sort: [position: :asc, name: :asc]
   end
 
   calculations do

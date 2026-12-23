@@ -27,6 +27,7 @@ defmodule Minions.Workflow do
       rpc_action :list_models, :list
       rpc_action :create_model, :create
       rpc_action :destroy_model, :destroy
+      rpc_action :reorder_models, :reorder
     end
 
     resource Minions.Workflow.TicketSystem do

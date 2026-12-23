@@ -8033,6 +8033,73 @@ export async function validateListModels(
 }
 
 
+export type ReorderModelsInput = {
+  harnessId: UUID;
+  modelIds: Array<UUID>;
+};
+
+export type InferReorderModelsResult = {};
+
+export type ReorderModelsResult = | { success: true; data: InferReorderModelsResult; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Execute generic action on Model
+ *
+ * @ashActionType :action
+ */
+export async function reorderModels(
+  config: {
+  tenant?: string;
+  input: ReorderModelsInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ReorderModelsResult> {
+  const payload = {
+    action: "reorder_models",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
+  };
+
+  return executeActionRpcRequest<ReorderModelsResult>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Execute generic action on Model
+ *
+ * @ashActionType :action
+ * @validation true
+ */
+export async function validateReorderModels(
+  config: {
+  tenant?: string;
+  input: ReorderModelsInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "reorder_models",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
 export type ConfigurePlanInput = {
   entries?: Array<PlanEntryInputSchema> | undefined;
   version: number;
