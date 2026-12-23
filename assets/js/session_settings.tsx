@@ -85,7 +85,7 @@ function OwnIdleTimeout({
   return (
     <form
       id="own-idle-timeout-form"
-      className="agent-form"
+      className="agent-form paired-settings-form"
       onSubmit={async (event) => {
         event.preventDefault();
         setSaving(true);
@@ -234,7 +234,7 @@ export function SessionSettings({
           </p>
           <form
             id="session-settings-form"
-            className="agent-form"
+            className="agent-form paired-settings-form"
             key={JSON.stringify(settings.data)}
             onChange={() => {
               setError("");

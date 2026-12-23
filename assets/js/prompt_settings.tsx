@@ -3,13 +3,20 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Quill from "quill";
 import { headers, rpc, unwrap } from "./api";
 
-export function PromptSettings() {
-  const cache = useQueryClient();
-  const settings = useQuery({
-    queryKey: ["prompt-settings"],
+// Both saved prompts, shared by the Prompts and PR Assessment tabs.
+export const promptSettingsKey = ["prompt-settings"];
+
+export function usePromptSettings() {
+  return useQuery({
+    queryKey: promptSettingsKey,
     queryFn: () => unwrap(rpc.promptSettings({ headers: headers() })),
     staleTime: Infinity,
   });
+}
+
+export function PromptSettings() {
+  const cache = useQueryClient();
+  const settings = usePromptSettings();
 
   if (settings.isPending) return <p role="status">Loading prompt…</p>;
   if (settings.isError)
@@ -21,169 +28,12 @@ export function PromptSettings() {
     );
 
   return (
-    <>
-      <PromptEditor
-        initialPrompt={settings.data.prompt}
-        onSaved={(prompt) =>
-          cache.setQueryData(["prompt-settings"], { ...settings.data, prompt })
-        }
-      />
-      <PrAssessmentEditor
-        initialPrompt={settings.data.pr_assessment_prompt}
-        defaultPrompt={settings.data.pr_assessment_default}
-        onSaved={(prompt) =>
-          cache.setQueryData(["prompt-settings"], {
-            ...settings.data,
-            pr_assessment_prompt: prompt,
-          })
-        }
-      />
-    </>
-  );
-}
-
-// The instructions the PR health check's agent follows to judge review feedback.
-// The app supplies the evidence, output format and safety rules around them.
-function PrAssessmentEditor({
-  initialPrompt,
-  defaultPrompt,
-  onSaved,
-}: {
-  initialPrompt: string;
-  defaultPrompt: string;
-  onSaved: (prompt: string) => void;
-}) {
-  const host = useRef<HTMLDivElement>(null);
-  const editor = useRef<Quill | null>(null);
-  const [prompt, setPrompt] = useState(initialPrompt);
-  const [saved, setSaved] = useState(initialPrompt);
-  const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (!host.current) return;
-    const container = document.createElement("div");
-    host.current.append(container);
-    const quill = new Quill(container, {
-      theme: "snow",
-      modules: { toolbar: false },
-      formats: [],
-      placeholder:
-        "How the agent should assess a pull request's review feedback…",
-    });
-    editor.current = quill;
-    quill.root.setAttribute("role", "textbox");
-    quill.root.setAttribute("aria-multiline", "true");
-    quill.root.setAttribute("aria-labelledby", "pr-assessment-label");
-    quill.root.setAttribute("aria-describedby", "pr-assessment-help");
-    quill.root.id = "pr-assessment-editor";
-    quill.setText(initialPrompt);
-    const changed = () => {
-      setPrompt(quill.getText().slice(0, -1));
-      setNotice("");
-      setError("");
-    };
-    quill.on("text-change", changed);
-    return () => {
-      quill.off("text-change", changed);
-      editor.current = null;
-      container.remove();
-    };
-  }, [initialPrompt]);
-
-  useEffect(() => {
-    editor.current?.enable(!saving);
-  }, [saving]);
-
-  const length = prompt.trim().length;
-  const invalid = length === 0 || length > 10_000;
-  return (
-    <section className="panel prompt-settings" id="pr-assessment-settings">
-      <h2 id="pr-assessment-label">Pull Request Assessment</h2>
-      <p id="pr-assessment-help" className="muted">
-        How the PR health check's agent judges review feedback: what counts as
-        accounted for, uncertain or outstanding, how to write the report, and
-        who counts as a reviewer. The application supplies the PR evidence, the
-        output format, and the read-only safety rules, so they don't belong
-        here. Saving applies to checks started afterward.
-      </p>
-      <form
-        id="pr-assessment-form"
-        onSubmit={async (event) => {
-          event.preventDefault();
-          if (invalid || saving) return;
-          setSaving(true);
-          setNotice("");
-          setError("");
-          try {
-            const result = await unwrap(
-              rpc.updatePrAssessmentPrompt({
-                headers: headers(),
-                input: { prompt },
-              }),
-            );
-            setSaved(result.pr_assessment_prompt);
-            onSaved(result.pr_assessment_prompt);
-            setPrompt(result.pr_assessment_prompt);
-            editor.current?.setText(result.pr_assessment_prompt);
-            setNotice("Pull Request Assessment saved");
-          } catch (failure) {
-            setError(
-              failure instanceof Error
-                ? failure.message
-                : "Could not save the prompt",
-            );
-          } finally {
-            setSaving(false);
-          }
-        }}
-      >
-        <div ref={host} className="prompt-editor-host" />
-        <p className="muted">
-          {length.toLocaleString()} / 10,000 characters
-          {prompt !== saved ? " · Unsaved changes" : ""}
-        </p>
-        <div className="actions">
-          <button
-            id="restore-default-pr-assessment"
-            type="button"
-            className="secondary"
-            disabled={saving || prompt.trim() === defaultPrompt.trim()}
-            title="Load the built-in prompt into the editor; Save keeps it"
-            onClick={() => editor.current?.setText(defaultPrompt.trim())}
-          >
-            Restore default
-          </button>
-          <button
-            id="revert-pr-assessment"
-            type="button"
-            className="secondary"
-            aria-busy={saving}
-            disabled={saving || prompt === saved}
-            onClick={() => editor.current?.setText(saved)}
-          >
-            Revert
-          </button>
-          <button
-            id="save-pr-assessment"
-            type="submit"
-            aria-busy={saving}
-            disabled={saving || invalid || prompt === saved}
-          >
-            {saving ? "Saving…" : "Save"}
-          </button>
-        </div>
-        {invalid && (
-          <p role="alert">
-            Enter a prompt of 1 to 10,000 characters. An empty prompt can't
-            assess anything.
-          </p>
-        )}
-        {error && <p role="alert">{error}</p>}
-        {notice && <p role="status">{notice}</p>}
-      </form>
-    </section>
+    <PromptEditor
+      initialPrompt={settings.data.prompt}
+      onSaved={(prompt) =>
+        cache.setQueryData(promptSettingsKey, { ...settings.data, prompt })
+      }
+    />
   );
 }
 

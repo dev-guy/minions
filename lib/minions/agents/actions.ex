@@ -524,10 +524,8 @@ defmodule Minions.Agents.Actions do
     end
   end
 
-  # A model or effort changed at a skill's launch becomes that skill's setting for
-  # later runs. Plain sessions don't save: their settings are every unsaved skill's fallback.
-  defp remember_profile!("plain", _harness, _configured, _settings), do: :ok
-
+  # A model or effort changed at launch becomes the setting for later runs of that
+  # skill, or of plain sessions, whose settings also cover skills without their own.
   defp remember_profile!(base, harness, configured, settings) do
     if {configured.model, configured.effort} != {settings.model, settings.effort},
       do: Minions.Agents.Profiles.save!(harness, base, settings.model, settings.effort)

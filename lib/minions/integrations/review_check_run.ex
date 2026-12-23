@@ -2,8 +2,8 @@ defmodule Minions.Integrations.ReviewCheckRun do
   @moduledoc """
   Runs the PR health check: collects the PR's review evidence through gh
   (`PrEvidence`) and has a read-only session of the harness configured for
-  assessments assess it with the Pull Request Assessment prompt (Settings →
-  Prompts). The agent returns {actionable, text, reviewers}.
+  assessments assess it with the assessment prompt (Settings → PR
+  Assessment). The agent returns {actionable, text, reviewers}.
   """
   import Minions.Workflow.Store
   alias Minions.Agents.{HarnessAdapter, Harnesses, Runtime}

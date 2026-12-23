@@ -86,6 +86,10 @@ defmodule Minions.Agents.ClaudeTest do
     assert await_launch(ctx.launch) ==
              ["--model", "sonnet", "--effort", "max", "--dangerously-skip-permissions", prompt]
 
+    # The model and effort chosen at launch prefill the next plain session.
+    assert {:ok, %{profile: %{model: "sonnet", effort: "max"}}} =
+             Actions.run("harness_details", %{"harness" => "claude"}, ctx.owner)
+
     # Without it Claude draws on the alternate screen, which has no tmux history.
     assert File.read!(ctx.launch <> ".env") == "1\n"
 

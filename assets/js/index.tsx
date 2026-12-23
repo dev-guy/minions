@@ -66,9 +66,8 @@ import {
 } from "./checkout_path";
 import { PromptSettings } from "./prompt_settings";
 import { SkillSettings } from "./skill_settings";
-import { useSkillDefinitions } from "./skills";
 import { DocumentsView } from "./documents";
-import { PlansView } from "./plans";
+import { PLAN_TABS, PlansView } from "./plans";
 import { ReserveExisting } from "./reserve_existing";
 import { ShowReservedDialog } from "./show_reserved_dialog";
 import { ReminderAlerts, RemindersButton } from "./reminders";
@@ -82,9 +81,9 @@ import { TerminalSettings } from "./terminal_settings";
 import { RefreshIntervals, useRefreshSettings } from "./refresh_settings";
 import { InboxSettings } from "./inbox_settings";
 import { GeneralSettings, useGeneralSettings } from "./general_settings";
-import { AgentProfileSettings } from "./agent_profiles";
+import { ModelSettings } from "./model_settings";
+import { PrAssessmentSettings } from "./pr_assessment_settings";
 import { HarnessSettings } from "./harness_settings";
-import { ReviewCheckAgent } from "./review_check_agent";
 import {
   GithubIdentitySelect,
   RepositoryIdentities,
@@ -1871,6 +1870,7 @@ const settingsTabs = [
   { id: "harnesses", label: "Harnesses" },
   { id: "inbox", label: "Inbox" },
   { id: "models", label: "Models" },
+  { id: "pr-assessment", label: "PR Assessment" },
   { id: "prompt", label: "Prompts" },
   { id: "session", label: "Sign-in" },
   { id: "skills", label: "Skills" },
@@ -1880,6 +1880,15 @@ const settingsTabs = [
 ] as const;
 type SettingsTab = (typeof settingsTabs)[number]["id"];
 const SETTINGS_TAB_IDS = settingsTabs.map((tab) => tab.id);
+
+const checkoutTabs: { id: CheckoutsTab; label: string }[] = [
+  { id: "checkouts", label: "Active" },
+  { id: "removed", label: "Removed" },
+];
+const ticketTabLabels: Record<TicketsTab, string> = {
+  tracked: "Tracked",
+  search: "Find tickets to track",
+};
 
 // What the top bar's title and the sidebar call each view.
 const VIEW_TITLES = {
@@ -1894,12 +1903,25 @@ const VIEW_TITLES = {
   guide: "User guide",
 } as const;
 
+// The label of the tab a view with tabs is on.
+function routeTabLabel(route: Route): string | undefined {
+  switch (route.view) {
+    case "settings":
+      return settingsTabs.find(({ id }) => id === route.tab)?.label;
+    case "checkouts":
+      return checkoutTabs.find(({ id }) => id === route.tab)?.label;
+    case "tickets":
+      return ticketTabLabels[route.tab];
+    case "plans":
+      return PLAN_TABS.find(({ id }) => id === (route.tab ?? "queue"))?.label;
+  }
+}
+
 function App() {
   const cache = useQueryClient();
   // The wordmark bounces once when the app starts.
   const [brandIntro, setBrandIntro] = useState(true);
   const generalSettings = useGeneralSettings();
-  const skills = useSkillDefinitions();
   const topbarRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const topbar = topbarRef.current!;
@@ -1968,7 +1990,12 @@ function App() {
     );
   }, [here]);
   const sessionOpen = useSessionPanelOpen();
-  const pageTitle = sessionOpen ? "Session" : VIEW_TITLES[view];
+  const tabLabel = routeTabLabel(route);
+  const pageTitle = sessionOpen
+    ? "Session"
+    : tabLabel
+      ? `${VIEW_TITLES[view]} - ${tabLabel}`
+      : VIEW_TITLES[view];
   // The browser tab names the page, so history and bookmarks can tell them apart.
   useEffect(() => {
     document.title = `${pageTitle} · ${appName}`;
@@ -2024,10 +2051,6 @@ function App() {
     !sessionOpen && (view === "work" || view === "pullRequests"),
     view,
   );
-  const checkoutTabs = [
-    { id: "checkouts", label: "Active" },
-    { id: "removed", label: "Removed" },
-  ];
   const [reserveCheckout, setReserveCheckout] = useState<
     Dashboard["checkouts"][number] | null
   >(null);
@@ -6250,11 +6273,11 @@ function App() {
                         }}
                       >
                         {tab === "tracked" ? (
-                          "Tracked"
+                          ticketTabLabels.tracked
                         ) : (
                           <>
                             <LinkIcon kind="ticket" />
-                            Find tickets to track
+                            {ticketTabLabels.search}
                           </>
                         )}
                       </button>
@@ -7274,10 +7297,19 @@ function App() {
                     hidden={settingsTab !== "models"}
                     tabIndex={0}
                   >
-                    <AgentProfileSettings
+                    <ModelSettings />
+                  </div>
+                  <div
+                    id="settings-pr-assessment-panel"
+                    className="settings-panel"
+                    role="tabpanel"
+                    aria-labelledby="settings-pr-assessment-tab"
+                    hidden={settingsTab !== "pr-assessment"}
+                    tabIndex={0}
+                  >
+                    <PrAssessmentSettings
                       settings={d.agentSettings}
-                      reviewCheckHarness={d.reviewCheck?.harness ?? null}
-                      skills={skills.data ?? []}
+                      savedHarness={d.reviewCheck?.harness ?? null}
                     />
                   </div>
                   <div
@@ -7602,26 +7634,6 @@ function App() {
                               </section>
                             );
                           })}
-                        {name === "github" && (
-                          <section
-                            id="github-pr-assessment-agent"
-                            className="panel integration-card"
-                          >
-                            <div className="section-heading">
-                              <h2>Pull Request Assessment</h2>
-                            </div>
-                            <p>
-                              The agent that assesses review feedback, failed
-                              checks, and merge conflicts in a PR health check.
-                              Its model and effort are in Settings → Models.
-                            </p>
-                            <ReviewCheckAgent
-                              id="github-review-check-agent"
-                              legend="Run with"
-                              harnessKey={d.reviewCheck?.harness ?? null}
-                            />
-                          </section>
-                        )}
                         {name === "github" && (
                           <RefreshIntervals
                             id="github-refresh"

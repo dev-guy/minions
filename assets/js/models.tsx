@@ -75,13 +75,9 @@ export function ModelPicker({
   );
 }
 
-// One harness's model list, or every harness's when no key is given.
-export function ModelLibrary({ harnessKey }: { harnessKey?: string } = {}) {
+// One harness's model list: reorder, remove and add.
+export function ModelLibrary({ harness }: { harness: Harness }) {
   const cache = useQueryClient();
-  const harnesses = useHarnesses();
-  const shown = (harnesses.data ?? []).filter(
-    (h) => !harnessKey || h.key === harnessKey,
-  );
   const [error, setError] = useState("");
   const refresh = () => cache.invalidateQueries({ queryKey: modelsKey });
   const add = useMutation({
@@ -97,7 +93,7 @@ export function ModelLibrary({ harnessKey }: { harnessKey?: string } = {}) {
     onSettled: refresh,
     onError: (e) => setError(e.message || "Could not reorder the models"),
   });
-  const move = (harness: Harness, index: number, offset: -1 | 1) => {
+  const move = (index: number, offset: -1 | 1) => {
     const ids = harness.models.map((m) => m.id);
     const other = index + offset;
     if (other < 0 || other >= ids.length) return;
@@ -112,107 +108,85 @@ export function ModelLibrary({ harnessKey }: { harnessKey?: string } = {}) {
     onError: (e) => setError(e.message || "Could not remove the model"),
   });
   return (
-    <section className="panel settings-note" id="model-library">
-      <h3>Models</h3>
-      <p className="muted">
-        Models offered when you choose one: whatever this harness&apos;s CLI
-        accepts as a model. Their order here is their order in every model list.
-        A model you enter with Other… for a run or a setting is added
-        automatically, at the end.
-      </p>
-      {harnesses.isPending && <p role="status">Loading models…</p>}
-      {harnesses.error && (
-        <p role="alert" className="error">
-          {harnesses.error.message}
-        </p>
-      )}
+    <div className="model-library" id={`model-harness-${harness.key}`}>
       {error && (
         <p role="alert" className="error">
           {error}
         </p>
       )}
-      {shown.map((harness) => (
-        <div
-          key={harness.id}
-          className="agent-profile-group"
-          id={`model-harness-${harness.key}`}
-        >
-          {!harnessKey && <h3>{harness.label}</h3>}
-          <ul className="model-list">
-            {harness.models.length === 0 && (
-              <li className="muted">No models yet.</li>
-            )}
-            {harness.models.map((model, index) => (
-              <li key={model.id}>
-                <code>{model.name}</code>
-                <span className="model-actions">
-                  <button
-                    type="button"
-                    className="secondary small"
-                    id={`move-model-up-${model.id}`}
-                    aria-label={`Move ${model.name} up`}
-                    disabled={index === 0 || reorder.isPending}
-                    onClick={() => move(harness, index, -1)}
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary small"
-                    id={`move-model-down-${model.id}`}
-                    aria-label={`Move ${model.name} down`}
-                    disabled={
-                      index === harness.models.length - 1 || reorder.isPending
-                    }
-                    onClick={() => move(harness, index, 1)}
-                  >
-                    ↓
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary"
-                    id={`remove-model-${model.id}`}
-                    aria-label={`Remove ${model.name}`}
-                    disabled={remove.isPending}
-                    onClick={() => {
-                      setError("");
-                      remove.mutate(model.id);
-                    }}
-                  >
-                    Remove
-                  </button>
-                </span>
-              </li>
-            ))}
-          </ul>
-          <form
-            className="model-add"
-            id={`add-model-${harness.key}`}
-            onSubmit={(event) => {
-              event.preventDefault();
-              const form = event.currentTarget;
-              const name = String(new FormData(form).get("name") || "").trim();
-              if (!name) return;
-              setError("");
-              add.mutate(
-                { name, harnessId: harness.id },
-                { onSuccess: () => form.reset() },
-              );
-            }}
-          >
-            <input
-              name="name"
-              required
-              autoComplete="off"
-              aria-label={`New ${harness.label} model`}
-              placeholder={`Add ${harness.label} model`}
-            />
-            <button className="secondary" disabled={add.isPending}>
-              Add
-            </button>
-          </form>
-        </div>
-      ))}
-    </section>
+      <ul className="model-list">
+        {harness.models.length === 0 && (
+          <li className="muted">No models yet.</li>
+        )}
+        {harness.models.map((model, index) => (
+          <li key={model.id}>
+            <code>{model.name}</code>
+            <span className="model-actions">
+              <button
+                type="button"
+                className="secondary small"
+                id={`move-model-up-${model.id}`}
+                aria-label={`Move ${model.name} up`}
+                disabled={index === 0 || reorder.isPending}
+                onClick={() => move(index, -1)}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                className="secondary small"
+                id={`move-model-down-${model.id}`}
+                aria-label={`Move ${model.name} down`}
+                disabled={
+                  index === harness.models.length - 1 || reorder.isPending
+                }
+                onClick={() => move(index, 1)}
+              >
+                ↓
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                id={`remove-model-${model.id}`}
+                aria-label={`Remove ${model.name}`}
+                disabled={remove.isPending}
+                onClick={() => {
+                  setError("");
+                  remove.mutate(model.id);
+                }}
+              >
+                Remove
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <form
+        className="model-add"
+        id={`add-model-${harness.key}`}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const name = String(new FormData(form).get("name") || "").trim();
+          if (!name) return;
+          setError("");
+          add.mutate(
+            { name, harnessId: harness.id },
+            { onSuccess: () => form.reset() },
+          );
+        }}
+      >
+        <input
+          name="name"
+          required
+          autoComplete="off"
+          aria-label={`New ${harness.label} model`}
+          placeholder={`Add ${harness.label} model`}
+        />
+        <button className="secondary" disabled={add.isPending}>
+          Add
+        </button>
+      </form>
+    </div>
   );
 }

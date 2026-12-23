@@ -124,6 +124,9 @@ with your agent setup rather than replacing it.
 launch form has a row of **Harness** buttons, one for each enabled harness whose
 CLI is installed. When none is, the menu item is greyed out, with a note
 saying what to install. After installing a harness, restart minions.
+The model and reasoning effort you start with are saved for that harness, for
+everyone. Skills and pull request assessments without their own saved settings
+use them too.
 
 **Settings → Harnesses** turns each harness on or off, sets its label and
 which one a new session starts on until you pick another, and sets the program minions runs
@@ -602,14 +605,12 @@ attention.
    discussion comments, and commits. It refuses to continue with partial evidence,
    for example if someone pushes while it's reading.
 2. It also reads the PR's checks and merge conflicts directly, without the agent.
-3. The harness chosen under **Pull request assessment** in **Settings →
-   Models** reads that snapshot with read-only access. It uses the model
-   and effort set for Pull Request Assessment when that harness is picked
-   at the top of the page. Any harness can run assessments. Antigravity
-   has no default model, so save one for its Pull Request Assessment
-   action before choosing it. The harness judges the snapshot using the
-   **Pull Request Assessment** prompt, then returns a report, whether
-   anything is outstanding, and who reviewed.
+3. The harness chosen in **Settings → PR Assessment** reads that snapshot with
+   read-only access, using the model and effort chosen there; each harness keeps
+   its own. Any harness can run assessments. Antigravity has no default model,
+   so choose one along with it. The harness judges the snapshot using the
+   **Assessment prompt**, then returns a report, whether anything is
+   outstanding, and who reviewed.
 
    Without YOLO, Claude Code may only read files, Codex runs in a read-only
    sandbox, and Antigravity runs in plan mode, which reads files but denies
@@ -619,9 +620,9 @@ attention.
    removes old ones.
 
 Nothing needs installing: no skill, plugin or script. The evidence collection is
-built in, and the judging rules are the **Pull Request Assessment** prompt under
-**Settings → Prompts**. It ships with a default that explains what counts as
-accounted for, uncertain or outstanding, how to write the report, and who counts
+built in, and the judging rules are the **Assessment prompt** in
+**Settings → PR Assessment**. It ships with a default that explains what counts
+as accounted for, uncertain or outstanding, how to write the report, and who counts
 as a reviewer. Edit it to suit your team; **Restore default** brings back the
 built-in text (from `priv/prompts/pr-assessment.md`). Changes apply to checks
 started afterward; a queued check keeps the prompt it started with.

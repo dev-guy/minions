@@ -53,7 +53,7 @@ export function TmuxSettings() {
       ) : (
         <form
           id="tmux-settings-form"
-          className="agent-form"
+          className="agent-form paired-settings-form"
           key={JSON.stringify(settings.data)}
           onChange={() => {
             setError("");
