@@ -22,6 +22,13 @@ const added = [
   "shimmer",
   "lineup",
   "curtain",
+  "doze",
+  "sugar-rush",
+  "boss",
+  "disguise",
+  "banana",
+  "clones",
+  "ai",
 ];
 
 function setup(t, reduce, options) {

@@ -5949,20 +5949,15 @@ function App() {
       <aside className="sidebar">
         <div className="brand">
           <a
-            id="nav-user-guide"
+            id="nav-repository"
             className={["brand-link", brandIntro && "brand-link-intro"]
               .filter(Boolean)
               .join(" ")}
             onAnimationEnd={() => setBrandIntro(false)}
-            href={routePath({ view: "guide" })}
-            title="User guide"
-            aria-current={view === "guide" && !sessionOpen ? "page" : undefined}
-            onClick={(event) => {
-              if (modifiedClick(event)) return;
-              event.preventDefault();
-              closeSessionPanels();
-              setView("guide");
-            }}
+            href="https://github.com/dev-guy/minions"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Minions on GitHub"
           >
             {appName}
           </a>
@@ -6071,6 +6066,26 @@ function App() {
               )}
             <AgentInbox />
             <RemindersButton />
+            <a
+              id="nav-user-guide"
+              className="header-settings-button"
+              href={routePath({ view: "guide" })}
+              aria-label="User guide"
+              title="User guide"
+              aria-current={
+                view === "guide" && !sessionOpen ? "page" : undefined
+              }
+              onClick={(event) => {
+                if (modifiedClick(event)) return;
+                event.preventDefault();
+                closeSessionPanels();
+                setView("guide");
+              }}
+            >
+              <span className="header-help-mark" aria-hidden="true">
+                ?
+              </span>
+            </a>
             <button
               id="nav-settings"
               type="button"
