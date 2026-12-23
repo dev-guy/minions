@@ -2797,7 +2797,6 @@ dialog pre {
 }
 .settings-note p {
   font-size: 13px;
-  max-width: 800px;
 }
 .notice {
   display: flex;
@@ -4036,6 +4035,7 @@ html:has(.agent-overlay) {
 }
 .terminal-settings-actions {
   display: flex;
+  justify-content: flex-end;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
@@ -4086,10 +4086,8 @@ html:has(.agent-overlay) {
   max-width: 420px;
   font-weight: 600;
 }
-.agent-profile {
-  margin-top: 16px;
-  border-top: 1px solid #dce3e8;
-  padding-top: 16px;
+#pr-assessment-agent-form {
+  max-width: 720px;
 }
 .agent-profile-fields {
   display: flex;
@@ -4108,6 +4106,12 @@ html:has(.agent-overlay) {
   align-items: center;
   gap: 12px;
   margin-top: 16px;
+}
+.pr-assessment-actions {
+  justify-content: flex-end;
+}
+.pr-assessment-actions > span {
+  margin-right: auto;
 }
 
 .agent-terminal-tools {
@@ -4712,17 +4716,22 @@ html:has(.agent-overlay) {
   gap: 16px;
   margin: 0;
   padding: 24px;
-  max-width: 1120px;
 }
-.prompt-settings > p {
-  max-width: 85ch;
+.prompt-settings :is(h2, p) {
+  margin: 0;
+}
+.prompt-settings .actions {
+  justify-content: flex-end;
+}
+.prompt-settings #restore-default-pr-assessment {
+  margin-right: auto;
 }
 .prompt-settings form {
   display: grid;
   gap: 16px;
 }
 .prompt-editor-host .ql-container.ql-snow {
-  border: 1px solid var(--border, #d8dee8);
+  border: 1px solid #c4d9f1;
   border-radius: 10px;
   font: inherit;
   background: #fafcf9;
@@ -4733,6 +4742,10 @@ html:has(.agent-overlay) {
   overflow-y: auto;
   padding: 18px;
   line-height: 1.65;
+}
+/* Each line is a paragraph; the text's own blank lines space it. */
+.prompt-editor-host .ql-editor > * {
+  margin: 0;
 }
 .prompt-editor-host:focus-within {
   outline: 2px solid #5b7cfa;
@@ -5436,7 +5449,7 @@ html:has(.agent-overlay) {
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 24px;
+  margin-block: -12px 24px;
   padding-block: 12px;
   background: #fffdf2;
 }
@@ -5526,6 +5539,10 @@ html:has(.agent-overlay) {
 }
 .settings-panel > .settings-note {
   margin-top: 0;
+  padding: 24px;
+}
+.settings-panel > .settings-note > p {
+  font-size: inherit;
 }
 .terminal-settings {
   display: grid;
@@ -5551,11 +5568,13 @@ html:has(.agent-overlay) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
   grid-column: 1 / -1;
 }
-.terminal-settings .refresh-settings-form {
+.terminal-settings :is(.refresh-settings-form, .paired-settings-form) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
 }
 @media (max-width: 650px) {
   .content-inset,
@@ -7698,6 +7717,10 @@ input[id^="rename-terminal-name-"]::selection {
   white-space: nowrap;
 }
 
+.model-library {
+  max-width: 720px;
+  margin-top: 20px;
+}
 .model-list {
   display: flex;
   flex-direction: column;
@@ -8473,33 +8496,6 @@ dialog button.reminder-dismiss {
   font-size: 0.8rem;
 }
 
-/* Which agent runs PR health checks */
-.review-check-agent {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 18px;
-  margin: 16px 0 4px;
-  padding: 0;
-  border: 0;
-}
-.review-check-agent legend {
-  float: left;
-  margin-right: 6px;
-  font-weight: 600;
-}
-.review-check-agent label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.review-check-agent input {
-  margin: 0;
-}
-.review-check-agent input:not([type="checkbox"]) {
-  accent-color: #264f80;
-  color-scheme: light;
-}
 .field-help {
   display: inline-flex;
   align-items: center;
@@ -9797,6 +9793,7 @@ button.agent-inbox-toast-inbox:hover {
 }
 /* A harness's last usage read, in its CLI's own layout. */
 .harness-usage {
+  margin-top: 12px;
   display: grid;
   gap: 6px;
 }

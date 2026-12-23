@@ -904,7 +904,7 @@ function PlanEditor({
   );
 }
 
-const PLAN_TABS: { id: PlansTab; label: string }[] = [
+export const PLAN_TABS: { id: PlansTab; label: string }[] = [
   { id: "queue", label: "Queue" },
   { id: "edit", label: "Tickets" },
 ];

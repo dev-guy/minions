@@ -612,8 +612,7 @@ export function AgentDialog({
               )}
             </fieldset>
             <label>
-              {/* A skill's launch saves its model and effort; a plain session's doesn't. */}
-              Model{skillKey && " (Saved)"}
+              Model (Saved)
               <ModelPicker
                 // A harness switch resets "Other…" along with the model.
                 key={agent}
@@ -624,7 +623,7 @@ export function AgentDialog({
               />
             </label>
             <label>
-              Reasoning effort{skillKey && " (Saved)"}
+              Reasoning effort (Saved)
               <select
                 aria-label="Reasoning effort"
                 value={(effort ?? details.data?.profile.effort) || ""}

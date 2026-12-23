@@ -185,7 +185,7 @@ defmodule Minions.Workflow.ReviewCheckTest do
 
     # It has no default model, so a check needs one saved first.
     assert {:error, %{code: "invalid_model", detail: detail}} = ReviewCheck.enqueue(item.id)
-    assert detail =~ "Antigravity's Pull Request Assessment in Settings → Models"
+    assert detail =~ "Antigravity in Settings → PR Assessment"
 
     assert {:ok, _} =
              Actions.run(:configure_review_agent, %{
