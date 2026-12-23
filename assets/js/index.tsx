@@ -127,6 +127,7 @@ import {
   followLink,
   modifiedClick,
   navigate,
+  parseMarkdownFilePath,
   parseRoute,
   pullRequestRowPath,
   routePath,
@@ -140,6 +141,11 @@ import { formatDate, formatDateTime } from "./dates";
 // Loaded on first open, so Markdown rendering stays out of the main bundle.
 const UserGuide = React.lazy(() => import("./user_guide"));
 const TicketDescription = React.lazy(() => import("./ticket_description"));
+const MarkdownFileView = React.lazy(() =>
+  import("./markdown_file").then((module) => ({
+    default: module.MarkdownFileView,
+  })),
+);
 import {
   QueryClient,
   QueryClientProvider,
@@ -1921,6 +1927,9 @@ function App() {
     SETTINGS_TAB_IDS,
   );
   const view = route.view;
+  // A Markdown file from disk, opened from a file:///….md link in a document.
+  const markdownFile =
+    view === "documents" ? parseMarkdownFilePath(here.path) : null;
   // Each view's last tab, so returning to a view keeps the tab it was on.
   const lastTabs = useRef({
     tickets: "tracked" as TicketsTab,
@@ -6116,7 +6125,16 @@ function App() {
               {view === "work" && <>{checkoutPanel()}</>}
               {view === "pullRequests" && pullRequestsPanel()}
               {view === "tmux" && <TmuxSessions />}
-              {view === "documents" && <DocumentsView />}
+              {view === "documents" &&
+                (markdownFile ? (
+                  <React.Suspense
+                    fallback={<p role="status">Loading the file…</p>}
+                  >
+                    <MarkdownFileView key={markdownFile} file={markdownFile} />
+                  </React.Suspense>
+                ) : (
+                  <DocumentsView />
+                ))}
               {view === "plans" && (
                 <PlansView
                   tab={(route.view === "plans" && route.tab) || "queue"}

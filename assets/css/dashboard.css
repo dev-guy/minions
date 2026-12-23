@@ -7927,59 +7927,59 @@ dialog button.reminder-dismiss {
   line-height: 1.65;
   color: #1f2a33;
 }
-.user-guide h1 {
+:is(.user-guide, .markdown-file-body) h1 {
   margin: 0 0 16px;
   font-size: 2rem;
   line-height: 1.2;
 }
-.user-guide h2 {
+:is(.user-guide, .markdown-file-body) h2 {
   margin: 40px 0 12px;
   padding-bottom: 6px;
   border-bottom: 1px solid #dce3e8;
   font-size: 1.4rem;
 }
-.user-guide h3 {
+:is(.user-guide, .markdown-file-body) h3 {
   margin: 28px 0 8px;
   font-size: 1.1rem;
 }
-.user-guide :is(h1, h2, h3) {
+:is(.user-guide, .markdown-file-body) :is(h1, h2, h3) {
   /* Keeps a heading clear of the top bar after an in-page link. */
   scroll-margin-top: 80px;
 }
-.user-guide p,
-.user-guide ul,
-.user-guide ol {
+:is(.user-guide, .markdown-file-body) p,
+:is(.user-guide, .markdown-file-body) ul,
+:is(.user-guide, .markdown-file-body) ol {
   margin: 0 0 14px;
 }
-.user-guide :is(ul, ol) {
+:is(.user-guide, .markdown-file-body) :is(ul, ol) {
   padding-left: 24px;
 }
-.user-guide li + li {
+:is(.user-guide, .markdown-file-body) li + li {
   margin-top: 4px;
 }
-.user-guide a {
+:is(.user-guide, .markdown-file-body) a {
   color: #245fa5;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.user-guide a:hover {
+:is(.user-guide, .markdown-file-body) a:hover {
   color: #194c87;
 }
-.user-guide code {
+:is(.user-guide, .markdown-file-body) code {
   padding: 1px 5px;
   border-radius: 4px;
   background: #f0f4f7;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.875em;
 }
-.user-guide pre {
+:is(.user-guide, .markdown-file-body) pre {
   margin: 0 0 16px;
   padding: 12px 14px;
   overflow-x: auto;
   border-radius: 8px;
   background: #f3f6f8;
 }
-.user-guide pre code {
+:is(.user-guide, .markdown-file-body) pre code {
   padding: 0;
   background: none;
 }
@@ -7995,35 +7995,167 @@ dialog button.reminder-dismiss {
 .user-guide blockquote p:last-child {
   margin-bottom: 0;
 }
-.user-guide img {
+:is(.user-guide, .markdown-file-body) img {
   display: block;
   max-width: 100%;
   margin: 8px 0 20px;
   border: 1px solid #dce3e8;
   border-radius: 10px;
 }
-.user-guide-table {
+:is(.user-guide, .markdown-file-body) .user-guide-table {
   margin: 0 0 18px;
   overflow-x: auto;
 }
-.user-guide table {
+:is(.user-guide, .markdown-file-body) table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.9rem;
 }
-.user-guide :is(th, td) {
+:is(.user-guide, .markdown-file-body) :is(th, td) {
   padding: 8px 10px;
   border: 1px solid #dce3e8;
   text-align: left;
   vertical-align: top;
 }
-.user-guide th {
+:is(.user-guide, .markdown-file-body) th {
   background: #f5f9fd;
   font-weight: 600;
 }
 @media (max-width: 720px) {
   .user-guide {
     padding: 20px 16px 32px;
+  }
+}
+
+/* A Markdown file from disk, read-only: centered like Documents, no taller
+   than the window, its text scrolling inside. Typography is the guide's. */
+.markdown-file-page {
+  width: 100%;
+  max-width: 1100px;
+  margin-inline: auto;
+  animation: markdown-file-in 220ms ease-out;
+}
+.markdown-file {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 140px);
+  min-height: 240px;
+  overflow: hidden;
+}
+.markdown-file-header {
+  display: grid;
+  gap: 6px;
+  padding: 16px 24px 14px;
+  border-bottom: 1px solid #e3e9ee;
+}
+.markdown-file-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.markdown-file-title h2 {
+  overflow: hidden;
+  font-size: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.markdown-file-badge {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid #d6dde3;
+  border-radius: 999px;
+  background: #f6f8fa;
+  color: #55636f;
+  font-size: 12px;
+  font-weight: 600;
+}
+.markdown-file-path {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.markdown-file-path code {
+  overflow: hidden;
+  color: #66737e;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.markdown-file-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 24px 40px 40px;
+  line-height: 1.65;
+  color: #1f2a33;
+  overscroll-behavior: contain;
+}
+.markdown-file-body:focus-visible {
+  outline: 2px solid #245fa5;
+  outline-offset: -2px;
+}
+.markdown-file-body > :first-child {
+  margin-top: 0;
+}
+.markdown-file-body :is(h1, h2, h3) {
+  scroll-margin-top: 16px;
+}
+.markdown-file-body h4 {
+  margin: 22px 0 6px;
+  font-size: 1rem;
+}
+.markdown-file-body hr {
+  margin: 24px 0;
+  border: 0;
+  border-top: 1px solid #dce3e8;
+}
+.markdown-file-body blockquote {
+  margin: 0 0 16px;
+  padding: 4px 16px;
+  border-left: 4px solid #d6dde3;
+  color: #55636f;
+}
+.markdown-file-body blockquote p:last-child {
+  margin-bottom: 0;
+}
+.markdown-file-body input[type="checkbox"] {
+  margin: 0 6px 0 -20px;
+}
+.markdown-file-body li:has(> input[type="checkbox"]) {
+  list-style: none;
+}
+.markdown-file-dead-link {
+  border-bottom: 1px dotted #8a97a2;
+  cursor: help;
+}
+.markdown-file-missing-image {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px dashed #c8d1d8;
+  border-radius: 6px;
+  color: #66737e;
+  font-size: 0.875em;
+}
+.markdown-file-status {
+  color: #55636f;
+}
+@keyframes markdown-file-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .markdown-file-page {
+    animation: none;
+  }
+}
+@media (max-width: 720px) {
+  .markdown-file-body {
+    padding: 16px;
   }
 }
 

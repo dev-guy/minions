@@ -4,7 +4,10 @@ import {
   documentPath,
   legacyHashPath,
   legacyPath,
+  markdownFileFromUrl,
+  markdownFilePath,
   parseDocumentPath,
+  parseMarkdownFilePath,
   parseRoute,
   parseSessionPath,
   routePath,
@@ -178,4 +181,33 @@ test("paths from before Checkouts and Settings → Directories map to their path
     routePath({ view: "settings", tab: "roots" }),
     "/settings/directories",
   );
+});
+
+test("a Markdown file's path reads back, and only file:/// .md URLs name one", () => {
+  const file = "/Users/me/reports/local 36/notes #1.md";
+  const path = markdownFilePath(file);
+  assert.equal(
+    path,
+    "/documents/markdown/%2FUsers%2Fme%2Freports%2Flocal%2036%2Fnotes%20%231.md",
+  );
+  assert.equal(parseMarkdownFilePath(path), file);
+  assert.equal(
+    parseMarkdownFilePath("/documents/markdown//tmp/a.md"),
+    "/tmp/a.md",
+  );
+  assert.equal(parseMarkdownFilePath("/documents/markdown"), null);
+  assert.equal(parseMarkdownFilePath("/documents/abc"), null);
+  assert.equal(parseRoute(path, settingsTabs).view, "documents");
+
+  assert.equal(
+    markdownFileFromUrl("file:///Users/me/a%20b.md"),
+    "/Users/me/a b.md",
+  );
+  assert.equal(
+    markdownFileFromUrl("file:///Users/me/a.MD#top"),
+    "/Users/me/a.MD",
+  );
+  assert.equal(markdownFileFromUrl("file:///Users/me/a.html"), null);
+  assert.equal(markdownFileFromUrl("file://host/a.md"), null);
+  assert.equal(markdownFileFromUrl("https://example.com/a.md"), null);
 });
