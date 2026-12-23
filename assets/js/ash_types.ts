@@ -453,10 +453,11 @@ export type IntegrationAttributesOnlySchema = {
 // Model Schema
 export type ModelResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "harnessId" | "id" | "name";
+  __primitiveFields: "harnessId" | "id" | "name" | "position";
   harnessId: UUID;
   id: UUID;
   name: string;
+  position: number;
   harness: { __type: "Relationship"; __resource: HarnessResourceSchema; };
 };
 
@@ -464,10 +465,11 @@ export type ModelResourceSchema = {
 
 export type ModelAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "harnessId" | "id" | "name";
+  __primitiveFields: "harnessId" | "id" | "name" | "position";
   harnessId: UUID;
   id: UUID;
   name: string;
+  position: number;
 };
 
 
@@ -2564,6 +2566,16 @@ export type ModelFilterInput = {
     stringStartsWith?: string;
   };
 
+  position?: {
+    eq?: number;
+    notEq?: number;
+    in?: Array<number>;
+    lessThan?: number;
+    greaterThan?: number;
+    lessThanOrEqual?: number;
+    greaterThanOrEqual?: number;
+  };
+
   harness?: HarnessFilterInput;
 
 };
@@ -4352,7 +4364,7 @@ export type EventFilterField = (typeof eventFilterFields)[number];
 export const integrationFilterFields = ["error", "id", "insertedAt", "name", "status", "syncedAt", "updatedAt", "workspace"] as const;
 export type IntegrationFilterField = (typeof integrationFilterFields)[number];
 
-export const modelFilterFields = ["harnessId", "id", "name", "harness"] as const;
+export const modelFilterFields = ["harnessId", "id", "name", "position", "harness"] as const;
 export type ModelFilterField = (typeof modelFilterFields)[number];
 
 export const planFilterFields = ["active", "cycles", "entries", "id", "insertedAt", "name", "updatedAt", "version"] as const;
@@ -4438,7 +4450,7 @@ export type EventSortField = (typeof eventSortFields)[number];
 export const integrationSortFields = ["error", "id", "insertedAt", "name", "status", "syncedAt", "updatedAt", "workspace"] as const;
 export type IntegrationSortField = (typeof integrationSortFields)[number];
 
-export const modelSortFields = ["harnessId", "id", "name"] as const;
+export const modelSortFields = ["harnessId", "id", "name", "position"] as const;
 export type ModelSortField = (typeof modelSortFields)[number];
 
 export const planSortFields = ["active", "cycles", "entries", "id", "insertedAt", "name", "updatedAt", "version"] as const;

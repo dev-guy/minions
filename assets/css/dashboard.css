@@ -7718,6 +7718,10 @@ input[id^="rename-terminal-name-"]::selection {
 .model-list li:hover {
   background: #f3f6f8;
 }
+.model-actions {
+  display: flex;
+  gap: 6px;
+}
 .model-add {
   display: flex;
   gap: 8px;

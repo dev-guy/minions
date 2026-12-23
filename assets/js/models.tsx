@@ -1,7 +1,12 @@
 import React, { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { rpc, headers, unwrap } from "./api";
-import { harnessesKey, harnessLabel, useHarnesses } from "./harnesses";
+import {
+  harnessesKey,
+  harnessLabel,
+  useHarnesses,
+  type Harness,
+} from "./harnesses";
 
 // Models load with the harnesses; refreshing either refreshes both.
 export const modelsKey = harnessesKey;
@@ -85,6 +90,21 @@ export function ModelLibrary({ harnessKey }: { harnessKey?: string } = {}) {
     onSuccess: refresh,
     onError: (e) => setError(e.message || "Could not add the model"),
   });
+  // The new order goes up whole, so a move can't leave two models in one place.
+  const reorder = useMutation({
+    mutationFn: (input: { harnessId: string; modelIds: string[] }) =>
+      unwrap(rpc.reorderModels({ headers: headers(), input })),
+    onSettled: refresh,
+    onError: (e) => setError(e.message || "Could not reorder the models"),
+  });
+  const move = (harness: Harness, index: number, offset: -1 | 1) => {
+    const ids = harness.models.map((m) => m.id);
+    const other = index + offset;
+    if (other < 0 || other >= ids.length) return;
+    [ids[index], ids[other]] = [ids[other], ids[index]];
+    setError("");
+    reorder.mutate({ harnessId: harness.id, modelIds: ids });
+  };
   const remove = useMutation({
     mutationFn: (id: string) =>
       unwrap(rpc.destroyModel({ headers: headers(), identity: id })),
@@ -96,8 +116,9 @@ export function ModelLibrary({ harnessKey }: { harnessKey?: string } = {}) {
       <h3>Models</h3>
       <p className="muted">
         Models offered when you choose one: whatever this harness&apos;s CLI
-        accepts as a model. A model you enter with Other… for a run or a setting
-        is added automatically.
+        accepts as a model. Their order here is their order in every model list.
+        A model you enter with Other… for a run or a setting is added
+        automatically, at the end.
       </p>
       {harnesses.isPending && <p role="status">Loading models…</p>}
       {harnesses.error && (
@@ -121,22 +142,46 @@ export function ModelLibrary({ harnessKey }: { harnessKey?: string } = {}) {
             {harness.models.length === 0 && (
               <li className="muted">No models yet.</li>
             )}
-            {harness.models.map((model) => (
+            {harness.models.map((model, index) => (
               <li key={model.id}>
                 <code>{model.name}</code>
-                <button
-                  type="button"
-                  className="secondary"
-                  id={`remove-model-${model.id}`}
-                  aria-label={`Remove ${model.name}`}
-                  disabled={remove.isPending}
-                  onClick={() => {
-                    setError("");
-                    remove.mutate(model.id);
-                  }}
-                >
-                  Remove
-                </button>
+                <span className="model-actions">
+                  <button
+                    type="button"
+                    className="secondary small"
+                    id={`move-model-up-${model.id}`}
+                    aria-label={`Move ${model.name} up`}
+                    disabled={index === 0 || reorder.isPending}
+                    onClick={() => move(harness, index, -1)}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary small"
+                    id={`move-model-down-${model.id}`}
+                    aria-label={`Move ${model.name} down`}
+                    disabled={
+                      index === harness.models.length - 1 || reorder.isPending
+                    }
+                    onClick={() => move(harness, index, 1)}
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    id={`remove-model-${model.id}`}
+                    aria-label={`Remove ${model.name}`}
+                    disabled={remove.isPending}
+                    onClick={() => {
+                      setError("");
+                      remove.mutate(model.id);
+                    }}
+                  >
+                    Remove
+                  </button>
+                </span>
               </li>
             ))}
           </ul>
