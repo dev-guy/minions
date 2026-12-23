@@ -215,7 +215,8 @@ export function WorkspaceTerminals({
   useEffect(() => {
     if (!visible) return;
     const previous = document.activeElement as HTMLElement | null;
-    dialog.current?.focus();
+    const panel = dialog.current;
+    panel?.focus();
     const handle = (event: KeyboardEvent) => {
       // Esc never closes the panel in full screen; use the button or Close.
       if (
@@ -256,7 +257,12 @@ export function WorkspaceTerminals({
     document.addEventListener("keydown", handle);
     return () => {
       document.removeEventListener("keydown", handle);
-      previous?.focus();
+      // Focus returns only from the panel itself: closing it by clicking
+      // elsewhere, such as a sidebar link, leaves focus there. Refocusing the
+      // sidebar session that opened the panel would show its hover card.
+      const active = document.activeElement;
+      if (!active || active === document.body || panel?.contains(active))
+        previous?.focus();
     };
   }, [visible]);
 
