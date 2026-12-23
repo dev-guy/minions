@@ -1,6 +1,8 @@
 import { Pager } from "./pager";
 import {
   documentPath,
+  markdownFileFromUrl,
+  markdownFilePath,
   navigate,
   parseDocumentPath,
   useLocationPath,
@@ -329,6 +331,7 @@ type LinkTooltip = { text: string; left: number; top: number };
 type CopiedFileLink = LinkTooltip & { key: number; failed: boolean };
 
 const FILE_LINK_TOOLTIP = "Click to copy, then paste it into your browser";
+const MARKDOWN_LINK_TOOLTIP = "Open in the Markdown viewer";
 
 export function DocumentsView() {
   const cache = useQueryClient();
@@ -2047,12 +2050,18 @@ function RichText({
       const anchor = tooltipAnchor(event.target);
       if (!anchor) return;
       const { left, top } = anchor.getBoundingClientRect();
-      const text = anchor.dataset.tooltip ?? FILE_LINK_TOOLTIP;
+      const href = anchor.getAttribute("href") ?? "";
+      const text =
+        anchor.dataset.tooltip ??
+        (markdownFileFromUrl(href) ? MARKDOWN_LINK_TOOLTIP : FILE_LINK_TOOLTIP);
       setTooltip({ text, left, top });
     };
-    // Browsers won't open a file: link from a web page, so a click copies it
-    // instead. The editor still places the caret and shows its link bubble.
-    const copyFileLink = (event: MouseEvent) => {
+    // Browsers won't open a file: link from a web page. A Markdown file opens
+    // in the app's viewer in a new tab; any other file's link is copied, and a
+    // callout says to paste it into the address bar. The editor still places
+    // the caret and shows its link bubble. Selecting text across a link does
+    // neither.
+    const openFileLink = (event: MouseEvent) => {
       const anchor =
         event.target instanceof Element
           ? event.target.closest<HTMLAnchorElement>("a[href]")
@@ -2060,6 +2069,13 @@ function RichText({
       const href = anchor?.getAttribute("href");
       if (!anchor || !href || !/^file:/i.test(href)) return;
       event.preventDefault();
+      if (!window.getSelection()?.isCollapsed) return;
+      const markdown = markdownFileFromUrl(href);
+      if (markdown) {
+        setTooltip(null);
+        window.open(markdownFilePath(markdown), "_blank", "noopener");
+        return;
+      }
       const { left, top } = anchor.getBoundingClientRect();
       const show = (failed: boolean) =>
         setCopiedFileLink({ key: Date.now(), left, top, text: href, failed });
@@ -2202,7 +2218,7 @@ function RichText({
     fit();
     quill.root.addEventListener("mouseover", showTooltip);
     quill.root.addEventListener("mouseout", hideTooltip);
-    element.addEventListener("click", copyFileLink, true);
+    element.addEventListener("click", openFileLink, true);
     if (editable) quill.root.addEventListener("click", chooseImage);
     quill.root.addEventListener("error", markMissing, true);
     quill.on("text-change", clearTooltip);
@@ -2216,7 +2232,7 @@ function RichText({
       window.removeEventListener("scroll", fit);
       quill.root.removeEventListener("mouseover", showTooltip);
       quill.root.removeEventListener("mouseout", hideTooltip);
-      element.removeEventListener("click", copyFileLink, true);
+      element.removeEventListener("click", openFileLink, true);
       quill.root.removeEventListener("click", chooseImage);
       quill.root.removeEventListener("error", markMissing, true);
       quill.off("text-change", clearTooltip);

@@ -129,6 +129,31 @@ export function documentPath({
   ].join("");
 }
 
+// A Markdown file on this machine, shown read-only: /documents/markdown/
+// followed by its absolute path, encoded as one segment.
+export function markdownFilePath(file: string) {
+  return `/documents/markdown/${segment(file)}`;
+}
+
+export function parseMarkdownFilePath(path: string): string | null {
+  const prefix = "/documents/markdown/";
+  // An unencoded path, from a hand-typed address, keeps its slashes.
+  const rest = path.startsWith(prefix) ? path.slice(prefix.length) : "";
+  return rest ? decodeSegment(rest) : null;
+}
+
+// The absolute path a file:/// URL names, when it names a Markdown file.
+export function markdownFileFromUrl(href: string): string | null {
+  try {
+    const url = new URL(href);
+    if (url.protocol !== "file:" || url.host) return null;
+    const file = decodeURIComponent(url.pathname);
+    return /\.md$/i.test(file) ? file : null;
+  } catch {
+    return null;
+  }
+}
+
 // An open session's path: /sessions/harness/<id> or /sessions/shell/<id>,
 // then /settings or /help for those views of the session.
 // /sessions/agent/<id> is the harness path's earlier name.
