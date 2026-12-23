@@ -4241,6 +4241,99 @@ html:has(.agent-overlay) {
     transform: translateY(calc(-100% - 4px));
   }
 }
+/* Shown where a file: link was clicked: the path was copied, since browsers
+   won't open local files from a web page. Pops up, nudges the keys, fades. */
+.document-link-copied {
+  position: fixed;
+  z-index: 960;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: 440px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: #065f46;
+  color: #ecfdf5;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  box-shadow: 0 8px 24px rgb(6 78 59 / 0.28);
+  pointer-events: none;
+  transform: translateY(calc(-100% - 8px));
+  animation:
+    document-link-copied-in 320ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    document-link-copied-out 400ms ease-in 2400ms forwards;
+}
+.document-link-copied-failed {
+  background: #7f1d1d;
+  color: #fef2f2;
+  box-shadow: 0 8px 24px rgb(127 29 29 / 0.28);
+}
+.document-link-copied > [class^="hero-"] {
+  flex: none;
+  animation: document-link-copied-icon 420ms ease 120ms backwards;
+}
+.document-link-copied-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+.document-link-copied-keys kbd {
+  padding: 0 5px;
+  border: 1px solid rgb(236 253 245 / 0.45);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  animation: document-link-copied-key 360ms ease 700ms backwards;
+}
+.document-link-copied-keys kbd:last-child {
+  animation-delay: 1050ms;
+}
+@keyframes document-link-copied-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-100% - 2px)) scale(0.92);
+  }
+}
+@keyframes document-link-copied-out {
+  to {
+    opacity: 0;
+    transform: translateY(calc(-100% - 14px));
+  }
+}
+@keyframes document-link-copied-fade {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes document-link-copied-icon {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-20deg);
+  }
+}
+@keyframes document-link-copied-key {
+  50% {
+    background: rgb(236 253 245 / 0.25);
+    transform: translateY(1px);
+    border-bottom-width: 1px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .document-link-copied {
+    animation: document-link-copied-fade 400ms ease-in 2400ms forwards;
+  }
+  .document-link-copied > [class^="hero-"],
+  .document-link-copied-keys kbd {
+    animation: none;
+  }
+}
 .document-editor-readonly .ql-container.ql-snow {
   border: 0;
 }

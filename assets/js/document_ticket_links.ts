@@ -8,7 +8,7 @@ import {
 
 // Leave sentence punctuation outside a URL. Match URLs before IDs so an ID
 // inside a path, query or fragment can never become a separate Linear link.
-const URL_PATTERN = /\bhttps?:\/\/[^\s<>"]*[^\s<>"'.,;:!?)\]}]/gi;
+const URL_PATTERN = /\b(?:https?|file):\/\/[^\s<>"]*[^\s<>"'.,;:!?)\]}]/gi;
 const TICKET = /\b[A-Z]{2,}-\d+\b/;
 const SCOPED = /\b[a-z0-9-]+\/(?:[\w.-]+#[1-9]\d*|[A-Z][A-Z0-9_]*-\d+)\b/;
 const LINK_PATTERN = new RegExp(
@@ -32,7 +32,7 @@ export function linkPastedUrls(ops: Op[]): Op[] {
     let last = 0;
     for (const match of insert.matchAll(URL_PATTERN)) {
       const href = match[0];
-      if (!webUrl(href)) continue;
+      if (!linkableUrl(href)) continue;
       if (match.index > last)
         linked.push({ ...op, insert: insert.slice(last, match.index) });
       linked.push({
@@ -47,6 +47,14 @@ export function linkPastedUrls(ops: Op[]): Op[] {
     return linked;
   });
 }
+
+// A local file, written as file:/// and an absolute path. Browsers may refuse
+// to open it from a web page, but the link keeps the path one click away.
+function fileUrl(href: string) {
+  return /^file:\/\/\/[^/]/i.test(href) && !/[\\\s\p{Cc}]/u.test(href);
+}
+
+const linkableUrl = (href: string) => webUrl(href) !== null || fileUrl(href);
 
 type LinkRange = { start: number; end: number; href: unknown };
 
@@ -144,7 +152,7 @@ export function documentLinkChanges(
           continue;
       }
       if (url) {
-        if (caret !== undefined && webUrl(url)) format(start, end, url);
+        if (caret !== undefined && linkableUrl(url)) format(start, end, url);
       } else if (scoped) {
         const href = scopedTicketUrl(systems, label);
         if (href) format(start, end, href);

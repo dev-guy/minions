@@ -17,6 +17,7 @@ import {
 } from "@tanstack/react-query";
 import Quill, { Delta } from "quill";
 import { BlockEmbed } from "quill/blots/block";
+import Link from "quill/formats/link";
 import { addDays, parse } from "date-fns";
 import { formatDate, formatDateTime } from "./dates";
 import { headers, rpc, unwrap } from "./api";
@@ -81,6 +82,8 @@ class Divider extends BlockEmbed {
   static tagName = "hr";
 }
 Quill.register(Divider);
+// Quill turns any other protocol into about:blank, which would lose file links.
+Link.PROTOCOL_WHITELIST = [...Link.PROTOCOL_WHITELIST, "file"];
 const BLOCK_FORMATS = ["header", "list", "blockquote", "code-block"];
 
 const FORMATS = [
@@ -322,6 +325,10 @@ function showPullRequestTitles(
 }
 
 type LinkTooltip = { text: string; left: number; top: number };
+// Where a copied file link was clicked, and whether the copy worked.
+type CopiedFileLink = LinkTooltip & { key: number; failed: boolean };
+
+const FILE_LINK_TOOLTIP = "Click to copy, then paste it into your browser";
 
 export function DocumentsView() {
   const cache = useQueryClient();
@@ -1860,6 +1867,15 @@ function RichText({
   pullRequestTitlesRef.current = pullRequestTitles.data ?? {};
   // Drawn outside the editor, whose scrolling would clip it.
   const [tooltip, setTooltip] = useState<LinkTooltip | null>(null);
+  const [copiedFileLink, setCopiedFileLink] = useState<CopiedFileLink | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (!copiedFileLink) return;
+    const timer = window.setTimeout(() => setCopiedFileLink(null), 2800);
+    return () => window.clearTimeout(timer);
+  }, [copiedFileLink]);
 
   useEffect(() => {
     if (editor.current && titles.data)
@@ -2023,13 +2039,35 @@ function RichText({
     if (editable) quill.on("selection-change", relink);
     const tooltipAnchor = (target: EventTarget | null) =>
       target instanceof Element
-        ? target.closest<HTMLAnchorElement>("a[data-tooltip]")
+        ? target.closest<HTMLAnchorElement>(
+            'a[data-tooltip], a[href^="file:" i]',
+          )
         : null;
     const showTooltip = (event: MouseEvent) => {
       const anchor = tooltipAnchor(event.target);
       if (!anchor) return;
       const { left, top } = anchor.getBoundingClientRect();
-      setTooltip({ text: anchor.dataset.tooltip!, left, top });
+      const text = anchor.dataset.tooltip ?? FILE_LINK_TOOLTIP;
+      setTooltip({ text, left, top });
+    };
+    // Browsers won't open a file: link from a web page, so a click copies it
+    // instead. The editor still places the caret and shows its link bubble.
+    const copyFileLink = (event: MouseEvent) => {
+      const anchor =
+        event.target instanceof Element
+          ? event.target.closest<HTMLAnchorElement>("a[href]")
+          : null;
+      const href = anchor?.getAttribute("href");
+      if (!anchor || !href || !/^file:/i.test(href)) return;
+      event.preventDefault();
+      const { left, top } = anchor.getBoundingClientRect();
+      const show = (failed: boolean) =>
+        setCopiedFileLink({ key: Date.now(), left, top, text: href, failed });
+      setTooltip(null);
+      navigator.clipboard.writeText(href).then(
+        () => show(false),
+        () => show(true),
+      );
     };
     const hideTooltip = (event: MouseEvent) => {
       const anchor = tooltipAnchor(event.target);
@@ -2164,6 +2202,7 @@ function RichText({
     fit();
     quill.root.addEventListener("mouseover", showTooltip);
     quill.root.addEventListener("mouseout", hideTooltip);
+    element.addEventListener("click", copyFileLink, true);
     if (editable) quill.root.addEventListener("click", chooseImage);
     quill.root.addEventListener("error", markMissing, true);
     quill.on("text-change", clearTooltip);
@@ -2177,6 +2216,7 @@ function RichText({
       window.removeEventListener("scroll", fit);
       quill.root.removeEventListener("mouseover", showTooltip);
       quill.root.removeEventListener("mouseout", hideTooltip);
+      element.removeEventListener("click", copyFileLink, true);
       quill.root.removeEventListener("click", chooseImage);
       quill.root.removeEventListener("error", markMissing, true);
       quill.off("text-change", clearTooltip);
@@ -2252,6 +2292,45 @@ function RichText({
             style={{ left: tooltip.left, top: tooltip.top }}
           >
             {tooltip.text}
+          </div>,
+          document.body,
+        )}
+      {copiedFileLink &&
+        createPortal(
+          <div
+            key={copiedFileLink.key}
+            className={`document-link-copied${copiedFileLink.failed ? " document-link-copied-failed" : ""}`}
+            role="status"
+            style={{ left: copiedFileLink.left, top: copiedFileLink.top }}
+          >
+            {copiedFileLink.failed ? (
+              <>
+                <span
+                  className="hero-exclamation-triangle size-4"
+                  aria-hidden="true"
+                />
+                <span>Couldn't copy. Select the link text and copy it.</span>
+              </>
+            ) : (
+              <>
+                <span
+                  className="hero-clipboard-document-check size-4"
+                  aria-hidden="true"
+                />
+                <span>
+                  <strong>Copied.</strong> Paste it into your browser's address
+                  bar
+                  <span
+                    className="document-link-copied-keys"
+                    aria-hidden="true"
+                  >
+                    <kbd>⌘L</kbd>
+                    <span>then</span>
+                    <kbd>⌘V</kbd>
+                  </span>
+                </span>
+              </>
+            )}
           </div>,
           document.body,
         )}

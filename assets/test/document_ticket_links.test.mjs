@@ -131,3 +131,21 @@ test("scoped IDs use their registered system and never fall through to Linear", 
     { insert: "\n" },
   ]);
 });
+
+test("file URLs link when pasted or typed, but not without an absolute path", () => {
+  const file =
+    "file:///Users/me/.page-lab/reports/whole-gemini/local-36/boundary-work.html";
+  assert.deepEqual(linkPastedUrls([{ insert: `Open ${file}.` }]), [
+    { insert: "Open " },
+    linked(file, file),
+    { insert: "." },
+  ]);
+  assert.deepEqual(linkPastedUrls([{ insert: "file://host/x" }]), [
+    { insert: "file://host/x" },
+  ]);
+  assert.deepEqual(relink(new Delta().insert(`see ${file}\n`)).ops, [
+    { insert: "see " },
+    linked(file, file),
+    { insert: "\n" },
+  ]);
+});
