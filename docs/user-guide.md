@@ -18,11 +18,17 @@
   - [A quick tour](#a-quick-tour)
 - [Requirements](#requirements)
 - [Getting started](#getting-started)
+- [Settings](#settings)
+  - [Harnesses](#harnesses)
+  - [Models](#models)
+  - [Session prompt](#session-prompt)
+  - [Terminal](#terminal)
 - [Ticket systems](#ticket-systems)
 - [Linear](#linear)
 - [Skills](#skills)
 - [Harness usage](#harness-usage)
 - [How minions uses tmux](#how-minions-uses-tmux)
+  - [The session panel](#the-session-panel)
 - [GitHub identities](#github-identities)
 - [Pull Request Assessments](#pull-request-assessments)
 - [Documents](#documents)
@@ -33,13 +39,15 @@
 - [Idle sign-out](#idle-sign-out)
 - [Browse checkout sessions](#browse-checkout-sessions)
 - [Inbox](#inbox)
+  - [Where alerts are set up](#where-alerts-are-set-up)
   - [Turning it on](#turning-it-on)
   - [Approving the hooks](#approving-the-hooks)
   - [What it covers](#what-it-covers)
   - [Turning it off](#turning-it-off)
   - [How events travel](#how-events-travel)
   - [Purging old items](#purging-old-items)
-- [Paging through tables](#paging-through-tables)
+- [Reminders](#reminders)
+- [Scrolling through tables](#scrolling-through-tables)
 - [Refresh intervals](#refresh-intervals)
 - [Typical workflow](#typical-workflow)
 - [Usage tips](#usage-tips)
@@ -85,9 +93,9 @@ To read about why minions exists and where it is headed, see
 
 minions reads the directories you give it access to on your local
 filesystem. It never edits or deletes your files, but it does change checkouts
-in two ways: it can clone a repository into a new folder, and preparing a
-checkout for a ticket fetches `main`, fast-forwards it, and switches to a new
-branch named after the ticket. It won't prepare a checkout that has
+in two ways, both only when you ask: it can clone a repository, and
+**Prepare branch** on a work item fetches `main`, fast-forwards it, and switches
+to a new branch named after the ticket. It won't prepare a checkout that has
 uncommitted changes.
 
 When you [drop a file from Finder on a terminal](#how-minions-uses-tmux),
@@ -128,13 +136,9 @@ The model and reasoning effort you start with are saved for that harness, for
 everyone. Skills and pull request assessments without their own saved settings
 use them too.
 
-**Settings → Harnesses** turns each harness on or off, sets its label and
-which one a new session starts on until you pick another, and sets the program minions runs
-for it, in case yours isn't on the `PATH` under its usual name. Saving
-there checks again whether the program is installed.
-
-Each harness's row also shows how much of your plan is left in the current
-cycle; see [Harness usage](#harness-usage).
+**Settings → Harnesses** turns each harness on or off and sets how minions
+starts it; see [Harnesses](#harnesses). Each row there also shows how much of
+your plan is left in the current cycle; see [Harness usage](#harness-usage).
 
 Antigravity is the newest harness. Its questions and finished turns reach the inbox once you
 connect it; see [Inbox](#inbox). It always runs
@@ -159,51 +163,64 @@ PRs are welcome.
 
 ## Overview
 
-![The Workspace page: reserved checkouts with their tickets, workflow status, pull request and review signals](images/workspace.webp)
+![The Workspace page: quick filters, filters, and checkouts with their notes, tickets, workflow status and recommended next step](images/workspace.webp)
 
-- **Workspace** lists your checkouts with their reserved ticket, workflow status,
-  Git state, pull request, CI checks, approvals and review analysis, as a table
-  or as cards.
-- **Tickets** searches your enabled ticket systems and keeps a local snapshot of the tickets you track.
+The sidebar has a page for each kind of thing minions tracks:
+
+- **Documents** holds shared rich-text notes. See [Documents](#documents).
+- **Plans** keeps ordered lists of the work for a release or a sprint. See
+  [Plans](#plans).
 - **Checkouts** finds GitHub checkouts and worktrees under the folders you
   choose to scan.
 - **Pull Requests** lists the pull requests found for your checkouts.
+- **Tickets** searches your enabled ticket systems and keeps a local snapshot of
+  the tickets you track.
+- **Workspace** lists your checkouts with their reserved ticket, workflow status,
+  recommended next step, Git state, pull request, CI checks, approvals and PR
+  assessment, as a table or as cards.
 - **Sessions** shows every tmux session on the machine, including ones minions
-  didn't start, and lets you stop sessions and remove stopped ones.
-- **Documents** holds shared rich-text notes.
-- **Settings** connects Linear, Jira Cloud, GitHub, the terminal and tmux, turns harnesses
-  on and off, shows how much of each harness's plan is left, and defines the
-  skills, models and prompts your agents use. **Settings → General** turns
-  **Minion animations** on or off for everyone (on by default). Off, the sidebar
-  logo animates only when clicked; the sign-in page's always animates.
+  didn't start, and lets you stop sessions and remove stopped ones. Your open
+  sessions are also listed beneath it in the sidebar.
+
+The top bar has the [inbox](#inbox), your [reminders](#reminders), this guide
+(**?**), [Settings](#settings) (the gear) and your account menu. Every page except
+Documents, Plans and Settings also has a refresh button there.
 
 ### A quick tour
 
-In cards view, **Workspace** puts each checkout's ticket, branch, pull request,
-checks, approvals and PR assessment on one card.
+**Workspace** opens as a table; the two buttons above it switch between the table
+and cards. A card puts one checkout's ticket, branch, pull request, checks,
+approvals and PR assessment together. The buttons at the very top are quick
+filters: **Awaiting testing**, **Need tool approval** and **In development**.
+The row of checkout names below the filters jumps to that checkout.
 
-![A Workspace card: ticket, workflow status, repository, branch, pull request, checks, approvals and PR assessment](images/workspace-cards.webp)
+![A Workspace card: ticket, actions, notes, workflow status, next step, branch, pull request, checks and PR assessment](images/workspace-cards.webp)
 
-**Tickets → Tracked** shows the tickets you track, with counts at the top. The eye icon in
-the Description column opens the ticket description.
+**Tickets → Tracked** shows the tickets you track, and **Find tickets to track**
+searches for more. The eye opens a ticket's description; rest the pointer on it
+for two seconds to preview the description without opening it. The same eye sits
+beside tickets in Workspace, Checkouts and Pull Requests.
 
-![The Tickets page: tracked tickets with their status, assignee and checkout](images/tickets.webp)
+![The Tickets page: tracked tickets with their actions, title, description, checkout, notes and pull request](images/tickets.webp)
 
 ![A ticket's description, opened from the Tickets page](images/ticket-description.webp)
 
-**Checkouts** lists every checkout found under your directories, with
-its Git state, reservation and branch.
+**Checkouts → Active** lists every checkout found under your directories, with
+its folder, notes, tickets, Git state and workflow status. **Add** registers a
+folder the scan didn't find, and **Clone repository** makes a new checkout.
+**Remove** hides a checkout you no longer use, once it's unreserved. Its files
+and history are kept, and **Restore** on the **Removed** tab brings it back.
 
-![The Checkouts page: checkouts with their Git status, workflow status, repository and branch](images/checkouts.webp)
+![The Checkouts page: checkouts with their directory, notes, tickets, Git status and workflow status](images/checkouts.webp)
 
 **Pull Requests** lists the pull requests found for your checkouts.
 
-![The Pull Requests page: each PR with its title, checkout, ticket, repository and branch](images/pull-requests.webp)
+![The Pull Requests page: each PR with its title, tickets, checkout, notes, branch and Git status](images/pull-requests.webp)
 
-**Sessions** lists every tmux session on the machine, with who started it and
-what it's running.
+**Sessions** lists every tmux session on the machine, with its checkout, ticket
+and what it's running. Click a row to open one of your running sessions.
 
-![The Sessions page: tmux sessions with their user, checkout, ticket, pull request, branch and status](images/sessions.webp)
+![The Sessions page: tmux sessions with their checkout, name, ticket, pull request, branch, status and command](images/sessions.webp)
 
 ## Requirements
 
@@ -304,6 +321,79 @@ what it's running.
    in `.local/vault.key`. Keep a copy somewhere safe; without it the saved
    credentials can't be read.
 
+## Settings
+
+Open Settings with the gear in the top bar. Each tab has its own address, such
+as `/settings/pr-assessment`, so you can bookmark it or share a link to it.
+
+| Tab | What it holds |
+| --- | --- |
+| User guide | This guide, also under **?** in the top bar |
+| General | **Minion animations**, on by default. Off, the sidebar logo animates only when clicked; the sign-in page's always animates |
+| Checkouts | The directories scanned for Git repositories, **Start scan**, and [refresh intervals](#refresh-intervals) for Git state and scans |
+| GitHub | The `gh` connection, the [account each repository uses](#github-identities), and the pull request refresh interval |
+| Harnesses | [Each agent CLI](#harnesses), its [usage](#harness-usage), and how often usage is checked |
+| Inbox | How long [inbox items are kept](#purging-old-items) |
+| Models | [The models offered](#models) for each harness |
+| PR Assessment | The harness, model, effort and prompt [Assess PR](#pull-request-assessments) uses |
+| Prompts | The [session prompt](#session-prompt) every agent receives |
+| Sign-in | [Idle sign-out](#idle-sign-out): your own limit and the limits for everyone |
+| Skills | The [skills](#skills) in the **New session** menu |
+| Terminal | Your [terminal's font and cursor](#terminal) |
+| Tickets | [Linear, Jira Cloud and GitHub Issues](#ticket-systems), and the ticket refresh interval |
+| tmux | [Esc, scrollback and scrollbars](#how-minions-uses-tmux) |
+
+Most settings apply to everyone using the installation. Yours alone are the
+Terminal tab, your own idle limit in Sign-in, and your Linear and Jira
+credentials. Only administrators can change the Sign-in limits for everyone,
+the Linear OAuth app, which ticket systems are enabled, and the GitHub Issues
+repositories.
+
+Most forms take effect when you choose **Save**; **Revert** goes back to what
+was last saved. Reordering harnesses and changing the model list take effect
+right away.
+
+### Harnesses
+
+Each harness has a row in **Settings → Harnesses**:
+
+- **↑** and **↓** set the order. The first is the one a new session starts on
+  until you pick another.
+- **Label** and **Color** are how the harness appears in minions, including the
+  inbox.
+- **Program** is what minions runs, in case yours isn't on the `PATH` under its
+  usual name. Saving checks again whether it's installed.
+- **Usage command** is what minions types to read your
+  [plan's usage](#harness-usage).
+- **Enabled** turns the harness on or off.
+
+Antigravity's row also has **Connect to the inbox**; see
+[Where alerts are set up](#where-alerts-are-set-up).
+
+### Models
+
+**Settings → Models** lists the models offered for one harness at a time. Pick
+an enabled harness under **Harness**, then add, remove or reorder its models;
+the model menus elsewhere use the same order. A name can be anything the
+harness's CLI accepts. Choosing **Other…** in a model menu and typing a new name
+adds it to the end of this list.
+
+This tab only sets which models are offered. The model a session uses is chosen
+on its launch form, and the one for assessments in **Settings → PR Assessment**.
+
+### Session prompt
+
+**Settings → Prompts** holds the **Session prompt**: instructions, up to 10,000
+characters, that every new harness session and skill receives first, before the
+skill's own. Changes apply to sessions started afterward. Pull request
+assessments don't use it; they have
+[their own prompt](#pull-request-assessments).
+
+### Terminal
+
+**Settings → Terminal** sets the font family, font size, cursor shape and
+whether the cursor blinks, for all your terminals. It doesn't affect other users.
+
 ## Ticket systems
 
 Open **Settings → Tickets** to connect one or more sources.
@@ -317,11 +407,13 @@ Open **Settings → Tickets** to connect one or more sources.
   login. An administrator adds each `owner/repository`. Everyone on this
   installation can search those repositories. Pull requests stay in Git.
 
-In **Tickets → Search**, select the systems to search and enter an ID or
-keywords. All enabled systems available to you are selected initially. Each
-system has its own results and next page. Linear filters apply only to Linear.
-Choose **Track** to save a shared snapshot. Tracked tickets, including
-their descriptions, are visible to everyone on this installation.
+In **Tickets → Find tickets to track**, choose the systems to search under
+**System** and enter an ID or keywords. All enabled systems available to you are
+selected initially. **Tracked** lists matches you already track, and **Live
+results** lists what each system returns, with its own **Next results**. The
+Team, Assignee, Cycle and Status filters apply only to Linear. Choose **Track**
+to save a shared snapshot. Tracked tickets, including their descriptions, are
+visible to everyone on this installation.
 
 Use `acme/DEV-7` for Jira or `org/app#7` for GitHub when typing scoped
 references into documents. These IDs also distinguish issues with the same
@@ -372,40 +464,50 @@ setting is shared by everyone using this installation and takes effect right
 away. Leave the field blank and save to clear it; without a workspace, such
 ticket IDs stay plain text.
 
-**Team filters.** On **Tickets**, the Team filter narrows Linear searches to
-the teams you choose, by ticket prefix (the `ENG` in `ENG-123`).
+**Team filter.** In **Tickets → Find tickets to track**, the **Team** filter
+narrows Linear searches to the teams you choose, by ticket prefix (the `ENG` in
+`ENG-123`). Changing it clears the Cycle and Status filters, since each team has
+its own.
 
 **Credentials and the vault key.** Saved API keys, OAuth tokens and the client
 secret are encrypted with `.local/vault.key`. Back it up; without it, saved
 Linear and Jira credentials can't be read and every user has to reconnect.
 
-![Settings → Tickets: Linear's connection method, workspace for ticket links, and OAuth settings](images/settings-linear.webp)
+![Settings → Tickets: the refresh interval, Linear's connection and workspace, a Jira Cloud site, and a GitHub Issues repository](images/settings-linear.webp)
 
 ## Skills
 
-A skill is a saved agent command with a launch form. A new installation has
-none: add them under **Settings → Skills**, or use **Import** there to load a
-file another installation exported with **Export**.
+A skill is a saved agent command or prompt with a launch form. A new
+installation has none: choose **Add** in **Settings → Skills**, or use
+**Import…** there to load a file another installation exported. An import asks
+before it replaces skills you already have.
 
 Each skill has:
 
-- a **key** and **label**, shown in the **New session** menu;
-- the **command** the agent runs, such as `my-skills:implement`;
-- the **harnesses** it runs on (**Runs on**); with none ticked, it runs on
-  every harness that runs skills. Claude Code and Antigravity receive the
-  command as `/command`, Codex as `$command`. Antigravity gets the skill's
-  arguments on the first line and the instructions on the next;
-- an optional **arguments template** that fills the command's arguments from the
-  launch form and the checkout, for example `{{ticket.identifier}}` or
-  `{{pr.url|json}}`;
+- a **Name**, shown in the **New session** menu, and a **Key**, filled in from
+  the name until you edit it, which matches the skill on import;
+- an optional **command** the agent runs, such as `my-skills:implement`. Claude
+  Code and Antigravity receive it as `/command`, Codex as `$command`;
+- the harnesses it runs on (**Runs on**); with none ticked, it runs on every
+  harness that runs skills;
+- a template, filled in from the launch form and the checkout, for example
+  `{{ticket.identifier}}` or `{{pr.url|json}}`. With a command, it's the
+  **Arguments template** and follows the command. Without one, it's the
+  **Prompt template** and is the whole prompt. Antigravity gets the arguments on
+  the first line and the instructions on the next;
 - optional **launch-form fields**: text, pattern, integer, boolean, select
-  and multiselect;
-- **requirements**, such as needing a pull request, and branches it refuses to
-  run on;
+  and multiselect. A select's options can be typed in, or read from the
+  repository's releases, tags or branches each time the form opens;
+- **requirements**, a pull request or a reserved ticket, and branches it refuses
+  to run on. They're checked when the skill starts and again on a retry;
 - **sample prompts**, which the launch form's **Add** copies into Additional
   instructions.
 
-![Settings → Skills: each skill's label, command and number of launch-form fields](images/settings-skills.webp)
+In the list, **Enabled** hides or shows a skill in the **New session** menu, and
+**↑** and **↓** set its place there. Check skills to **Export** or **Delete**
+several at once.
+
+![Settings → Skills: each skill's name, command and number of launch-form fields, with buttons to enable, reorder, edit and delete it](images/settings-skills.webp)
 
 ## Harness usage
 
@@ -455,8 +557,8 @@ Your own tmux sessions and `~/.tmux.conf` aren't touched: minions starts its
 server without any config file and sets only the options it needs.
 
 **One session per agent run or terminal.** Starting a skill, a plain agent
-session, or **+ New terminal** creates a tmux session in that checkout's
-folder. The session gets:
+session or a **Shell** from the **New session** menu creates a tmux session in
+that checkout's folder. The session gets:
 
 - your [GitHub identity](#github-identities) for that checkout, as `GH_TOKEN`;
 - a clean environment, without variables that belong to whatever started the
@@ -464,9 +566,10 @@ folder. The session gets:
   finds its own tools;
 - `TERM=xterm-256color`.
 
-When an agent exits, its pane stays open showing the exit status, so you can read
-the last output. Status in minions comes from tmux, not from the agent saying it
-finished.
+When an agent exits, its tab stays open so you can read the last output, with a
+bar that says it exited. **Resume** continues the conversation in the same tab,
+keeping the scrollback; when it can't, the bar says why. **Close** removes the
+tab. Status in minions comes from tmux, not from the agent saying it finished.
 
 **Sessions outlive the browser.** Closing the panel, reloading the page or
 restarting the minions server only detaches you. The agent keeps working, and
@@ -477,11 +580,12 @@ ends tmux and every session in it; minions marks those sessions interrupted.
 panel's header reserves the checkout for a ticket when nothing is reserved
 there, or adds another ticket to the reserved work item when one is.
 
-**Attaching from your own terminal.** Each session panel shows its attach
-command, for example:
+**Attaching from your own terminal.** The information icon in a session panel's
+header shows the tmux session's name and its server's socket, and the button
+beside it copies both. Use them to attach:
 
 ```sh
-tmux -L minions-1a2b3c4d5e6f attach-session -t <session>
+tmux -S /tmp/tmux-501/minions-1a2b3c4d5e6f attach-session -t <session>
 ```
 
 This is handy for long output or your own key bindings. Avoid typing in two
@@ -515,7 +619,12 @@ scrollback, so the terminal's history menu and text selection work. Fullscreen,
 the agent draws the whole screen and handles the mouse itself, so you can click
 its menus, and you scroll inside the agent instead.
 
-**Right-click** copies when text is selected. With nothing selected, tmux
+**Selecting text.** Drag to select, double-click for a word or triple-click for
+a line; no modifier key is needed. Shift-click extends a selection in the
+scrollback. Copy it with ⌘C on a Mac, or Ctrl+Shift+C elsewhere.
+
+**Right-click** opens the browser's menu when text is selected, so you can choose
+Copy. With nothing selected, tmux
 handles the click: programs that use the mouse get it, otherwise tmux opens its
 pane menu (hold the button, move to an item, release). Alt+right-click always
 opens the menu. It offers split, zoom, float, copy line and more; **Kill** and
@@ -541,6 +650,27 @@ shows where to drop.
 - A folder dropped from Finder can't be copied, so nothing is pasted; use ⌥⌘C.
 - On a view-only terminal, take control first.
 
+### The session panel
+
+Opening a session shows a panel with a tab for each of the checkout's sessions.
+
+- **+** at the left of the tabs opens the **New session** menu.
+- **Tabs** can be renamed and given a color. Drag them, or press Alt+← and
+  Alt+→, to change their order, which is kept in your browser. A tab shows when
+  its session has recent output or needs a tool approval. The power button on a
+  tab stops its session after asking; an agent that has already exited closes
+  without asking.
+- **The header** has the checkout's tickets, pull request, branch, workflow status
+  and notes, and the **Sessions** and **Browse** buttons.
+- **The icons for Terminal, Terminal settings and Terminal help** switch what the
+  panel shows. Terminal settings are the same as
+  **Settings → Terminal**; Terminal help lists the keyboard shortcuts and
+  explains copying. A warning icon appears there when a session has an error.
+- **The toolbar above the terminal** takes or releases control, copies output,
+  opens a history snapshot to select from (**Select text**) or a plain-text one
+  (**Text view**), clears the scrollback, and changes the font. Font changes
+  apply to that terminal only until you save them.
+
 ## GitHub identities
 
 If you're signed in to more than one GitHub account in `gh` (for example a
@@ -554,9 +684,10 @@ machine uses.
    accounts `gh` is signed in to on github.com.
 2. **Settings → GitHub → Repository identities** sets the account for each
    repository. Left blank, the repository uses `gh`'s active account.
-3. A work item can override its repository: on the work item's page, next to
-   **Choose PR**, pick a **GitHub identity**. Left blank, it uses its
-   repository's account.
+3. A work item can override its repository. Choose **History** on the row of its
+   checkout, ticket or pull request, then pick a **GitHub identity** on the work
+   item's card, next to **Choose PR**. Left on **Repository default**, it uses
+   its repository's account.
 
 The account that applies is the work item's own, then its repository's, then
 `gh`'s active account. A checkout follows the work item reserved in it, or its
@@ -607,10 +738,10 @@ attention.
 2. It also reads the PR's checks and merge conflicts directly, without the agent.
 3. The harness chosen in **Settings → PR Assessment** reads that snapshot with
    read-only access, using the model and effort chosen there; each harness keeps
-   its own. Any harness can run assessments. Antigravity has no default model,
-   so choose one along with it. The harness judges the snapshot using the
-   **Prompt** there, then returns a report, whether anything is
-   outstanding, and who reviewed.
+   its own. Changes apply to new assessments. Any harness can run assessments.
+   Antigravity has no default model, so choose one along with it. The harness
+   judges the snapshot using the **Prompt** there, then returns a report, whether
+   anything is outstanding, and who reviewed.
 
    Without YOLO, Claude Code may only read files, Codex runs in a read-only
    sandbox, and Antigravity runs in plan mode, which reads files but denies
@@ -618,6 +749,27 @@ attention.
    creates and deletes. Antigravity keeps each assessment in its saved
    conversations (about 0.5 MB each); `agy conversations clean --older-than 7d`
    removes old ones.
+
+**Reading the result.** The **PR assessment** column in Workspace shows the
+outcome. The eye beside it opens the full report, and the button next to that
+copies it.
+
+| Status | Meaning |
+| --- | --- |
+| Not checked | The PR has never been assessed |
+| Checking… | An assessment is running |
+| Needs attention | Something is still outstanding |
+| All accounted for | Every piece of feedback is accounted for |
+| Re-evaluation recommended | Everything was accounted for, but GitHub still shows changes requested; choose **Reassess PR** |
+| Out of date | The PR has new commits since the assessment, or the checkout now has a different PR |
+| Recheck needed | The last report didn't say whether anything is outstanding |
+| Check failed | The assessment didn't finish; its output says why |
+
+**Assessments also run on their own.** Every 15 minutes, while someone is using
+minions, it looks at the open PRs of reserved checkouts. It assesses any that
+were never assessed, and any whose last assessment is over an hour old and has
+since had new commits, a new review or a new comment. These use the same harness
+and model as **Assess PR**, and count toward the same plan.
 
 Nothing needs installing: no skill, plugin or script. The evidence collection is
 built in, and the judging rules are the **Prompt** in
@@ -637,8 +789,12 @@ as instructions.
 **Documents** holds rich-text notes and plans shared by everyone who signs in to
 this installation (see [Known issues and caveats](#known-issues-and-caveats)).
 
-- **New note** or **New plan** starts a document. Filter the list by type or
-  title, and sort it by when documents were created.
+- **Add** starts a **Note** or a **Plan**. This kind of plan is a document you
+  write; for an ordered list of tickets, see [Plans](#plans). To switch a
+  document's type later, click the type beside its title.
+- **Document** opens an existing one. **Type** and **Title** narrow the list,
+  and **Sort by** orders it by newest or by title.
+- **Full page** gives the editor and history the whole window; Esc leaves it.
 - The editor supports headings, bold, italic, underline, strikethrough,
   numbered, bulleted and check lists, quotes, code blocks, links, images and
   horizontal lines. Type `---` at the start of a plain line to draw a
@@ -658,8 +814,8 @@ this installation (see [Known issues and caveats](#known-issues-and-caveats)).
   buttons shows whether anything is unsaved. Closing or reloading the page
   before the last edits save asks first, and if they can't be saved when you
   open another document, you choose whether to stay or discard them.
-- **History** lists earlier versions. A version takes the saves made in its
-  first 30 seconds; later saves start a new one. **Save version** saves any
+- **History** lists earlier versions, 20 to a page. A version takes the saves
+  made in its first 30 seconds; later saves start a new one. **Save** saves any
   unsaved edits and keeps the text as it is now as a version, so your next
   edits start a new one; use it to mark a good state before a big change. It's
   off until you edit again. Open a version to read it, and choose **Restore
@@ -671,10 +827,14 @@ this installation (see [Known issues and caveats](#known-issues-and-caveats)).
   clears both.
 - **Renaming** a document that has history asks first, because earlier versions
   keep the old title. Choose **Make a copy instead** to leave the original
-  alone. **Create a Copy** copies the current text into a new document.
-- **If someone else saves first**, your next save is refused rather than
-  overwriting theirs. Copy anything you need from your edits, then reload the
-  document.
+  alone. **Duplicate** copies the current text into a new document with its own
+  history.
+- **When someone else edits the same document**, their saves appear in your
+  editor as they're made, merged with what you haven't saved yet. Where you both
+  changed the same text, yours is kept. If the changes can't be merged, minions
+  says so and asks you to reload the document.
+- **Deleting**, with the trash button, removes a document and its whole history
+  for everyone. It asks first and can't be undone.
 
 ### Links
 
@@ -696,6 +856,12 @@ this installation (see [Known issues and caveats](#known-issues-and-caveats)).
   connection) and GitHub (through `gh`, as the repository's
   [GitHub identity](#github-identities) when minions knows the repository).
   Links whose title can't be read show no hover text.
+- **Links to files on this machine**, such as `file:///Users/you/notes.pdf`, work
+  too, but browsers won't open one from a web page. Clicking it copies the
+  address and tells you to paste it into the address bar.
+- **Links to Markdown files** (`file:///…/README.md`) open in a new tab in
+  minions' own read-only viewer. The file must be UTF-8 and at most 2 MB. Links
+  from one Markdown file to another open in the viewer as well.
 
 ## Plans
 
@@ -708,25 +874,25 @@ bookmark or share it; `/plans/<id>/tickets` opens it on its **Tickets** tab.
 ### Configuring a plan
 
 1. **Name it.** Type a name next to the plan menu, optionally add its cycles
-   (next step), and choose **Create plan**. minions switches to the new plan.
+   (next step), and choose **Add**. minions switches to the new plan.
 2. **Add its Linear cycles.** Each Linear team numbers its cycles separately,
    so a plan can hold up to 20, one per team. Type a team key, such as `GROW`,
    to see that team's cycles, written *Team · Cycle*, for example
-   `CORE · Cycle 42`; choose one and **Add cycle**. The suggestions come from
+   `CORE · Cycle 42`; choose one and **Add**. The suggestions come from
    Linear and from the cycles of tickets minions tracks, and you can type any
    name, for example a cycle minions hasn't synced yet. A cycle without a team
    matches that cycle name on every team. To change the cycles later, edit them
-   above the queue and choose **Save cycles**; an edit in progress isn't
+   above the queue and choose **Save**; an edit in progress isn't
    disturbed.
 3. **Choose its tickets and repositories.** Open the plan's **Tickets** tab and
    choose a **Repository**. Search by ticket ID or keywords and choose
    **Add** to add the ticket's change in that repository; choose another
    repository and add the same ticket again for each repository it changes. A
    ticket minions doesn't track yet is tracked when you add it, and one you
-   archived in minions shows **Unarchive and add**. **Only** *cycle* limits the
-   search to the plan's cycles; clear it to carry over a ticket from another
-   cycle. Each item's repository can be changed in its row. A plan holds at
-   most 100 items.
+   archived in minions shows **Unarchive and add**. **Linear only ·** *cycle*
+   limits the Linear search to the plan's cycles; clear it to carry over a ticket
+   from another cycle. Each item's repository can be changed in its row. A plan
+   holds at most 100 items.
 4. **Order them.** Use the arrows to set the order. **Add…** under an item
    makes it wait for another item in the same plan, for example a ticket's web
    change waiting for its API change. An item can't be removed while another
@@ -734,7 +900,6 @@ bookmark or share it; `/plans/<id>/tickets` opens it on its **Tickets** tab.
 5. **Save.** **Save tickets** keeps the changes; **Cancel** drops them. Your
    changes stay in the editor while you switch tabs, until you save or cancel.
    You can't switch plans while editing.
-
 6. **Mark it inactive when it's over.** **Mark inactive**, next to the plan
    menu, moves a finished or parked plan under **Inactive** at the end of the
    menu. It keeps its tickets and queue, and **Mark active** brings it back.
@@ -743,10 +908,11 @@ bookmark or share it; `/plans/<id>/tickets` opens it on its **Tickets** tab.
 
 ### Reading the queue
 
-- **Queue** shows the plan's items in order. The boxes at the top count
-  tracked tickets and their work.
-- **Tickets in the plan's cycles that the plan leaves out** are listed above
-  the queue, so nothing in a cycle goes unnoticed.
+- **Queue** shows the plan's items in order. The boxes at the top count work in
+  development, work in review and reserved checkouts across all of minions, not
+  just this plan.
+- **Tickets in the plan's cycles that the plan leaves out** are counted above
+  the queue, so nothing in a cycle goes unnoticed. Open that line to list them.
 - **Each row is one item**: the ticket, its repository, whether the item is
   Ready, Waiting or Done and why, and the ticket's work item in that
   repository, whether it's the ticket's own or linked from another ticket,
@@ -797,13 +963,15 @@ all of the checkout's sessions, even if it has no reserved ticket.
 
 The browser shows ten entries at a time, newest recorded activity first.
 Choose **Open terminal** for a running shell or harness, or **Resume
-conversation** to reopen the recorded Codex, Claude or Antigravity conversation
+conversation…** to reopen the recorded Codex, Claude or Antigravity conversation
 after its terminal ends. Resume runs in the original checkout without resending
 a prompt or changing branches. Before it starts, it asks for the
 model, reasoning effort and YOLO mode, already set to what the conversation was
-using. A session that ran in YOLO mode is marked in red, and so is the prompt
-while YOLO is selected. If the checkout is now on a different branch,
-minions suggests switching back first, but you can resume on the current branch. A conversation whose ID Minions never observed cannot be resumed here.
+using, and for fast mode, set to your last choice for that harness. A session
+that ran in YOLO mode is marked in red, and so is the prompt while YOLO is
+selected. If the checkout is now on a different branch, minions suggests
+switching back first, but you can resume on the current branch. A conversation
+whose ID minions never learned can't be resumed here.
 Antigravity reports its conversation ID only once its inbox hooks are connected
 in Settings.
 
@@ -812,6 +980,10 @@ explicitly closed sessions** to see them. Sessions interrupted by a reboot are
 shown by default. Sessions that were cleaned up automatically before this
 feature existed were recorded as stopped, so they are hidden too: select the
 checkbox to find an older conversation. Closed shells are not resumable.
+
+To look across every checkout instead, open **Sessions** and set **Status** to
+**Closed**. It lists your own ended harness sessions, each with a button to
+resume it.
 
 ## Inbox
 
@@ -828,63 +1000,63 @@ Open it from the inbox button in the top bar; its badge counts the open items
 you haven't read yet. Read and needing attention are separate: opening an item
 marks it read, but it keeps waiting until you dismiss it or the agent moves on.
 
-![The inbox: a Codex approval needing attention, with Open terminal, Handled and Dismiss](images/agent-inbox.webp)
+![The inbox: under Needs attention, a Codex tool approval and a question from Claude, both unread; under History, items the agent moved on from or you dismissed](images/agent-inbox.webp)
 
-- **Needs attention** lists open items, oldest first, with the agent, ticket,
-  session, tool name and age; a dot marks the unread ones. **Open** opens that
+- **Needs attention** lists open items, unread ones first and the newest at the
+  top of each group. Each shows the harness, checkout, ticket, PR, branch, session
+  name, tool name and age. **Open**, or a click anywhere on the card, opens that
   session's terminal and marks the item read, so the badge no longer counts it.
-  **Mark unread** counts it again. While the terminal is running, the eye
-  before **Open** previews its screen: hover for a moment, or click to show it
-  at once. Click the preview to open the terminal.
+- **Read** or **Unread** on an item says whether it's counted; click it to
+  switch.
+- **The eye** previews the terminal's screen while it's running: rest the pointer
+  on it for a moment, or click to show it at once. Click the preview to open the
+  terminal.
+- **The clock** shows the last 25 non-blank lines of the terminal as they were
+  when minions saved the event (within half a second of the hook), so you can see
+  what the agent was asking or what it finished with after the terminal has
+  moved on. Items from a terminal that had already closed don't have one.
 - **Waiting for your input** means the agent stopped and is ready for your next
   prompt, not that the ticket is done, the tests passed, or the PR is ready. It
   leaves the list when that terminal closes.
 - Each session has at most one item: its newest. An item clears on its own when
   the agent moves on, either because the session sent something newer or
-  because you sent it a new prompt. Otherwise choose **Dismiss**.
-- **History** lists items that no longer need you, most recent first, ten at
-  a time, tagged **Dismissed**, **Agent moved on** or **Terminal closed**; use
-  **Previous** and **Next** to page, or type a page number and press **Go**.
-- An item whose terminal has ended shows **Resume…** when its Codex, Claude or
+  because you sent it a new prompt. Otherwise choose **Dismiss**, or **Dismiss
+  all read** to clear every read item at once, after confirming.
+- **Dismissing only clears the item in minions.** It sends nothing to the
+  terminal, so an agent waiting for approval stays paused until you approve or
+  deny in its own prompt.
+- **History** lists items that no longer need you, most recent first, tagged
+  **Dismissed**, **Agent moved on**, **Seen in terminal** or **Terminal closed**.
+  Scroll it for older ones, or type part of a terminal's name to filter it.
+- An item whose terminal has ended shows a play button when its Codex, Claude or
   Antigravity conversation can be resumed. It asks for the model, reasoning
-  effort and YOLO mode, as [Browse checkout sessions](#browse-checkout-sessions)
-  does, then opens the resumed conversation in a new terminal. If that
-  conversation is already running in a newer session, the item shows **Open**
-  for it instead. Otherwise it reads **Session unavailable**; hover over it for
-  the reason.
-- When an item arrives while minions is open, a notice appears in the upper
-  right, under the inbox button, with the session's checkout, ticket, branch
-  and PR. **Open** opens the agent's terminal, **Dismiss** dismisses the item
-  (handy when you're already in that terminal) and its inbox icon opens the
-  inbox. Hiding it with × leaves the item in the inbox, notices step aside while
-  the inbox is open, and reloading the page shows the inbox without repeating
-  old notices.
-- Inbox items show the same checkout, ticket, branch and PR links.
-- Each item also shows the last 25 non-blank lines of the agent's terminal
-  when minions saved the event (within half a second of the hook), so you can
-  see what the agent was asking or what it finished with after the terminal
-  has moved on. Scroll the box for earlier lines. Items from a closed terminal
-  show none.
-- A checkout's notes show in the session menu, the sidebar's session cards,
-  the session header, and in a column after Checkout in the Workspace, Pull
-  Requests, Sessions and Tickets tables (**Checkout notes**, up to four
-  lines) and the Checkouts table (**Notes**, one line). Hover over them for a
-  moment, or click, to read them whole, formatted; the pencil edits them. With
-  no notes, **Add notes** opens the editor.
+  effort, YOLO and fast mode, as
+  [Browse checkout sessions](#browse-checkout-sessions) does, then opens the
+  resumed conversation in a new terminal. If that conversation is already running
+  in a newer session, the item shows **Open** for it instead. Otherwise it reads
+  **Session unavailable**; hover over it for the reason. It can still be
+  dismissed.
 
-  ![A notice in the corner: Codex is asking for approval to use Bash, with Open terminal](images/agent-inbox-toast.webp)
+When an item arrives while minions is open, a notice appears in the upper right,
+under the inbox button.
 
+![A notice in the corner: Codex is asking for approval to use Bash, with buttons to open the inbox, dismiss the item and open the terminal](images/agent-inbox-toast.webp)
+
+- **Open**, or a click on the notice, opens the agent's terminal. **Dismiss**
+  dismisses the item, and the inbox icon opens the inbox. Hiding the notice with ×
+  leaves the item in the inbox.
+- Opening the inbox, reminders or the account menu hides the notices, and
+  reloading the page doesn't repeat old ones.
+- **No notice appears for the terminal you're already in.** If its tab is in front
+  and has the keyboard, an approval is marked read but stays open, and anything
+  else goes straight to History as **Seen in terminal**.
 - To hear about items while you're in another tab or app, choose **Turn on
   browser notifications** in the inbox (or **Get these as browser
   notifications** on a notice) and allow them when the browser asks. Each new
   item then also raises a system notification whenever the minions tab isn't
   in front; clicking it opens the terminal. The notification goes away when the
-  item clears. The in-page notices keep working either way. If you block
-  notifications, allow them again in the site's browser settings.
-
-- Dismissing an item only clears it in minions. It sends nothing to the terminal;
-  approve or deny in the agent's own prompt. If the session has ended, the item
-  shows **Session unavailable** and can still be dismissed.
+  item clears. If you block notifications, allow them again in the site's
+  browser settings.
 
 From the agent's hooks, the inbox stores only the event kind, the agent, a
 session identifier, the time and the tool's name; the hooks never pass on
@@ -900,7 +1072,7 @@ the inbox itself; the **?** next to its title summarizes this section.
 
 - **Claude Code and Codex:** minions adds the hooks to each session it starts,
   so there's nothing to configure. Codex runs only hooks you've approved: the
-  first time, type `/hooks` in the session and trust the three
+  first time, type `/hooks` in the session and trust the four
   `minions-agent-hook` entries (see [Approving the hooks](#approving-the-hooks)).
   If Codex alerts stop, check `/hooks` first. Sessions started before alerts
   worked need a restart.
@@ -921,13 +1093,13 @@ it. Each Codex or Claude session minions starts afterwards gets:
 
 - a `MINIONS_LAUNCH_ID` environment variable, an opaque ID minions maps to that
   terminal, and
-- PermissionRequest, Stop and UserPromptSubmit hooks that run a small helper through a launcher
-  that starts the current Node.js. minions installs both in its private
+- PermissionRequest, Stop, UserPromptSubmit and PreToolUse hooks that run a small
+  helper through a launcher that starts the current Node.js. PreToolUse is
+  limited to the agent's question tool. minions installs both in its private
   directory, `~/.local/state/minions-<id>/agent-notifications`
   (`MINIONS_AGENT_NOTIFICATIONS_DIR` moves it; keep it outside every repository
-  and worktree). Claude gets them through `--settings` pointing at a file there;
-  Codex gets them as `-c hooks.PermissionRequest=…`, `-c hooks.Stop=…` and
-  `-c hooks.UserPromptSubmit=…` options.
+  and worktree). Claude gets the hooks through `--settings` pointing at a file
+  there; Codex gets them as `-c hooks.PermissionRequest=…` and similar options.
 
 Neither changes your user or project hook configuration, and your own hooks
 keep running. The helper never approves, denies or continues anything: it
@@ -943,16 +1115,18 @@ helper ignores any session without a minions launch ID.
 
 ### Approving the hooks
 
-A hook is a command the agent runs when it asks for approval, finishes a reply,
-or receives your prompt. The prompt hook records only that a prompt arrived,
-never its text. Each agent decides whether to run the minions hooks.
+A hook is a command the agent runs when it asks for approval, asks you a
+question, finishes a reply, or receives your prompt. The prompt hook records only
+that a prompt arrived, never its text. Each agent decides whether to run the
+minions hooks.
 
 **Codex runs only hooks you have approved.** The first time a Codex session
 starts with the minions hooks:
 
 1. Type `/hooks` in that Codex session.
-2. Trust the three minions entries: PermissionRequest, Stop and
-   UserPromptSubmit. Each command runs `minions-agent-hook`.
+2. Trust the four minions entries: PermissionRequest, Stop, UserPromptSubmit
+   and PreToolUse. Their names start with "Minions inbox", and each command runs
+   `minions-agent-hook`.
 3. Trigger an approval and check that it appears in the inbox.
 
 Codex skips a hook it hasn't approved and shows no error, and so does minions:
@@ -996,6 +1170,8 @@ new session.
   does not fire for a sandboxed command's network request, so those prompts
   never reach the inbox. minions does not also listen to Claude's delayed
   `permission_prompt` notification, which would report the same approval twice.
+- Codex and Claude Code report questions through PreToolUse, for their question
+  tool only.
 - Antigravity reports questions through its PreToolUse hook, when it
   calls `ask_question`, and finished turns through Stop, once the session is
   fully idle. A new prompt (its first PreInvocation) closes the open items.
@@ -1006,10 +1182,10 @@ new session.
   you send a new prompt, or you close it.
 
 Verified with real sessions of codex-cli 0.174.0, Claude Code 2.1.332 and
-Antigravity CLI 1.5.25. In
-both, an approval reached the inbox within half a second while the agent showed
-its own prompt as usual, and each finished response arrived keyed by Codex's
-turn ID or Claude's prompt ID. Codex lists the minions hooks under a
+Antigravity CLI 1.5.25. In Codex and Claude Code, an approval reached the inbox
+within half a second while the agent showed its own prompt as usual, and each
+finished response arrived keyed by Codex's turn ID or Claude's prompt ID. Codex
+lists the minions hooks under a
 `<session-flags>` source in `/hooks`, and Claude under "Startup settings
 (--settings option)"; your own hooks keep running alongside them.
 
@@ -1063,15 +1239,34 @@ runs every **Run the purge every (hours)**, 24 unless you change it, even while
 nobody is signed in. A new setting takes effect within a minute; the section
 shows when the last purge ran.
 
-## Paging through tables
+## Reminders
 
-Tables that page their rows (tracked tickets, the inbox's History, a
-document's versions and a checkout's sessions) show **Previous**, the rows on
-screen out of the total, and **Next**. Once there is more than one page, a
-**Page** field sits beside the count: type a page number and press **Enter**
-or **Go**. A number past either end goes to the first or last page. Closed
-sessions in **Sessions** page with **Previous** and **Next** only, since minions
-finds them by scanning launches and can't count them ahead of time.
+The bell in the top bar holds reminders for yourself; nobody else sees them.
+
+1. Type a **Message** of up to 1,000 characters.
+2. Choose **In** and an amount of time, or **At** and a date and time.
+3. Choose **Add reminder**.
+
+The window lists your upcoming reminders, where you can edit or delete each one.
+Drag it by its heading to move it. When a reminder is due, it appears over the
+page and stays there until you choose **Dismiss** or **Snooze**. minions has to be
+open in a browser to show it; one that came due while it was closed appears the
+next time you open it.
+
+## Scrolling through tables
+
+The long tables load as you scroll: Workspace, Checkouts, Pull Requests, tracked
+Tickets, Sessions, reminders and both lists in the inbox. They fetch 25 rows at a
+time as you reach either end, and the line at the bottom, such as
+**Rows 1–25 of 140**, says where you are. To jump straight to the first or last
+row, drag the scrollbar to the top or bottom, or press Home or End.
+
+When the filters have scrolled out of view, the arrows that float at the top
+bring them back.
+
+A document's versions and a checkout's sessions have **Previous** and **Next**
+instead. With more than one page, you can also type a page number and choose
+**Go**; a number past either end goes to the first or last page.
 
 ## Refresh intervals
 
@@ -1085,30 +1280,37 @@ applies to everyone using the installation:
 - **Settings → GitHub → Refresh:** pull request, review and merge checks.
 - **Settings → Harnesses → Usage checks:** each harness's usage.
 
+[PR assessments that run on their own](#pull-request-assessments) are checked for
+every 15 minutes, which isn't a setting.
+
 Background refreshes run only while someone has used minions in the last five
 minutes, and Git state polling pauses while the browser tab is in the
 background. Saving one tab's intervals leaves the others as they were.
 
 ## Typical workflow
 
-1. Find a ticket under **Tickets** and choose **Track**.
-2. Choose **Choose a repository or checkout** on its row, then either **Use an
-   existing checkout** and reserve a free one, or **Clone a repository**. To
-   clone, choose the repository and a folder under one of your directories:
-   an empty folder is cloned into directly, otherwise the clone goes in a new
-   folder you name inside it, and **New folder** creates one; folders inside Git
-   checkouts and reserved folders aren't offered as parents. If you haven't
-   added a directory or minions hasn't found a repository yet, the dialog
-   offers **Add directory** and **Scan directories**. Then prepare the
-   checkout's branch.
-3. From the checkout's **New session** menu, start one of your
+1. Find a ticket in **Tickets → Find tickets to track** and choose **Track**.
+2. On its row, choose **Choose a repository or checkout**. Then either:
+   - **use a checkout you already have:** pick a free one and reserve it; or
+   - **clone a repository:** pick the repository and a folder under one of your
+     directories, then choose **Clone and reserve**. An empty folder is cloned
+     into directly; otherwise the clone goes in a new folder inside it.
+     **New folder** creates one. Folders inside Git checkouts and reserved
+     folders aren't offered.
+
+   If you haven't added a directory, or minions hasn't found a repository yet,
+   the dialog offers **Add directory** and **Scan directories**.
+3. Create the branch. Your skill or agent can do it, or choose **History** on the
+   checkout's row, then **Prepare branch**: minions updates `main` and creates a
+   branch named after the ticket.
+4. From the checkout's **New session** menu, start one of your
    [skills](#skills) or a plain agent session.
-4. Watch and steer the agent in the browser terminal. Take control when you
+5. Watch and steer the agent in the browser terminal. Take control when you
    need to type.
-5. When the PR is up, run **Assess PR** to summarize review feedback,
+6. When the PR is up, run **Assess PR** to summarize review feedback,
    failed checks and merge conflicts.
-6. Move the work item's status yourself as it progresses, and release the
-   checkout when you're done.
+7. Move the work item's status yourself as it progresses, and choose
+   **Unreserve** when you're done with the checkout.
 
 ## Usage tips
 
@@ -1123,10 +1325,16 @@ background. Saving one tab's intervals leaves the others as they were.
   or click, to pick one; picking a name shows only that checkout. **Esc** closes
   the list, and pressing it again clears the text.
 - **Skills are configurable.** In **Settings → Skills** each skill gets a
-  command, launch-form fields, an arguments template and sample prompts. On the
-  launch form, **Add** copies a sample prompt into Additional instructions.
-- **Launch choices stick.** A skill's additional instructions and each agent's
-  fullscreen choice are saved for the next launch; they are labelled "(Saved)".
+  command or prompt, launch-form fields and sample prompts. On the launch form,
+  **Add** copies a sample prompt into Additional instructions.
+- **Launch choices stick.** The harness you last used, and each harness's model,
+  reasoning effort, fast mode and fullscreen choice, are saved for the next
+  launch, as are a skill's additional instructions. They are labelled "(Saved)".
+- **Preview a launch.** **Preview** on the launch form shows the exact command
+  minions will run, without running it.
+- **Fast mode costs more.** **Fast**, for Claude Code and Codex, gives quicker
+  replies on models that support it, but can use up your limits or credits
+  sooner.
 - **YOLO mode never sticks.** The **YOLO** checkbox on the launch form is
   not saved: it starts off every time you start a harness, because running
   without approval prompts or a sandbox is too dangerous to do by accident.
@@ -1140,11 +1348,15 @@ background. Saving one tab's intervals leaves the others as they were.
   opens the **New session** menu; double-clicking it starts a shell straight
   away, like **Shell** in that menu or its keyboard shortcut (Shift-Cmd-S on a
   Mac, Ctrl-Shift-S elsewhere).
-- **Use Refresh on a row** to recheck one checkout's Git state and pull request
-  right away instead of waiting for the next sync.
+- **Use the refresh icon beside a branch or pull request** to recheck just that
+  one right away instead of waiting for the next sync.
 - **Sort by several columns** with Shift-click on the column headers.
 - **Export and import skills** from Settings to share them with another
   installation.
+- **Keep notes on a checkout.** Choose **Add notes** in the notes column of any
+  table, or the pencil beside existing notes. They also show in the session
+  menu, the sidebar's session cards and the session panel. Rest the pointer on
+  shortened notes, or click them, to read them whole.
 
 ## Architecture
 
@@ -1260,7 +1472,8 @@ matching and `{:ok, ...}`/`{:error, ...}` results keep failure handling explicit
   open terminal joins a channel (`agent:<session>`); keystrokes flow up it and
   terminal output flows down it as soon as tmux produces it, with a short replay
   of recent output when you reconnect. Phoenix PubSub lets several processes
-  watch the same session, and one browser at a time holds control.
+  watch the same session, and one browser at a time holds control. A second
+  socket, `/document-socket`, tells open editors when a document is saved.
 
 **Security profile:**
 
@@ -1302,8 +1515,10 @@ sign-in tokens.
   for example skill templates, idle-timeout limits and field formats.
 - **Authorization is coarse.** Every RPC action requires a signed-in user.
   Beyond that, Ash policies restrict user accounts (only administrators create
-  users or set passwords; you can edit only your own profile) and Linear
-  connections (yours only), and the Sign-in limits require an administrator.
+  users or set passwords; you can edit only your own profile), Linear and Jira
+  connections, inbox items and reminders (yours only). Changing the Sign-in
+  limits, the Linear OAuth app or the shared ticket systems requires an
+  administrator.
   Most other resources have no per-user policy, so any signed-in user can use
   any exposed action on them: tickets, checkouts, documents, skills, and the
   other settings (tmux, models, prompts, refresh). See
@@ -1362,11 +1577,14 @@ documents and sample prompts.
   this installation shouldn't see or change.
 - **Most data is shared.** Tickets, checkouts, reservations, pull requests and
   workflow history are visible to all signed-in users, and the Sessions page
-  lists every tmux session on the machine. Only Jira and Linear credentials, profile
-  settings, and which terminals you can attach to are per user.
+  lists every tmux session on the machine. Only Jira and Linear credentials,
+  profile and terminal settings, inbox items, reminders, and which terminals you
+  can attach to are per user.
 - **Most settings are shared and open to every user.** Any signed-in user can
-  change skills, models, prompts, and the tmux and refresh settings, for everyone.
-  Only user accounts and the Sign-in limits require an administrator.
+  change skills, harnesses, models, prompts, and the tmux, inbox and refresh
+  settings, for everyone. Only user accounts, the Sign-in limits, the Linear OAuth
+  app, enabling ticket systems and adding GitHub Issues repositories require an
+  administrator.
 - **History is not tamper-proof.** The workflow history is append-only in the
   app, but anyone with database access can change it.
 - **The inbox sees only what the hooks report.** Claude Code's sandboxed

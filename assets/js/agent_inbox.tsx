@@ -811,16 +811,18 @@ function InboxHelpDialog({
           <strong>Claude Code and Codex:</strong> minions adds the hooks to each
           session it starts, so there's nothing to configure. Codex runs only
           hooks you've approved: the first time, type <code>/hooks</code> in the
-          session and trust the three <code>minions-agent-hook</code> entries.
-          If Codex alerts stop, check <code>/hooks</code> first. Sessions
-          started before alerts worked need a restart.
+          session and trust the four <code>minions-agent-hook</code> entries. If
+          Codex alerts stop, check <code>/hooks</code> first. Sessions started
+          before alerts worked need a restart.
         </li>
         <li>
           <strong>Antigravity:</strong> it reads hooks only from its own
           configuration, so choose <strong>Connect to the inbox</strong> on its
           row in Settings → Harnesses. That adds a <code>minions-inbox</code>{" "}
           entry to <code>~/.gemini/config/hooks.json</code>. If that file was
-          edited and alerts stopped, disconnect and connect again.
+          edited and alerts stopped, disconnect and connect again. It sends
+          questions and finished turns, not tool approvals; answer those in its
+          terminal.
         </li>
         <li>
           <strong>Every harness:</strong> alerts are on unless{" "}
