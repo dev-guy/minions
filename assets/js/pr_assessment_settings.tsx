@@ -343,7 +343,7 @@ function AssessmentPromptEditor({
   const invalid = length === 0 || length > 10_000;
   return (
     <section className="panel prompt-settings" id="pr-assessment-prompt">
-      <h2 id="pr-assessment-label">Assessment prompt</h2>
+      <h2 id="pr-assessment-label">Prompt</h2>
       <p id="pr-assessment-help" className="muted">
         How the PR health check's agent judges review feedback: what counts as
         accounted for, uncertain or outstanding, how to write the report, and

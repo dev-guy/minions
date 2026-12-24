@@ -604,93 +604,66 @@ a:hover {
     filter: hue-rotate(600deg) saturate(1.2);
   }
 }
-/* Supervillain boss: a red scarf swoops on and a stern brow drops while the
-   minion puffs up and lifts its chin, then both whisk away. */
-.brand-mark[data-animation="boss"] .brand-window img {
-  animation: brand-boss 2.2s ease-in-out;
+/* Salute: the minion stands tall, a gloved hand snaps up to its brow, holds
+   there, then drops smartly back out of view. */
+.brand-mark[data-animation="salute"] .brand-window img {
+  animation: brand-salute 2.2s ease-in-out;
 }
-.brand-mark[data-animation="boss"] .brand-window::before,
-.brand-mark[data-animation="boss"] .brand-window::after {
+/* The bent arm, drawn over the whole window: a yellow sleeve and a dark glove
+   held flat at the brow. It swings about the shoulder. */
+.brand-mark[data-animation="salute"] .brand-window::before {
   content: "";
   position: absolute;
   z-index: 1;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 20' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18.6 21 20.2 11.4 17.2 6.2' stroke='%237a5a00' stroke-width='3.8'/%3E%3Cpath d='M18.6 21 20.2 11.4 17.2 6.2' stroke='%23fbdc4a' stroke-width='2.8'/%3E%3Cpath d='M17.4 6 12.4 2.9M16.6 6.6 15.2 7' stroke='%23262626' stroke-width='2.3'/%3E%3C/svg%3E")
+    0 0 / 100% 100% no-repeat;
+  transform-origin: 19px 20px;
   pointer-events: none;
   opacity: 0;
+  animation: brand-salute-arm 2.2s ease-in-out both;
 }
-.brand-mark[data-animation="boss"] .brand-window::before {
-  left: -3px;
-  top: 13.5px;
-  width: 28px;
-  height: 3px;
-  border-radius: 1.5px;
-  background: repeating-linear-gradient(90deg, #b91c1c 0 3px, #dc2626 3px 4px);
-  box-shadow: 0 0.5px 0 #7f1d1d;
-  rotate: -5deg;
-  animation: brand-boss-scarf 2.2s ease-in-out both;
-}
-.brand-mark[data-animation="boss"] .brand-window::after {
-  left: 7.5px;
-  top: 2.5px;
-  width: 9px;
-  height: 1.6px;
-  border-radius: 1px;
-  background: #1f2937;
-  rotate: 10deg;
-  animation: brand-boss-brow 2.2s ease-in-out both;
-}
-@keyframes brand-boss {
+@keyframes brand-salute {
   0%,
   100% {
     transform: none;
   }
-  18%,
-  70% {
-    transform: translateY(-1px) rotate(-3deg) scale(1.05);
+  10% {
+    transform: scale(1.03, 0.95);
   }
-  78% {
-    transform: translateY(-0.5px) rotate(2deg) scale(1.03);
+  22%,
+  72% {
+    transform: scale(0.98, 1.05);
+  }
+  82% {
+    transform: scale(1.02, 0.97);
   }
 }
-@keyframes brand-boss-scarf {
-  0% {
+@keyframes brand-salute-arm {
+  0%,
+  8% {
     opacity: 0;
-    transform: translateX(-26px);
+    transform: translateY(8px) rotate(75deg);
   }
   10% {
     opacity: 1;
   }
-  20% {
-    transform: translateX(1px);
+  22% {
+    transform: rotate(-5deg);
   }
-  26%,
-  80% {
+  27%,
+  72% {
     opacity: 1;
     transform: none;
   }
-  48% {
-    transform: translateY(-0.5px) skewX(-8deg);
-  }
-  96%,
-  100% {
-    opacity: 0;
-    transform: translateX(28px);
-  }
-}
-@keyframes brand-boss-brow {
-  0%,
-  16% {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  24%,
   84% {
     opacity: 1;
-    transform: none;
+    transform: translateY(8px) rotate(75deg);
   }
-  94%,
+  86%,
   100% {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(8px) rotate(75deg);
   }
 }
 /* Disguise kit: a mustache pops on, a fedora drops onto its head, it glances
@@ -822,127 +795,6 @@ a:hover {
   100% {
     opacity: 0;
     transform: translate(-4px, 14px) rotate(-35deg);
-  }
-}
-/* Banana phone: a banana slides up to its ear, it answers, a puzzled "…?"
-   pops up, then it eats the banana in three bites. */
-.brand-mark[data-animation="banana"] .brand-window img {
-  animation: brand-banana 2.6s ease-in-out;
-}
-.brand-mark[data-animation="banana"] .brand-window::before,
-.brand-mark[data-animation="banana"] .brand-window::after {
-  position: absolute;
-  z-index: 1;
-  pointer-events: none;
-  opacity: 0;
-}
-.brand-mark[data-animation="banana"] .brand-window::before {
-  content: "";
-  left: 0.5px;
-  top: 5px;
-  width: 8px;
-  height: 11px;
-  box-sizing: border-box;
-  border-left: 2.6px solid #fde047;
-  border-radius: 50%;
-  filter: drop-shadow(0 0 0.4px #7a5a00);
-  rotate: 18deg;
-  animation: brand-banana-fruit 2.6s ease-in-out both;
-}
-.brand-mark[data-animation="banana"] .brand-window::after {
-  content: "…?";
-  right: 0.5px;
-  top: 0.5px;
-  padding: 0.5px 1.2px;
-  border-radius: 2px;
-  background: #fff;
-  color: #0b2e4a;
-  font:
-    800 5px/1 system-ui,
-    sans-serif;
-  letter-spacing: 0;
-  box-shadow: 0 0 0 0.4px #0b2e4a66;
-  animation: brand-banana-bubble 2.6s ease-out both;
-}
-@keyframes brand-banana {
-  0%,
-  100% {
-    transform: none;
-  }
-  18%,
-  60% {
-    transform: rotate(-6deg);
-  }
-  66% {
-    transform: none;
-  }
-  72% {
-    transform: scale(1.03, 0.96);
-  }
-  78% {
-    transform: none;
-  }
-  84% {
-    transform: scale(1.03, 0.96);
-  }
-  90% {
-    transform: none;
-  }
-}
-@keyframes brand-banana-fruit {
-  0%,
-  6% {
-    opacity: 0;
-    transform: translate(-8px, 4px);
-    clip-path: inset(0 0 0 0);
-  }
-  18% {
-    opacity: 1;
-    transform: none;
-  }
-  40% {
-    transform: rotate(-4deg);
-  }
-  60% {
-    transform: none;
-    clip-path: inset(0 0 0 0);
-  }
-  72% {
-    clip-path: inset(30% 0 0 0);
-  }
-  78% {
-    opacity: 1;
-    clip-path: inset(55% 0 0 0);
-  }
-  84% {
-    opacity: 1;
-    clip-path: inset(80% 0 0 0);
-  }
-  90%,
-  100% {
-    opacity: 0;
-    clip-path: inset(100% 0 0 0);
-  }
-}
-@keyframes brand-banana-bubble {
-  0%,
-  26% {
-    opacity: 0;
-    transform: scale(0.3) translateY(3px);
-  }
-  32% {
-    opacity: 1;
-    transform: scale(1.15);
-  }
-  36%,
-  56% {
-    opacity: 1;
-    transform: none;
-  }
-  64%,
-  100% {
-    opacity: 0;
-    transform: translateY(-3px);
   }
 }
 /* Clone stack: the minion shrinks into a corner, two half-size copies drop
@@ -1715,12 +1567,9 @@ a:hover {
   .brand-mark[data-animation="shimmer"] .brand-window::after,
   .brand-mark[data-animation="doze"] .brand-window::before,
   .brand-mark[data-animation="doze"] .brand-window::after,
-  .brand-mark[data-animation="boss"] .brand-window::before,
-  .brand-mark[data-animation="boss"] .brand-window::after,
+  .brand-mark[data-animation="salute"] .brand-window::before,
   .brand-mark[data-animation="disguise"] .brand-window::before,
   .brand-mark[data-animation="disguise"] .brand-window::after,
-  .brand-mark[data-animation="banana"] .brand-window::before,
-  .brand-mark[data-animation="banana"] .brand-window::after,
   .brand-mark[data-animation="clones"] .brand-window::before,
   .brand-mark[data-animation="clones"] .brand-window::after,
   .brand-mark[data-animation="ai"] .brand-window::before,
@@ -4086,9 +3935,6 @@ html:has(.agent-overlay) {
   max-width: 420px;
   font-weight: 600;
 }
-#pr-assessment-agent-form {
-  max-width: 720px;
-}
 .agent-profile-fields {
   display: flex;
   flex-wrap: wrap;
@@ -5548,7 +5394,17 @@ html:has(.agent-overlay) {
   display: grid;
   gap: 20px;
   padding: 24px;
+}
+.terminal-settings,
+#scan-roots,
+#harness-settings,
+#pr-assessment-agent,
+.prompt-settings {
   max-width: 720px;
+}
+/* In the grid, the panel fills its column like the cards beside it. */
+.settings-grid > .terminal-settings {
+  max-width: none;
 }
 .terminal-settings h2,
 .terminal-settings p {
@@ -9232,12 +9088,11 @@ dialog.agent-inbox-dialog p.agent-inbox-item-meta {
 .agent-inbox-item-past .agent-inbox-item-main {
   opacity: 0.72;
 }
-/* Needs attention scrolls in a window of its own that grows to about 80% of
-   the dialog's spare height. History scrolls with the dialog: its heading
-   sticks at the top once it gets there and its range line at the bottom.
-   The padding keeps the cards' hover shadow in view. */
+/* Needs attention and History each scroll in a window of their own. Needs
+   attention grows to about half the dialog's spare height and History takes
+   what's left. The padding keeps the cards' hover shadow in view. */
 .agent-inbox-window {
-  max-height: max(11rem, calc((100dvh - 400px) * 0.8));
+  max-height: max(11rem, calc((100dvh - 400px) * 0.5));
   margin-inline: -6px;
   padding: 2px 6px 6px;
   overflow-x: hidden;
@@ -9245,43 +9100,42 @@ dialog.agent-inbox-dialog p.agent-inbox-item-meta {
   scrollbar-gutter: stable;
 }
 /* The rows fit the dialog's width; only a hidden tooltip could widen it, and
-   that must not make it scroll sideways. History scrolls with the dialog, so
-   the dialog's scrollbar starts at History's first card once History is at
-   the top (the inbox sets the offset), like the tables' scrollbars. */
+   that must not make it scroll sideways. */
 dialog.agent-inbox-dialog {
   overflow-x: hidden;
-  scrollbar-color: auto;
 }
-dialog.agent-inbox-dialog::-webkit-scrollbar {
-  width: 10px;
+dialog.agent-inbox-dialog[open],
+.agent-inbox-body:not([hidden]),
+.agent-inbox-history {
+  display: flex;
+  flex-direction: column;
 }
-dialog.agent-inbox-dialog::-webkit-scrollbar-track {
-  margin-top: var(--inbox-scrollbar-top, 0px);
-  margin-bottom: 12px;
-  background: #dfe8f3;
+.agent-inbox-body,
+.agent-inbox-history,
+.agent-inbox-history > .agent-inbox-window {
+  flex: 0 1 auto;
+  min-height: 0;
 }
-dialog.agent-inbox-dialog::-webkit-scrollbar-thumb {
-  border: 2px solid transparent;
-  border-radius: 999px;
-  background: #7f9bbd padding-box;
+.agent-inbox-body > :not(.agent-inbox-history) {
+  flex: none;
 }
-dialog.agent-inbox-dialog::-webkit-scrollbar-thumb:hover {
-  background: #56769c padding-box;
+.agent-inbox-history > .agent-inbox-window {
+  max-height: none;
 }
-.agent-inbox-section h3.agent-inbox-sticky-title {
-  position: sticky;
-  top: -28px;
-  z-index: 2;
-  margin: 0 -28px 10px;
-  padding: 10px 28px;
-  background: #f2f7fd;
+/* Too short to share: the dialog scrolls, with both windows at a usable size. */
+@media (max-height: 680px) {
+  .agent-inbox-body,
+  .agent-inbox-history {
+    flex: none;
+  }
+  .agent-inbox-history > .agent-inbox-window {
+    flex: none;
+    max-height: 16rem;
+  }
 }
 /* History's terminal-name filter sits at the right end of its heading. */
-.agent-inbox-history h3.agent-inbox-sticky-title {
-  display: flex;
-  align-items: center;
+.agent-inbox-history h3 {
   justify-content: space-between;
-  gap: 12px;
 }
 .agent-inbox-history-search {
   width: min(220px, 50%);
@@ -9305,59 +9159,6 @@ dialog.agent-inbox-dialog::-webkit-scrollbar-thumb:hover {
   border-color: #264f80;
   box-shadow: 0 0 0 3px rgb(38 79 128 / 0.18);
 }
-.agent-inbox-title-button,
-.app-shell button.agent-inbox-title-button,
-dialog button.agent-inbox-title-button {
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  transition: color 0.15s;
-}
-.agent-inbox-title-button:hover,
-dialog button.agent-inbox-title-button:hover {
-  background: none;
-  color: #264f80;
-}
-.agent-inbox-title-button,
-dialog button.agent-inbox-title-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-/* A small round button beside the heading shows it can be clicked, and which
-   way a click scrolls. */
-.agent-inbox-title-arrow {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border: 1px solid #c9dcf1;
-  border-radius: 999px;
-  background: #fff;
-  color: #5b6f86;
-  transition:
-    background-color 0.15s,
-    border-color 0.15s,
-    color 0.15s,
-    transform 0.15s;
-}
-.agent-inbox-title-button:hover .agent-inbox-title-arrow {
-  border-color: #9fc0e6;
-  background: #e6f0fb;
-  color: #264f80;
-  transform: translateY(-1px);
-}
-.agent-inbox-title-button:focus-visible .agent-inbox-title-arrow {
-  outline: 2px solid #264f80;
-  outline-offset: 2px;
-}
-.agent-inbox-flow > .table-edge,
 .agent-inbox-window > .table-edge {
   display: flex;
   justify-content: center;
@@ -9365,14 +9166,6 @@ dialog button.agent-inbox-title-button {
 }
 dialog.agent-inbox-dialog p.table-window-range {
   margin: 6px 0 0;
-}
-dialog.agent-inbox-dialog .agent-inbox-history p.table-window-range {
-  position: sticky;
-  bottom: -28px;
-  z-index: 2;
-  margin: 0 -28px;
-  padding: 8px 28px 10px;
-  background: #f2f7fd;
 }
 /* The ? opens this: prose with a list, so it reads like the guide. The guide
    link is a secondary action, so it sits on the left. */
@@ -9711,7 +9504,6 @@ button.agent-inbox-toast-inbox:hover {
 
 /* Settings → Harnesses */
 .harness-row {
-  max-width: 760px;
   margin-top: 12px;
   padding: 14px 16px;
   border: 1px solid #dfe6ef;
@@ -10610,7 +10402,7 @@ dialog button.table-edge-button[data-state="failed"]:hover {
 }
 
 /* In a page panel the range stays at the bottom of the viewport while its
-   rows scroll past, as History's does in the inbox. */
+   rows scroll past. */
 .app-shell .content .table-window-range {
   position: sticky;
   bottom: 0;

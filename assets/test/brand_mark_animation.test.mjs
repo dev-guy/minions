@@ -24,9 +24,8 @@ const added = [
   "curtain",
   "doze",
   "sugar-rush",
-  "boss",
+  "salute",
   "disguise",
-  "banana",
   "clones",
   "ai",
 ];

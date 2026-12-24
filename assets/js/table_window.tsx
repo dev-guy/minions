@@ -10,10 +10,6 @@ type ScrollProps = {
   children: React.ReactNode;
   className?: string;
   localScroll?: boolean;
-  // An ancestor that scrolls the rows instead of the window, and a sticky
-  // heading inside it that covers the rows' top edge.
-  scrollParent?: string;
-  stickyHeader?: string;
   layout?: string;
 };
 
@@ -110,17 +106,8 @@ export class TableWindowScroll extends React.Component<
   jumped: EdgeDirection | undefined;
   headResize?: ResizeObserver;
 
-  get parent() {
-    const { scrollParent } = this.props;
-    return scrollParent
-      ? this.element.current!.closest<HTMLElement>(scrollParent)
-      : null;
-  }
-
   get scrollRoot() {
-    return this.props.localScroll
-      ? this.element.current!
-      : (this.parent ?? window);
+    return this.props.localScroll ? this.element.current! : window;
   }
 
   get scrollPosition() {
@@ -130,16 +117,6 @@ export class TableWindowScroll extends React.Component<
 
   get top() {
     const element = this.element.current!;
-    const parent = this.parent;
-    if (parent) {
-      const header = this.props.stickyHeader
-        ? parent.querySelector(this.props.stickyHeader)
-        : null;
-      return Math.max(
-        parent.getBoundingClientRect().top,
-        header?.getBoundingClientRect().bottom ?? 0,
-      );
-    }
     const rootTop = this.props.localScroll
       ? element.getBoundingClientRect().top
       : Math.max(
@@ -328,7 +305,7 @@ export class TableWindowScroll extends React.Component<
         this.maybeLoad();
       },
       {
-        root: this.props.localScroll ? this.element.current : this.parent,
+        root: this.props.localScroll ? this.element.current : null,
         rootMargin: "120px 0px",
       },
     );

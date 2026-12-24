@@ -90,10 +90,10 @@ function PromptEditor({
     <section className="panel prompt-settings">
       <h2 id="session-prompt-label">Session prompt</h2>
       <p id="session-prompt-help" className="muted">
-        Shared instructions for every harness session, launch, and retry, except
-        the PR health check. The agent receives these first, then any action
-        instructions. Saving applies to future runs; active conversations keep
-        their current instructions.
+        Shared instructions for every new harness session and skill execution,
+        except the PR health check. The agent receives these first, then any
+        skill instructions. Saving applies to future runs; active conversations
+        keep their current instructions.
       </p>
       <form
         id="session-prompt-form"

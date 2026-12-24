@@ -1865,7 +1865,7 @@ function CheckoutJumpBar({
 const settingsTabs = [
   { id: "guide", label: "User guide" },
   { id: "general", label: "General" },
-  { id: "roots", label: "Directories" },
+  { id: "roots", label: "Checkouts" },
   { id: "git", label: "GitHub" },
   { id: "harnesses", label: "Harnesses" },
   { id: "inbox", label: "Inbox" },
@@ -4606,7 +4606,7 @@ function App() {
           <div className="empty">
             <h3>No checkouts discovered</h3>
             <p>
-              Add a directory in Settings → Directories to discover existing
+              Add a directory in Settings → Checkouts to discover existing
               GitHub checkouts.
             </p>
             <button onClick={() => setView("checkouts")}>
@@ -7141,7 +7141,23 @@ function App() {
                     aria-labelledby="settings-roots-tab"
                     hidden={settingsTab !== "roots"}
                   >
-                    <section className="panel">
+                    <RefreshIntervals
+                      id="checkout-refresh"
+                      title="Refresh"
+                      fields={[
+                        "git_active_seconds",
+                        "git_idle_seconds",
+                        "checkout_scan_minutes",
+                      ]}
+                    >
+                      Applies to everyone using this application. Git state
+                      refreshes while Workspace or Checkouts is visible and
+                      pauses when the browser tab is in the background. Full
+                      scans of the directories below run in the background while
+                      someone is signed in and use a new interval within a
+                      minute.
+                    </RefreshIntervals>
+                    <section id="scan-roots" className="panel">
                       <div className="toolbar">
                         <div className="stack-tight">
                           <h2>Directories</h2>
@@ -7215,22 +7231,6 @@ function App() {
                         </div>
                       )}
                     </section>
-                    <RefreshIntervals
-                      id="checkout-refresh"
-                      title="Checkout refresh"
-                      fields={[
-                        "git_active_seconds",
-                        "git_idle_seconds",
-                        "checkout_scan_minutes",
-                      ]}
-                    >
-                      Applies to everyone using this application. Git state
-                      refreshes while Workspace or Checkouts is visible and
-                      pauses when the browser tab is in the background. Full
-                      scans of these directories run in the background while
-                      someone is signed in and use a new interval within a
-                      minute.
-                    </RefreshIntervals>
                   </div>
                   <div
                     id="settings-guide-panel"
@@ -7382,6 +7382,21 @@ function App() {
                       tabIndex={0}
                     >
                       <div className="settings-grid">
+                        {name === "linear" && (
+                          <RefreshIntervals
+                            id="ticket-refresh"
+                            title="Refresh"
+                            fields={["ticket_minutes"]}
+                          >
+                            Applies to everyone using this application and to
+                            every enabled ticket system. Each tracked ticket
+                            refreshes its title, description, status, assignee
+                            and cycle where available until it is completed or
+                            canceled. Refreshes run in the background while
+                            someone is signed in and use a new interval within a
+                            minute.
+                          </RefreshIntervals>
+                        )}
                         {(() => {
                           const integration =
                             name === "linear"
@@ -7660,21 +7675,6 @@ function App() {
                           <RepositoryIdentities repositories={d.repositories} />
                         )}
                       </div>
-                      {tab === "tickets" && (
-                        <RefreshIntervals
-                          id="ticket-refresh"
-                          title="Tracked ticket refresh"
-                          fields={["ticket_minutes"]}
-                        >
-                          Applies to everyone using this application and to
-                          every enabled ticket system. Each tracked ticket
-                          refreshes its title, description, status, assignee and
-                          cycle where available until it is completed or
-                          canceled. Refreshes run in the background while
-                          someone is signed in and use a new interval within a
-                          minute.
-                        </RefreshIntervals>
-                      )}
                     </div>
                   ))}
                 </div>

@@ -22,9 +22,8 @@ test("the mascot shares one shuffle bag between clicks and timers", (t) => {
     "curtain",
     "doze",
     "sugar-rush",
-    "boss",
+    "salute",
     "disguise",
-    "banana",
     "clones",
     "ai",
   ];
