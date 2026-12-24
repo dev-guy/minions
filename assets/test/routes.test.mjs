@@ -161,14 +161,13 @@ test("plan paths name the plan", () => {
   assert.equal(routePath({ view: "plans", tab: "edit" }), "/plans/tickets");
 });
 
-test("paths from before Checkouts and Settings → Directories map to their path", () => {
-  assert.equal(legacyPath("/directories/roots"), "/settings/directories");
+test("paths from before Checkouts and Settings → Checkouts map to their path", () => {
+  assert.equal(legacyPath("/directories/roots"), "/settings/checkouts");
   assert.equal(legacyPath("/settings/linear"), "/settings");
   assert.equal(legacyPath("/settings/refresh"), "/settings");
-  assert.equal(
-    legacyPath("/settings/root-directories"),
-    "/settings/directories",
-  );
+  assert.equal(legacyPath("/settings/root-directories"), "/settings/checkouts");
+  assert.equal(legacyPath("/settings/directories"), "/settings/checkouts");
+  assert.equal(legacyPath("/settings/checkouts"), null);
   assert.equal(legacyPath("/directories"), "/checkouts");
   assert.equal(legacyPath("/directories/removed"), "/checkouts/removed");
   assert.equal(legacyPath("/directories/d1"), "/checkouts/d1");
@@ -179,7 +178,7 @@ test("paths from before Checkouts and Settings → Directories map to their path
   assert.equal(legacyPath("/checkouts/d1"), null);
   assert.equal(
     routePath({ view: "settings", tab: "roots" }),
-    "/settings/directories",
+    "/settings/checkouts",
   );
 });
 

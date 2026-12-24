@@ -6,9 +6,9 @@ defmodule MinionsWeb.PageControllerTest do
   end
 
   test "a page path signs in first and then returns to that page", %{conn: conn} do
-    conn = get(conn, "/settings/directories")
+    conn = get(conn, "/settings/checkouts")
     assert redirected_to(conn) == "/sign-in"
-    assert get_session(conn, :return_to) == "/settings/directories"
+    assert get_session(conn, :return_to) == "/settings/checkouts"
   end
 
   test "every app page path is served by the app" do

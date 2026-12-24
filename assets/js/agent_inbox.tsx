@@ -963,15 +963,11 @@ function InboxWindow({
   id,
   table,
   empty,
-  stickyHeader,
   children,
 }: {
   id: string;
   table: TableWindow;
   empty?: string;
-  // Scroll with the dialog under this sticky heading rather than in a window
-  // of its own.
-  stickyHeader?: string;
   children: React.ReactNode;
 }) {
   const rows = table.start > 0;
@@ -979,10 +975,8 @@ function InboxWindow({
     <>
       <TableWindowScroll
         table={table}
-        localScroll={!stickyHeader}
-        scrollParent={stickyHeader && "#agent-inbox-dialog"}
-        stickyHeader={stickyHeader}
-        className={`${stickyHeader ? "agent-inbox-flow" : "agent-inbox-window"} table-window`}
+        localScroll
+        className="agent-inbox-window table-window"
       >
         {rows && <TableEdge table={table} direction="previous" />}
         <ul id={id} className="agent-inbox-list">
@@ -1021,57 +1015,13 @@ function HistorySection({
   useEffect(() => {
     void refetch({ cancelRefetch: false });
   }, [attention, refetch]);
-  const sectionRef = useRef<HTMLElement>(null);
-  const atTop = useHistoryAtTop(sectionRef);
-  useHistoryScrollbarTop(sectionRef, history.rows);
   return (
     <section
-      ref={sectionRef}
       className="agent-inbox-section agent-inbox-history"
       aria-labelledby="agent-inbox-history-title"
     >
-      {/* Sticks at the dialog's top while its cards scroll under it. A click
-          brings it there, and once it's there, back to Needs attention. */}
-      <h3 id="agent-inbox-history-title" className="agent-inbox-sticky-title">
-        <button
-          id="agent-inbox-history-jump"
-          type="button"
-          className="agent-inbox-title-button"
-          data-tooltip={
-            atTop
-              ? "Scroll back to Needs attention"
-              : "Scroll History to the top"
-          }
-          aria-label={
-            atTop
-              ? "History, scroll back to Needs attention"
-              : "History, scroll to the top"
-          }
-          onClick={(event) => {
-            const behavior = matchMedia("(prefers-reduced-motion: reduce)")
-              .matches
-              ? "instant"
-              : "smooth";
-            if (atTop) {
-              event.currentTarget
-                .closest("dialog")
-                ?.scrollTo({ top: 0, behavior });
-            } else {
-              event.currentTarget
-                .closest("section")
-                ?.scrollIntoView({ block: "start", behavior });
-            }
-          }}
-        >
-          History
-          <span className="agent-inbox-title-arrow" aria-hidden="true">
-            <span
-              className={
-                atTop ? "hero-arrow-down size-3.5" : "hero-arrow-up size-3.5"
-              }
-            />
-          </span>
-        </button>
+      <h3 id="agent-inbox-history-title">
+        History
         <input
           id="agent-inbox-history-search"
           className="agent-inbox-history-search"
@@ -1090,7 +1040,6 @@ function HistorySection({
         id="agent-inbox-history"
         table={history}
         empty={term ? "No terminal by that name." : "Nothing here yet."}
-        stickyHeader="#agent-inbox-history-title"
       >
         {history.rows.map((item) => (
           <InboxRow
@@ -1118,67 +1067,6 @@ function useDebounced(value: string, delay: number) {
     return () => window.clearTimeout(timer);
   }, [value, delay]);
   return settled;
-}
-
-// Whether History has scrolled as far up the dialog as it can go: its heading
-// is stuck at the top, or the dialog can't scroll any further.
-function useHistoryAtTop(sectionRef: React.RefObject<HTMLElement | null>) {
-  const [atTop, setAtTop] = useState(false);
-  useEffect(() => {
-    const section = sectionRef.current;
-    const dialog = section?.closest("dialog");
-    if (!section || !dialog) return;
-    const update = () => {
-      const scrolled = dialog.scrollTop > 0;
-      const pinned =
-        section.getBoundingClientRect().top <=
-        dialog.getBoundingClientRect().top + dialog.clientTop + 1;
-      const bottom =
-        dialog.scrollTop + dialog.clientHeight >= dialog.scrollHeight - 1;
-      setAtTop(scrolled && (pinned || bottom));
-    };
-    update();
-    dialog.addEventListener("scroll", update, { passive: true });
-    const resize = new ResizeObserver(update);
-    resize.observe(dialog);
-    resize.observe(section);
-    return () => {
-      dialog.removeEventListener("scroll", update);
-      resize.disconnect();
-    };
-  }, [sectionRef]);
-  return atTop;
-}
-
-// The inbox scrolls History with itself, so its scrollbar starts where
-// History's first card sits once History is at the top: below the sticky
-// title and the Start of results chip.
-function useHistoryScrollbarTop(
-  sectionRef: React.RefObject<HTMLElement | null>,
-  rows: unknown,
-) {
-  useEffect(() => {
-    const section = sectionRef.current;
-    const dialog = section?.closest("dialog");
-    if (!section || !dialog) return;
-    const update = () => {
-      const card = section.querySelector("[data-table-row]");
-      const top = card
-        ? card.getBoundingClientRect().top - section.getBoundingClientRect().top
-        : 0;
-      dialog.style.setProperty(
-        "--inbox-scrollbar-top",
-        `${Math.max(0, Math.round(top))}px`,
-      );
-    };
-    update();
-    const resize = new ResizeObserver(update);
-    resize.observe(section);
-    return () => {
-      resize.disconnect();
-      dialog.style.removeProperty("--inbox-scrollbar-top");
-    };
-  }, [sectionRef, rows]);
 }
 
 // Why an item is in History.

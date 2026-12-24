@@ -44,7 +44,7 @@ const VIEW_PATHS: Record<View, string> = {
 
 // Settings tabs whose path segment differs from their id, named after their labels.
 const SETTINGS_SEGMENTS: Record<string, string> = {
-  roots: "directories",
+  roots: "checkouts",
   git: "github",
   session: "sign-in",
   prompt: "prompts",
@@ -273,18 +273,22 @@ export function legacyHashPath(hash: string): string | null {
 }
 
 // Paths from before Directories were renamed Checkouts, and before root
-// directories moved to Settings, as their current paths; null when current.
+// directories moved to Settings (its Checkouts tab, once Directories), as their
+// current paths; null when current.
 export function legacyPath(path: string): string | null {
   const parts = path.split("/").filter(Boolean);
   const [first, second, ...rest] = parts;
   if (first === "directories")
     return second === "roots"
-      ? "/settings/directories"
+      ? "/settings/checkouts"
       : ["/checkouts", ...parts.slice(1)].join("/");
   if (first === "workspace" && second === "directories")
     return ["/workspace/checkouts", ...rest].join("/");
-  if (first === "settings" && second === "root-directories")
-    return "/settings/directories";
+  if (
+    first === "settings" &&
+    (second === "root-directories" || second === "directories")
+  )
+    return "/settings/checkouts";
   // Linear became Tickets, and Refresh's intervals moved to the tabs they belong to.
   if (first === "settings" && (second === "linear" || second === "refresh"))
     return "/settings";

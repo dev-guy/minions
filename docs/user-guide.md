@@ -295,7 +295,7 @@ what it's running.
    - **Settings → GitHub:** run **Check connection & sync**. minions uses your
      existing `gh` sign-in. To act as different GitHub accounts per repository
      or work item, see [GitHub identities](#github-identities).
-   - **Settings → Directories:** add the folders that contain your
+   - **Settings → Checkouts:** add the folders that contain your
      checkouts, then **Start scan**.
    - **Settings → Skills:** a new installation has no skills. Add your own, or
      import an export from another installation. See [Skills](#skills).
@@ -609,7 +609,7 @@ attention.
    read-only access, using the model and effort chosen there; each harness keeps
    its own. Any harness can run assessments. Antigravity has no default model,
    so choose one along with it. The harness judges the snapshot using the
-   **Assessment prompt**, then returns a report, whether anything is
+   **Prompt** there, then returns a report, whether anything is
    outstanding, and who reviewed.
 
    Without YOLO, Claude Code may only read files, Codex runs in a read-only
@@ -620,7 +620,7 @@ attention.
    removes old ones.
 
 Nothing needs installing: no skill, plugin or script. The evidence collection is
-built in, and the judging rules are the **Assessment prompt** in
+built in, and the judging rules are the **Prompt** in
 **Settings → PR Assessment**. It ships with a default that explains what counts
 as accounted for, uncertain or outstanding, how to write the report, and who counts
 as a reviewer. Edit it to suit your team; **Restore default** brings back the
@@ -1078,9 +1078,9 @@ finds them by scanning launches and can't count them ahead of time.
 Each refresh interval is set in the settings tab of what it refreshes, and
 applies to everyone using the installation:
 
-- **Settings → Directories → Checkout refresh:** Git state while sessions are
+- **Settings → Checkouts → Refresh:** Git state while sessions are
   active and while idle, and full checkout scans.
-- **Settings → Tickets → Tracked ticket refresh:** incomplete tracked tickets,
+- **Settings → Tickets → Refresh:** incomplete tracked tickets,
   whichever ticket system they come from.
 - **Settings → GitHub → Refresh:** pull request, review and merge checks.
 - **Settings → Harnesses → Usage checks:** each harness's usage.

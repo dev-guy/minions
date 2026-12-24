@@ -17,9 +17,8 @@ const ANIMATIONS = [
   "curtain",
   "doze",
   "sugar-rush",
-  "boss",
+  "salute",
   "disguise",
-  "banana",
   "clones",
   "ai",
 ] as const;
@@ -29,8 +28,8 @@ const MAX_DELAY_MS = 30_000;
 // Now and then, and whenever it is clicked, makes a .brand-mark's minion duck, wobble, hop, sidestep,
 // spin, flip, drop, beam away, shuffle like a sliding-tile puzzle, stretch, hide behind a shutter,
 // show an X-ray silhouette, ripple, shimmer, stand in a police line-up, appear from behind
-// stage curtains, nod off, go on a sugar rush, play a supervillain, put on a disguise,
-// answer a banana phone, stack up with its clones, or boot up in AI mode. data-animation clears when the moving copy stops.
+// stage curtains, nod off, go on a sugar rush, salute, put on a disguise,
+// stack up with its clones, or boot up in AI mode. data-animation clears when the moving copy stops.
 // A click on the minion plays an animation instead of following the surrounding link.
 // With auto false only clicks play them. Returns a cleanup function.
 export function animateBrandMark(
