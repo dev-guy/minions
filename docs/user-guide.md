@@ -1321,7 +1321,7 @@ background. Saving one tab's intervals leaves the others as they were.
   a list of checkboxes; check several to see rows matching any of them. Cycle
   includes **No cycle**.
 - **The Checkout filter suggests names.** Type a few letters in order to narrow
-  it: `cpm` finds `ciitizen-patient-manager`. Use the arrow keys and **Enter**,
+  it: `cpm` finds `customer-profile-manager`. Use the arrow keys and **Enter**,
   or click, to pick one; picking a name shows only that checkout. **Esc** closes
   the list, and pressing it again clears the text.
 - **Skills are configurable.** In **Settings → Skills** each skill gets a
