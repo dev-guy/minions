@@ -230,7 +230,7 @@ export function SamplePromptsEditor({
         disabled={prompts.length >= 50}
         onClick={() => onChange([...prompts, newSamplePromptDraft()])}
       >
-        Add sample prompt
+        + Add sample prompt
       </button>
     </>
   );
@@ -282,7 +282,7 @@ export function SamplePrompts({
                   }
                   onClick={() => onAdd(combined)}
                 >
-                  Add
+                  + Add
                 </button>
               </div>
             </li>

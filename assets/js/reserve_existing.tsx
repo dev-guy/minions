@@ -423,9 +423,9 @@ export function ReserveExisting({
               : workItem && primary
                 ? "Make primary"
                 : workItem
-                  ? "Add ticket"
+                  ? "+ Add ticket"
                   : workItemChoice === "new"
-                    ? "Add work item and reserve"
+                    ? "+ Add work item and reserve"
                     : existingWorkItems
                       ? "Use work item and reserve"
                       : "Reserve"}

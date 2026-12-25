@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { rpc, headers, unwrap } from "./api";
+import { RowCount } from "./row_count";
 import { TableScroll } from "./table_scroll";
 import { TableEdge, TableLoadState } from "./table_window";
 import { useInfiniteTable, type TablePage } from "./infinite_table";
@@ -415,13 +416,16 @@ export function TmuxSessions() {
       >
         <div className="workspace-filters-heading">
           <h2 id="tmux-session-count">
-            <span className="muted row-count">
-              {filtering && total != null && shown.count != null
-                ? `${shown.count} of ${total} sessions`
-                : shown.count != null
-                  ? `${shown.count} ${shown.count === 1 ? "session" : "sessions"}`
-                  : "Sessions"}
-            </span>{" "}
+            {shown.count == null ? (
+              <span className="muted">Sessions</span>
+            ) : (
+              <RowCount
+                shown={shown.count}
+                total={total ?? shown.count}
+                filtering={filtering}
+                noun="session"
+              />
+            )}{" "}
             <button
               id="tmux-sessions-help"
               type="button"
@@ -459,6 +463,19 @@ export function TmuxSessions() {
               changeStatusFilter("");
             }}
           />
+          <button
+            id="remove-stopped-sessions"
+            type="button"
+            className="secondary"
+            title="Remove sessions that are no longer running in tmux, across all accounts"
+            aria-busy={busy === "cleanup"}
+            disabled={busy !== null}
+            onClick={() => void closeStaleSessions()}
+          >
+            {busy === "cleanup"
+              ? "Removing stopped sessions…"
+              : "Remove stopped sessions"}
+          </button>
         </div>
         <div className="workspace-filter-fields">
           <div className="workspace-filter-row">
@@ -552,6 +569,13 @@ export function TmuxSessions() {
       {error && (
         <p role="alert" className="error tmux-session-message">
           {error}
+        </p>
+      )}
+      {cleanupResult !== null && (
+        <p className="notice tmux-session-cleanup-result" role="status">
+          {cleanupResult === 0
+            ? "No stopped sessions to remove."
+            : `Removed ${cleanupResult} stopped ${cleanupResult === 1 ? "session" : "sessions"}.`}
         </p>
       )}
       {scope === "all" && unavailableServers.length > 0 && (
@@ -878,28 +902,6 @@ export function TmuxSessions() {
           </p>
         )
       )}
-      <div className="tmux-sessions-footer">
-        {cleanupResult !== null && (
-          <p className="notice" role="status">
-            {cleanupResult === 0
-              ? "No stopped sessions to remove."
-              : `Removed ${cleanupResult} stopped ${cleanupResult === 1 ? "session" : "sessions"}.`}
-          </p>
-        )}
-        <button
-          id="remove-stopped-sessions"
-          type="button"
-          className="secondary"
-          title="Remove sessions that are no longer running in tmux, across all accounts"
-          aria-busy={busy === "cleanup"}
-          disabled={busy !== null}
-          onClick={() => void closeStaleSessions()}
-        >
-          {busy === "cleanup"
-            ? "Removing stopped sessions…"
-            : "Remove stopped sessions"}
-        </button>
-      </div>
       {terminalPreview.element}
       {resuming && (
         <ResumeSessionDialog

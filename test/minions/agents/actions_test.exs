@@ -1185,10 +1185,12 @@ defmodule Minions.Agents.ActionsTest do
     File.mkdir!(plain_path)
     File.write!(Path.join(plain_path, "notes.txt"), "Existing notes")
     plain_checkout = Minions.LocalGit.WorkspaceCheckouts.add(plain_path)
+    # The scan root itself, which has no Git repository.
+    root_checkout = Minions.LocalGit.Discovery.ensure_root_checkout!(root)
     reservation_count = length(Store.all(Reservation))
     item_count = length(Store.all(WorkItem))
 
-    for target <- [Store.get(Checkout, checkout.id), plain_checkout] do
+    for target <- [Store.get(Checkout, checkout.id), plain_checkout, root_checkout] do
       params = %{
         "harness" => "codex",
         "checkout_id" => target.id,

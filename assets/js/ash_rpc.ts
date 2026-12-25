@@ -1506,6 +1506,7 @@ export async function validateListRemovedCheckouts(
 
 export type AddScanRootInput = {
   path: string;
+  scan?: boolean | undefined;
 };
 
 export type InferAddScanRootResult = Record<string, any>;
@@ -6568,7 +6569,7 @@ export async function validateUpdateRefreshSettings(
 
 export type UpdateScanRootInput = {
   id: UUID;
-  enabled: boolean;
+  scan: boolean;
 };
 
 export type InferUpdateScanRootResult = Record<string, any>;
@@ -9597,6 +9598,90 @@ export async function validateListReviewCycles(
 ): Promise<ValidationResult> {
   const payload = {
     action: "list_review_cycles",
+    ...(config.tenant !== undefined && { tenant: config.tenant })
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
+export type ListScanRootsPageFields = UnifiedFieldSelection<ScanRootResourceSchema>[];
+
+
+export type InferListScanRootsPageResult<
+  Fields extends Readonly<ListScanRootsPageFields>,
+> = {
+  results: Array<InferResult<ScanRootResourceSchema, Fields>>;
+  hasMore: boolean;
+  limit: number;
+  offset: number;
+  count?: number | null;
+  type: "offset";
+};
+
+export type ListScanRootsPageResult<Fields extends Readonly<ListScanRootsPageFields>> = | { success: true; data: InferListScanRootsPageResult<Fields>; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Read ScanRoot records
+ *
+ * @ashActionType :read
+ */
+export async function listScanRootsPage<Fields extends Readonly<ListScanRootsPageFields>>(
+  config: {
+  tenant?: string;
+  fields: Fields;
+  filter?: ScanRootFilterInput;
+  sort?: SortString<ScanRootSortField> | SortString<ScanRootSortField>[];
+  page: {
+    limit: number;
+    offset?: number;
+    after?: never;
+    before?: never;
+    count?: boolean;
+  };
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ListScanRootsPageResult<Fields>> {
+  const payload = {
+    action: "list_scan_roots_page",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    ...(config.fields !== undefined && { fields: config.fields }),
+    ...(config.filter && { filter: config.filter }),
+    ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
+    ...(config.page !== undefined && { page: config.page })
+  };
+
+  return executeActionRpcRequest<ListScanRootsPageResult<Fields>>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Read ScanRoot records
+ *
+ * @ashActionType :read
+ * @validation true
+ */
+export async function validateListScanRootsPage(
+  config: {
+  tenant?: string;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "list_scan_roots_page",
     ...(config.tenant !== undefined && { tenant: config.tenant })
   };
 

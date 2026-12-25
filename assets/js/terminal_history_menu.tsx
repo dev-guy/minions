@@ -484,7 +484,7 @@ export function TerminalHistoryMenu({ id }: { id: string }) {
             const pr = entryPr(first);
             const ticket = visits.find((entry) => entry.ticket)?.ticket;
             const dir = dashboard.checkouts.find((d) => d.id === checkoutId);
-            const rowLink = checkoutRowLink(checkoutId, shortName(first));
+            const rowLink = checkoutRowLink(checkoutId, shortName(first), dir);
             return (
               <section
                 className="terminal-history-group"
@@ -932,6 +932,7 @@ export function SessionHeaderLinks({
               dir?.title ||
                 dir?.path.split("/").filter(Boolean).at(-1) ||
                 entry.checkoutName,
+              dir,
             )
           : undefined
       }

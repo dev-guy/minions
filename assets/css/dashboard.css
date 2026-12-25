@@ -2124,8 +2124,12 @@ dialog button.small {
   gap: 20px;
   border-bottom: 1px solid #c4d9f1;
 }
-.toolbar .scan-roots-description {
-  margin: 0;
+.app-shell .directory-scan {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
 }
 .ticket-search-panel {
   position: relative;
@@ -5363,7 +5367,7 @@ html:has(.agent-overlay) {
   padding: 0;
   border: 0;
 }
-/* Joined tabs (Checkouts' Active and Removed, Tickets' Tracked and Search):
+/* Joined tabs (Directories' Active and Removed, Tickets' Tracked and Search):
    rounded on top, sharing a border, with the selected tab's border on top. */
 .settings-tabs.joined-tabs {
   gap: 0;
@@ -5396,15 +5400,12 @@ html:has(.agent-overlay) {
   margin-bottom: -1px;
   border-radius: 8px 8px 0 0;
 }
-.tabs-attached .checkout-picker-actions {
-  margin-bottom: 8px;
-}
 .tabs-attached ~ .panel,
 .tabs-attached ~ [role="tabpanel"] > .panel:first-child,
 .tabs-attached[data-capped]::after {
   border-top-left-radius: 0;
 }
-.checkouts-button-bar .checkout-picker-actions {
+.row-count-heading .checkout-picker-actions {
   margin-left: auto;
 }
 :is(.settings-panel, .settings-grid) > .settings-note {
@@ -5702,16 +5703,13 @@ html:has(.agent-overlay) {
   justify-content: flex-start;
   gap: 12px;
 }
-/* Close stale sessions sits at the bottom of the Sessions panel. */
-.tmux-sessions-footer {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  padding: 16px 24px;
+/* Remove stopped sessions sits at the right of the Sessions heading. */
+.workspace-filters-heading #remove-stopped-sessions {
+  align-self: flex-start;
+  margin-left: auto;
 }
-.tmux-sessions-footer .notice {
-  margin: 0 auto 0 0;
+.tmux-session-cleanup-result {
+  margin: 0 24px 16px;
 }
 .workspace-filters-heading h2 {
   margin: 0;
@@ -9683,6 +9681,8 @@ button.agent-inbox-toast-inbox:hover {
   flex-direction: column;
   gap: 14px;
   padding: 20px 24px;
+  /* The plan menu can be taller than a panel with few items. */
+  overflow: visible;
 }
 .plans > p,
 .plan-entry p {
@@ -9695,21 +9695,86 @@ button.agent-inbox-toast-inbox:hover {
   gap: 8px;
   margin-bottom: 16px;
 }
-.plans-header > .plans-form {
-  flex: 1 1 480px;
-}
-.plans-form {
+.plans-actions {
   display: flex;
-  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+.plan-menu {
+  position: relative;
+  flex: 0 1 320px;
+  min-width: 0;
+}
+.app-shell button.plan-menu-toggle {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  width: 100%;
+  font-size: 14px;
+  text-align: left;
 }
-.plans-form input {
-  flex: 1 1 240px;
+.plan-menu-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.plans-form .error {
-  flex-basis: 100%;
+.plan-menu-popup {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 6;
+  width: max(100%, min(320px, 80vw));
+  padding: 8px;
+  border: 1px solid #c4d9f1;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px #25312e20;
+  animation: workspace-combobox-in 120ms ease-out;
+}
+.plan-menu-popup > input {
+  width: 100%;
+}
+.app-shell .plan-menu-popup > p {
+  margin: 8px;
+}
+.plan-menu-popup ul {
   margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plan-menu-popup > ul {
+  max-height: 300px;
+  margin-top: 6px;
+  overflow: auto;
+}
+.plan-menu-popup [role="option"] {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 4px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background-color 80ms ease;
+}
+.plan-menu-popup [role="option"][data-highlighted] {
+  background: #eaf3ff;
+}
+.plan-menu-popup [aria-selected="true"] {
+  font-weight: 600;
+}
+.plan-menu-group {
+  display: block;
+  padding: 8px 8px 4px;
+  color: #4b6789;
+  font-size: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan-menu-popup {
+    animation: none;
+  }
 }
 .plan-entries,
 .plan-ticket-results,
@@ -9947,38 +10012,90 @@ dialog label:has(#reserve-ticket-search) {
   .external-link[data-tooltip]:focus-visible::after {
   transform: translate(0, -50%);
 }
-.plans-form input[list] {
-  flex: 0 1 220px;
-}
 .settings-tabs.plan-tabs {
   margin-bottom: 16px;
   border-bottom: 0;
 }
-#plan-cycles-form {
-  margin-bottom: 16px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid #c4d9f1;
-}
 .plan-cycles {
   display: flex;
-  flex: 1 1 320px;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  font-size: 13px;
+}
+.plan-cycles-label {
+  font-weight: 600;
 }
 .plan-cycle-list {
-  display: contents;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
 .plan-cycle {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 2px 4px 2px 10px;
+  padding: 2px 10px;
   border-radius: 999px;
   background: #eef3f8;
   font-size: 13px;
   white-space: nowrap;
+}
+.plan-cycle-removable {
+  padding-right: 4px;
+}
+.plan-cycle-picker {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 20px 0 0;
+  padding: 0;
+  border: 0;
+}
+.plan-cycle-picker > legend {
+  padding: 0 0 4px;
+  font-size: 12px;
+}
+.app-shell .plan-cycle-picker p {
+  margin: 0;
+}
+.plan-cycles-chosen {
+  display: flex;
+  align-items: center;
+  min-height: 26px;
+  font-size: 13px;
+}
+.plan-cycle-options {
+  display: grid;
+  gap: 12px;
+  height: 220px;
+  align-content: start;
+  justify-items: start;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid #c4d9f1;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.plan-cycle-options > [role="group"] {
+  width: 100%;
+}
+dialog .plan-cycle-options label {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  padding: 5px 6px;
+  border-radius: 4px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 80ms ease;
+}
+dialog .plan-cycle-options label:hover {
+  background: #eaf3ff;
 }
 .app-shell button.plan-cycle-remove {
   display: inline-grid;

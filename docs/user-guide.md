@@ -196,7 +196,7 @@ The row of checkout names below the filters jumps to that checkout.
 
 ![A Workspace card: ticket, actions, notes, workflow status, next step, branch, pull request, checks and PR assessment](images/workspace-cards.webp)
 
-**Tickets → Tracked** shows the tickets you track, and **Find tickets** searches
+**Tickets → Tracked** shows the tickets you track, and **Find** searches
 for more. The eye opens a ticket's description; rest the pointer on it for two
 seconds to preview the description without opening it. The same eye sits beside
 tickets in Workspace, Checkouts and Pull Requests.
@@ -205,12 +205,23 @@ tickets in Workspace, Checkouts and Pull Requests.
 
 ![A ticket's description, opened from the Tickets page](images/ticket-description.webp)
 
-**Checkouts → Active** lists every checkout found under your directories, with
-its folder, notes, tickets, Git state and workflow status. **Add** registers a
+**Directories → Active** lists the folders minions may use. **New session** in a
+directory's first column starts a shell, a harness or a skill in the folder
+itself, which doesn't need a Git repository. Use it for skills that don't work
+on a checkout; a skill that requires a pull request or a ticket won't start
+there. **+ Add** adds a folder. minions looks for repositories in it
+only if you tick **Scan for repositories**, so you can add a broad folder, such
+as your home folder, without searching it. **Start scan** scans the ticked
+directories now, skipping folders it can't read, and lists the repositories it
+finds in Checkouts. **Remove** stops new sessions in a directory and the
+checkouts beneath it; nothing is deleted.
+
+**Checkouts** lists every checkout found under your directories, with its
+folder, notes, tickets, Git state and workflow status. **+ Add** registers a
 folder the scan didn't find, and **Clone repository** makes a new checkout.
 **Remove** hides a checkout you no longer use, once it's unreserved. Its files
-and history are kept, and **Restore** on the **Removed directories** tab brings
-it back.
+and history are kept, and **Restore** on **Directories → Removed** brings it
+back.
 
 ![The Checkouts page: checkouts with their directory, notes, tickets, Git status and workflow status](images/checkouts.webp)
 
@@ -313,8 +324,8 @@ and what it's running. Click a row to open one of your running sessions.
    - **Settings → GitHub:** run **Check connection & sync**. minions uses your
      existing `gh` sign-in. To act as different GitHub accounts per repository
      or work item, see [GitHub identities](#github-identities).
-   - **Settings → Checkouts:** add the folders that contain your
-     checkouts, then **Start scan**.
+   - **Directories:** add the folders that contain your checkouts, ticking
+     **Scan for repositories**, then **Start scan**.
    - **Settings → Skills:** a new installation has no skills. Add your own, or
      import an export from another installation. See [Skills](#skills).
 
@@ -330,7 +341,7 @@ as `/settings/pr-assessment`, so you can bookmark it or share a link to it.
 | Tab | What it holds |
 | --- | --- |
 | General | **Minion animations**, on by default. Off, the sidebar logo animates only when clicked; the sign-in page's always animates |
-| Checkouts | The directories scanned for Git repositories, **Start scan**, and [refresh intervals](#refresh-intervals) for Git state and scans |
+| Checkouts | [Refresh intervals](#refresh-intervals) for Git state and scans |
 | GitHub | The `gh` connection, the [account each repository uses](#github-identities), and the pull request refresh interval |
 | Harnesses | [Each agent CLI](#harnesses), its [usage](#harness-usage), and how often usage is checked |
 | Inbox | How long [inbox items are kept](#purging-old-items) |
@@ -407,7 +418,7 @@ Open **Settings → Tickets** to connect one or more sources.
   login. An administrator adds each `owner/repository`. Everyone on this
   installation can search those repositories. Pull requests stay in Git.
 
-In **Tickets → Find tickets**, choose the systems to search under
+In **Tickets → Find**, choose the systems to search under
 **System** and enter an ID or keywords. All enabled systems available to you are
 selected initially. **Tracked** lists matches you already track, and **Live
 results** lists what each system returns, with its own **Next results**. The
@@ -464,7 +475,7 @@ setting is shared by everyone using this installation and takes effect right
 away. Leave the field blank and save to clear it; without a workspace, such
 ticket IDs stay plain text.
 
-**Team filter.** In **Tickets → Find tickets**, the **Team** filter narrows
+**Team filter.** In **Tickets → Find**, the **Team** filter narrows
 Linear searches to the teams you choose, by ticket prefix (the `ENG` in
 `ENG-123`). Changing it clears the Cycle and Status filters, since each team has
 its own.
@@ -478,7 +489,7 @@ Linear and Jira credentials can't be read and every user has to reconnect.
 ## Skills
 
 A skill is a saved agent command or prompt with a launch form. A new
-installation has none: choose **Add** in **Settings → Skills**, or use
+installation has none: choose **+ Add** in **Settings → Skills**, or use
 **Import…** there to load a file another installation exported. An import asks
 before it replaces skills you already have.
 
@@ -500,7 +511,7 @@ Each skill has:
   repository's releases, tags or branches each time the form opens;
 - **requirements**, a pull request or a reserved ticket, and branches it refuses
   to run on. They're checked when the skill starts and again on a retry;
-- **sample prompts**, which the launch form's **Add** copies into Additional
+- **sample prompts**, which the launch form's **+ Add** copies into Additional
   instructions.
 
 In the list, **Enabled** hides or shows a skill in the **New session** menu, and
@@ -797,7 +808,7 @@ as instructions.
 **Documents** holds rich-text notes and plans shared by everyone who signs in to
 this installation (see [Known issues and caveats](#known-issues-and-caveats)).
 
-- **Add** starts a **Note** or a **Plan**. This kind of plan is a document you
+- **+ Add** starts a **Note** or a **Plan**. This kind of plan is a document you
   write; for an ordered list of tickets, see [Plans](#plans). To switch a
   document's type later, click the type beside its title.
 - **Document** opens an existing one. **Type** and **Title** narrow the list,
@@ -881,19 +892,22 @@ bookmark or share it; `/plans/<id>/tickets` opens it on its **Tickets** tab.
 
 ### Configuring a plan
 
-1. **Name it.** Type a name next to the plan menu, optionally add its cycles
-   (next step), and choose **Add**. minions switches to the new plan.
-2. **Add its Linear cycles.** Each Linear team numbers its cycles separately,
-   so a plan can hold up to 20, one per team. Type a team key, such as `GROW`,
-   to see that team's cycles, written *Team · Cycle*, for example
-   `CORE · Cycle 42`; choose one and **Add**. The suggestions come from
-   Linear and from the cycles of tickets minions tracks, and you can type any
-   name, for example a cycle minions hasn't synced yet. A cycle without a team
-   matches that cycle name on every team. To change the cycles later, edit them
-   above the queue and choose **Save**; an edit in progress isn't
-   disturbed.
+1. **Create it.** Choose **+ Add**, at the top right, name the plan, optionally
+   choose its cycles (next step), and choose **Create plan**. minions switches
+   to the new plan. To find a plan later, open the plan menu and type part of
+   its name.
+2. **Choose its Linear cycles.** This is optional. A plan with cycles shows
+   which of their tickets it leaves out, and can limit its ticket search to
+   them. Each Linear team numbers its cycles separately, so cycles are listed
+   by team, and a plan can hold up to 20, from any teams. Type a team key,
+   such as `GROW`, or a cycle name to filter the list, and tick each cycle you
+   want. The list comes from Linear and from the cycles of tickets minions
+   tracks. If nothing matches, you can use the name you typed, written
+   *Team · Cycle*, for example `CORE · Cycle 42`. To change the cycles later,
+   choose **Edit cycles** above the tabs (**Choose cycles** if it has none); an
+   edit in progress isn't disturbed.
 3. **Choose its tickets.** Open the plan's **Tickets** tab, search by ticket ID
-   or keywords and choose **Add**. A ticket minions doesn't track yet is
+   or keywords and choose **+ Add**. A ticket minions doesn't track yet is
    tracked when you add it, and one you archived in minions shows **Unarchive
    and add**. **Linear only ·** *cycle* limits the Linear search to the plan's
    cycles; clear it to carry over a ticket from another cycle. A plan holds at
@@ -902,7 +916,7 @@ bookmark or share it; `/plans/<id>/tickets` opens it on its **Tickets** tab.
    fills it in when the ticket already has work in a repository, or when there's
    only one. To add many tickets to the same repository, choose it under
    **Repository for added tickets** first. If a ticket changes several
-   repositories, choose **Add another repository** next to it in the search
+   repositories, choose **+ Add another repository** next to it in the search
    results. You can't save until every item has a repository.
 5. **Give each repository its checkout.** **Checkout**, next to the repository,
    lists that repository's checkouts. It also lists folders that don't have Git
@@ -918,7 +932,7 @@ bookmark or share it; `/plans/<id>/tickets` opens it on its **Tickets** tab.
    item waits for it, and prerequisites can't form a loop.
 7. **Keep your changes.** **Save** keeps them; **Cancel** drops them. They stay
    in the editor while you switch tabs, until you save or cancel. You can't
-   switch plans while editing.
+   switch or create plans while the **Tickets** tab is open.
 8. **Mark it inactive when it's over.** **Mark inactive**, next to the plan
    menu, moves a finished or parked plan under **Inactive** at the end of the
    menu. It keeps its tickets and queue, and **Mark active** brings it back.
@@ -1273,7 +1287,7 @@ The bell in the top bar holds reminders for yourself; nobody else sees them.
 
 1. Type a **Message** of up to 1,000 characters.
 2. Choose **In** and an amount of time, or **At** and a date and time.
-3. Choose **Add reminder**.
+3. Choose **+ Add reminder**.
 
 The window lists your upcoming reminders, where you can edit or delete each one.
 Drag it by its heading to move it. When a reminder is due, it appears over the
@@ -1317,7 +1331,7 @@ background. Saving one tab's intervals leaves the others as they were.
 
 ## Typical workflow
 
-1. Find a ticket in **Tickets → Find tickets** and choose **Track**.
+1. Find a ticket in **Tickets → Find** and choose **Track**.
 2. On its row, choose **Choose a repository or checkout**. Then either:
    - **use a checkout you already have:** pick a free one and reserve it; or
    - **clone a repository:** pick the repository and a folder under one of your
@@ -1327,7 +1341,7 @@ background. Saving one tab's intervals leaves the others as they were.
      folders aren't offered.
 
    If you haven't added a directory, or minions hasn't found a repository yet,
-   the dialog offers **Add directory** and **Scan directories**.
+   the dialog offers **+ Add directory** and **Scan directories**.
 3. Create the branch. Your skill or agent can do it, or choose **History** on the
    checkout's row, then **Prepare branch**: minions updates `main` and creates a
    branch named after the ticket.
@@ -1354,7 +1368,7 @@ background. Saving one tab's intervals leaves the others as they were.
   the list, and pressing it again clears the text.
 - **Skills are configurable.** In **Settings → Skills** each skill gets a
   command or prompt, launch-form fields and sample prompts. On the launch form,
-  **Add** copies a sample prompt into Additional instructions.
+  **+ Add** copies a sample prompt into Additional instructions.
 - **Launch choices stick.** The harness you last used, and each harness's model,
   reasoning effort, fast mode and fullscreen choice, are saved for the next
   launch, as are a skill's additional instructions. They are labelled "(Saved)".
@@ -1381,7 +1395,7 @@ background. Saving one tab's intervals leaves the others as they were.
 - **Sort by several columns** with Shift-click on the column headers.
 - **Export and import skills** from Settings to share them with another
   installation.
-- **Keep notes on a checkout.** Choose **Add notes** in the notes column of any
+- **Keep notes on a checkout.** Choose **+ Add notes** in the notes column of any
   table, or the pencil beside existing notes. They also show in the session
   menu, the sidebar's session cards and the session panel. Rest the pointer on
   shortened notes, or click them, to read them whole.

@@ -524,15 +524,20 @@ defmodule Minions.Workflow.Actions do
     %{}
   end
 
-  defp execute(:add_scan_root, %{path: path}) do
+  # Scanned for repositories only when asked: a folder added to run sessions in
+  # may be as broad as the home folder. Adding a root again never turns it off.
+  defp execute(:add_scan_root, %{path: path} = args) do
     path = Minions.LocalGit.Paths.canonical!(path)
     if not File.dir?(path), do: fail("invalid_root", "Choose an existing directory.")
-    root = upsert(ScanRoot, [path: path], %{path: path, enabled: true})
+    existing = find(ScanRoot, path: path)
+    scan = Map.get(args, :scan, false) or (existing != nil and existing.scan)
+    root = upsert(ScanRoot, [path: path], %{path: path, enabled: true, scan: scan})
+    Minions.LocalGit.Discovery.ensure_root_checkout!(path)
     %{id: root.id}
   end
 
-  defp execute(:update_scan_root, %{id: id, enabled: enabled}) do
-    update(get(ScanRoot, id), %{enabled: enabled})
+  defp execute(:update_scan_root, %{id: id, scan: scan}) do
+    update(get(ScanRoot, id), %{scan: scan})
     %{}
   end
 

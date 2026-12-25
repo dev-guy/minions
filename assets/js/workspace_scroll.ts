@@ -14,8 +14,8 @@ export function scrollToWorkspaceCheckout(hash: string) {
         ?.getBoundingClientRect().height || 0;
     const headerHeight =
       scroller.querySelector("thead")?.getBoundingClientRect().height || 0;
-    // The view's tab bar, as in Checkouts and Tickets, sticks under the app
-    // header too.
+    // The view's tab bar, as in Tickets, sticks under the app header
+    // too.
     const tabBarHeight =
       row
         .closest(".app-shell")

@@ -38,10 +38,11 @@ test("each page and tab reads back from the path it writes", () => {
     { view: "tickets", tab: "tracked" },
     { view: "tickets", tab: "search" },
     { view: "tickets", tab: "tracked", ticket: "REV-7" },
-    { view: "checkouts", tab: "checkouts" },
+    { view: "directories", tab: "active" },
+    { view: "directories", tab: "removed" },
+    { view: "checkouts" },
     { view: "settings", tab: "roots" },
-    { view: "checkouts", tab: "removed" },
-    { view: "checkouts", tab: "checkouts", checkoutId: "d1" },
+    { view: "checkouts", checkoutId: "d1" },
     { view: "pullRequests" },
     { view: "pullRequests", checkoutId: "d1" },
     { view: "tmux" },
@@ -160,16 +161,17 @@ test("plan paths name the plan", () => {
   assert.equal(routePath({ view: "plans", tab: "edit" }), "/plans/tickets");
 });
 
-test("paths from before Checkouts and Settings → Checkouts map to their path", () => {
-  assert.equal(legacyPath("/directories/roots"), "/settings/checkouts");
+test("paths from before Checkouts and Directories map to their path", () => {
+  assert.equal(legacyPath("/directories/roots"), "/directories");
   assert.equal(legacyPath("/settings/linear"), "/settings");
   assert.equal(legacyPath("/settings/refresh"), "/settings");
   assert.equal(legacyPath("/settings/guide"), "/guide");
-  assert.equal(legacyPath("/settings/root-directories"), "/settings/checkouts");
-  assert.equal(legacyPath("/settings/directories"), "/settings/checkouts");
+  assert.equal(legacyPath("/settings/root-directories"), "/directories");
+  assert.equal(legacyPath("/settings/directories"), "/directories");
   assert.equal(legacyPath("/settings/checkouts"), null);
-  assert.equal(legacyPath("/directories"), "/checkouts");
-  assert.equal(legacyPath("/directories/removed"), "/checkouts/removed");
+  assert.equal(legacyPath("/directories"), null);
+  assert.equal(legacyPath("/directories/removed"), null);
+  assert.equal(legacyPath("/checkouts/removed"), "/directories/removed");
   assert.equal(legacyPath("/directories/d1"), "/checkouts/d1");
   assert.equal(
     legacyPath("/workspace/directories/d1"),

@@ -24,7 +24,9 @@ type CheckoutLabel = Pick<
   Dashboard["checkouts"][number],
   "id" | "title" | "path" | "prUrl"
 > &
-  Partial<Pick<Dashboard["checkouts"][number], "branch" | "repositoryId">>;
+  Partial<
+    Pick<Dashboard["checkouts"][number], "branch" | "repositoryId" | "kind">
+  >;
 type TicketLabel = Pick<Dashboard["tickets"][number], "identifier" | "url"> & {
   title?: string | null;
 };

@@ -32,6 +32,23 @@ defmodule Minions.WorkspaceCheckoutsTest do
     %{root: root, actor: actor, ticket: ticket}
   end
 
+  test "scan roots load a page at a time in path order", %{root: root} do
+    for n <- 10..36, do: Store.create(ScanRoot, %{path: "#{root}/#{n}"})
+
+    page = fn offset ->
+      Ash.read!(ScanRoot, action: :page, page: [limit: 25, offset: offset, count: true])
+    end
+
+    first = page.(0)
+    last = page.(25)
+
+    assert first.more?
+    refute last.more?
+    assert {length(first.results), length(last.results), first.count} == {25, 3, 28}
+    paths = Enum.map(first.results ++ last.results, & &1.path)
+    assert paths == [root | Enum.map(10..36, &"#{root}/#{&1}")]
+  end
+
   test "scan root picker browses outside configured roots without changing them", %{
     root: root,
     actor: actor
@@ -488,6 +505,80 @@ defmodule Minions.WorkspaceCheckoutsTest do
     File.rm_rf!(path)
     assert {:error, _} = Actions.run(:refresh_checkout, %{checkout_id: id})
     refute Store.get(Minions.Workflow.Checkout, id).available
+  end
+
+  test "a scan root without Git gets a record sessions can start in", context do
+    path = Path.join(context.root, "anywhere")
+    File.mkdir!(path)
+
+    assert {:ok, %{id: root_id}} = Actions.run(:add_scan_root, %{path: path}, context.actor)
+    root = Store.find(Minions.Workflow.Checkout, path: path)
+    assert %{kind: "root", repository_id: nil, title: "anywhere"} = root
+    assert %{path: ^path, branch: nil} = Minions.LocalGit.Discovery.validate!(root)
+
+    # Adding it again keeps the record.
+    assert {:ok, %{id: ^root_id}} = Actions.run(:add_scan_root, %{path: path}, context.actor)
+    assert Store.find(Minions.Workflow.Checkout, path: path).id == root.id
+
+    # Its scan keeps it available, and it isn't a row in the checkout tables.
+    assert %{discovered: 0} = Minions.LocalGit.Discovery.scan()
+    assert Store.get(Minions.Workflow.Checkout, root.id).available
+
+    for view <- ~w(work checkouts) do
+      assert %{results: []} =
+               Minions.Workflow.CheckoutTable.page(%{"view" => view}, context.actor)
+    end
+
+    # Adding it as a checkout lists it there.
+    assert {:ok, %{id: id}} =
+             Actions.run(:add_workspace_checkout, %{path: path}, context.actor)
+
+    assert id == root.id
+    assert Store.get(Minions.Workflow.Checkout, id).kind == "directory"
+  end
+
+  test "only directories chosen for it are scanned", context do
+    outside = Path.join(System.tmp_dir!(), "minions-unscanned-#{Ash.UUID.generate()}")
+    File.mkdir_p!(outside)
+    outside = Paths.canonical!(outside)
+    on_exit(fn -> File.rm_rf!(outside) end)
+    path = checkout(outside)
+
+    assert {:ok, %{id: id}} = Actions.run(:add_scan_root, %{path: outside}, context.actor)
+    refute Store.get(ScanRoot, id).scan
+    Minions.LocalGit.Discovery.scan()
+    refute Store.find(Minions.Workflow.Checkout, path: path)
+
+    assert {:ok, _} = Actions.run(:update_scan_root, %{id: id, scan: true}, context.actor)
+    Minions.LocalGit.Discovery.scan()
+    assert Store.find(Minions.Workflow.Checkout, path: path)
+
+    # Adding it again without scanning leaves the choice alone.
+    assert {:ok, %{id: ^id}} = Actions.run(:add_scan_root, %{path: outside}, context.actor)
+    assert Store.get(ScanRoot, id).scan
+  end
+
+  test "a scan skips folders it can't read", context do
+    path = checkout(context.root)
+    locked = Path.join(context.root, "locked")
+    File.mkdir!(locked)
+    File.chmod!(locked, 0o000)
+    on_exit(fn -> File.chmod(locked, 0o700) end)
+
+    Minions.LocalGit.Discovery.scan()
+    assert Store.find(Minions.Workflow.Checkout, path: path)
+    assert [%{error: nil}] = Store.all(ScanRoot)
+  end
+
+  test "a scan root that is a Git repository becomes a checkout", context do
+    path = checkout(context.root)
+    assert {:ok, _} = Actions.run(:add_scan_root, %{path: path, scan: true}, context.actor)
+    Minions.LocalGit.Discovery.scan()
+
+    assert %{kind: "clone", repository_id: repository_id} =
+             Store.find(Minions.Workflow.Checkout, path: path)
+
+    assert repository_id
   end
 
   test "adding folders rejects paths outside roots and removed checkouts", context do

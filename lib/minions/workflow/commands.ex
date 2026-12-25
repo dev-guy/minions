@@ -406,6 +406,7 @@ defmodule Minions.Workflow.Commands do
 
     action :add_scan_root, :map do
       argument :path, :string, allow_nil?: false
+      argument :scan, :boolean, allow_nil?: false, default: false
 
       run fn input, context ->
         Minions.Workflow.Actions.run(:add_scan_root, input.arguments, context.actor)
@@ -414,7 +415,7 @@ defmodule Minions.Workflow.Commands do
 
     action :update_scan_root, :map do
       argument :id, :uuid, allow_nil?: false
-      argument :enabled, :boolean, allow_nil?: false
+      argument :scan, :boolean, allow_nil?: false
 
       run fn input, context ->
         Minions.Workflow.Actions.run(:update_scan_root, input.arguments, context.actor)

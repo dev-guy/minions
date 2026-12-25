@@ -642,7 +642,7 @@ function RemindersDialog({ close }: { close: () => void }) {
                 : "Save reminder"
               : create.isPending
                 ? "Adding…"
-                : "Add reminder"}
+                : "+ Add reminder"}
           </button>
         </div>
       </form>

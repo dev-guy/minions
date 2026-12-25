@@ -115,7 +115,8 @@ defmodule Minions.LocalGit.WorkspaceCheckouts do
     :global.trans({{__MODULE__, path}, self()}, fn ->
       existing = find(Checkout, path: path)
 
-      if existing && is_nil(existing.removed_at),
+      # A scan root's own record isn't in the Checkouts table until it's added here.
+      if existing && is_nil(existing.removed_at) && existing.kind != "root",
         do: fail("checkout_exists", "This folder is already a checkout.")
 
       checkout =

@@ -10,6 +10,7 @@ import {
   type Dashboard,
   type Ticket,
 } from "./api";
+import { isScanRoot } from "./checkout_path";
 
 type Folder = {
   id: string;
@@ -127,7 +128,7 @@ export function TicketWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const repositoryCheckouts = dashboard.checkouts
-    .filter((c) => !c.removedAt)
+    .filter((c) => !c.removedAt && !isScanRoot(c))
     .sort((a, b) => a.path.localeCompare(b.path));
   const checkoutUnavailable = (c: Dashboard["checkouts"][number]) => {
     const reservedBy = reservationTicket(dashboard, c.id);
@@ -149,7 +150,9 @@ export function TicketWorkspace({
   // Add mode refuses a folder that is already a checkout.
   const existingCheckout =
     mode === "add" && !ticket && path
-      ? dashboard.checkouts.find((c) => !c.removedAt && samePath(c.path, path))
+      ? dashboard.checkouts.find(
+          (c) => !c.removedAt && !isScanRoot(c) && samePath(c.path, path),
+        )
       : undefined;
   const adding = !ticket && mode === "add";
   const checkingOut = !ticket && mode === "checkout";
@@ -409,7 +412,7 @@ export function TicketWorkspace({
               disabled={busy || scanning}
               onClick={onAddDirectory}
             >
-              Add directory
+              + Add directory
             </button>
             {roots.length > 0 && repositories.length === 0 && (
               <button
@@ -1056,7 +1059,7 @@ export function TicketWorkspace({
               : adding
                 ? current?.kind === "empty" && repositoryId
                   ? "Clone and add checkout"
-                  : "Add checkout"
+                  : "+ Add checkout"
                 : ticket
                   ? ticketCloning
                     ? "Clone and reserve"
@@ -1069,7 +1072,7 @@ export function TicketWorkspace({
                         : "Clone repository"
                     : ticket
                       ? "Reserve"
-                      : "Add checkout"}
+                      : "+ Add checkout"}
         </button>
       </div>
     </dialog>

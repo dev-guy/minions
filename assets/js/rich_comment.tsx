@@ -264,7 +264,7 @@ export function CheckoutCommentCell({
         })
       }
     >
-      Add notes
+      + Add notes
     </button>
   );
 }

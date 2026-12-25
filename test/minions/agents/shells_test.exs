@@ -395,6 +395,17 @@ defmodule Minions.Agents.ShellsTest do
   end
 
   @tag skip: is_nil(System.find_executable("tmux"))
+  test "a shell can open in a scan root that has no Git repository", ctx do
+    root = Path.dirname(ctx.checkout.path)
+    checkout = Minions.LocalGit.Discovery.ensure_root_checkout!(root)
+    assert checkout.kind == "root"
+
+    shell = open_shell(%{ctx | checkout: checkout}, "Anywhere")
+    assert shell.checkout_id == checkout.id
+    assert shell.status == "running"
+  end
+
+  @tag skip: is_nil(System.find_executable("tmux"))
   test "each shell keeps the scrollback limit saved when it opened", ctx do
     history_limit = fn shell ->
       session = Store.get(ShellSession, shell.session_id)

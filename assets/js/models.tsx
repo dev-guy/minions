@@ -184,7 +184,7 @@ export function ModelLibrary({ harness }: { harness: Harness }) {
           placeholder={`Add ${harness.label} model`}
         />
         <button className="secondary" disabled={add.isPending}>
-          Add
+          + Add
         </button>
       </form>
     </div>

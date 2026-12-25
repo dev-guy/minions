@@ -9,15 +9,19 @@ type Listing = {
 };
 
 export function ScanRootPicker({
+  initialScan,
   close,
   done,
 }: {
+  // Whether "Scan for repositories" starts ticked.
+  initialScan: boolean;
   close: () => void;
   done: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [path, setPath] = useState<string | null>(null);
   const [input, setInput] = useState("");
+  const [scan, setScan] = useState(initialScan);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const listing = useQuery({
@@ -56,8 +60,7 @@ export function ScanRootPicker({
     >
       <h2 id="scan-root-picker-title">Add directory</h2>
       <p className="muted">
-        Choose a folder to discover GitHub clones and worktrees beneath it.
-        Discovery makes no Git changes.
+        Choose a folder to run sessions in. It doesn't need a Git repository.
       </p>
       <form
         id="scan-root-path-form"
@@ -153,6 +156,19 @@ export function ScanRootPicker({
           )}
         </>
       )}
+      <label className="directory-scan" htmlFor="scan-root-scan">
+        <input
+          id="scan-root-scan"
+          type="checkbox"
+          checked={scan}
+          disabled={busy}
+          onChange={(event) => setScan(event.target.checked)}
+        />
+        <span>
+          Scan for repositories: find GitHub clones and worktrees in this folder
+          and list them in Checkouts
+        </span>
+      </label>
       {error && (
         <p role="alert" className="error">
           {error}
@@ -187,7 +203,7 @@ export function ScanRootPicker({
               await unwrap(
                 rpc.addScanRoot({
                   headers: headers(),
-                  input: { path: listing.data.path },
+                  input: { path: listing.data.path, scan },
                 }),
               );
               done();
@@ -196,7 +212,7 @@ export function ScanRootPicker({
               setError(
                 failure instanceof Error
                   ? failure.message
-                  : "Could not add scan root",
+                  : "Could not add this directory",
               );
             } finally {
               setBusy(false);

@@ -7,6 +7,7 @@ import { useSyncExternalStore } from "react";
 export type View =
   | "work"
   | "tickets"
+  | "directories"
   | "checkouts"
   | "pullRequests"
   | "tmux"
@@ -16,7 +17,7 @@ export type View =
   | "guide";
 
 export type TicketsTab = "tracked" | "search";
-export type CheckoutsTab = "checkouts" | "removed";
+export type DirectoriesTab = "active" | "removed";
 export type PlansTab = "queue" | "edit";
 
 export type Route =
@@ -24,7 +25,8 @@ export type Route =
   | { view: "plans"; tab?: PlansTab; planId?: string }
   | { view: "work"; ticket?: string; checkoutId?: string }
   | { view: "tickets"; tab: TicketsTab; ticket?: string }
-  | { view: "checkouts"; tab: CheckoutsTab; checkoutId?: string }
+  | { view: "directories"; tab: DirectoriesTab }
+  | { view: "checkouts"; checkoutId?: string }
   | { view: "pullRequests"; checkoutId?: string }
   | { view: "tmux" }
   | { view: "settings"; tab: string }
@@ -35,6 +37,7 @@ const VIEW_PATHS: Record<View, string> = {
   plans: "/plans",
   work: "/workspace",
   tickets: "/tickets",
+  directories: "/directories",
   checkouts: "/checkouts",
   pullRequests: "/pull-requests",
   tmux: "/sessions",
@@ -82,10 +85,11 @@ export function routePath(route: Route): string {
         ? `/pull-requests/${segment(route.checkoutId)}`
         : "/pull-requests";
     case "checkouts":
-      if (route.checkoutId) return `/checkouts/${segment(route.checkoutId)}`;
-      return route.tab === "checkouts"
-        ? "/checkouts"
-        : `/checkouts/${route.tab}`;
+      return route.checkoutId
+        ? `/checkouts/${segment(route.checkoutId)}`
+        : "/checkouts";
+    case "directories":
+      return route.tab === "removed" ? "/directories/removed" : "/directories";
     case "settings":
       return route.tab === DEFAULT_SETTINGS_TAB
         ? "/settings"
@@ -200,7 +204,7 @@ export const pullRequestRowPath = (checkoutId: string) =>
   routePath({ view: "pullRequests", checkoutId });
 
 export const checkoutRowPath = (checkoutId: string) =>
-  routePath({ view: "checkouts", tab: "checkouts", checkoutId });
+  routePath({ view: "checkouts", checkoutId });
 
 // Reads a path; unknown paths open Documents.
 export function parseRoute(
@@ -229,11 +233,15 @@ export function parseRoute(
       if (second === "search") return { view: "tickets", tab: "search" };
       if (second) return { view: "tickets", tab: "tracked", ticket: second };
       return { view: "tickets", tab: "tracked" };
+    case "directories":
+      return {
+        view: "directories",
+        tab: second === "removed" ? "removed" : "active",
+      };
     case "checkouts":
-      if (second === "removed") return { view: "checkouts", tab: second };
-      if (second)
-        return { view: "checkouts", tab: "checkouts", checkoutId: second };
-      return { view: "checkouts", tab: "checkouts" };
+      return second
+        ? { view: "checkouts", checkoutId: second }
+        : { view: "checkouts" };
     case "pull-requests":
       return second
         ? { view: "pullRequests", checkoutId: second }
@@ -272,15 +280,18 @@ export function legacyHashPath(hash: string): string | null {
   return null;
 }
 
-// Paths from before Directories were renamed Checkouts, and before root
-// directories moved to Settings (its Checkouts tab, once Directories), as their
-// current paths; null when current.
+// Paths from before Directories were renamed Checkouts, and from when root
+// directories were a Settings tab, as their current paths; null when current.
+// /directories and /directories/removed are now pages of their own.
 export function legacyPath(path: string): string | null {
   const parts = path.split("/").filter(Boolean);
   const [first, second, ...rest] = parts;
-  if (first === "directories")
+  // Removed checkouts were a Checkouts tab.
+  if (first === "checkouts" && second === "removed")
+    return "/directories/removed";
+  if (first === "directories" && second && second !== "removed")
     return second === "roots"
-      ? "/settings/checkouts"
+      ? "/directories"
       : ["/checkouts", ...parts.slice(1)].join("/");
   if (first === "workspace" && second === "directories")
     return ["/workspace/checkouts", ...rest].join("/");
@@ -288,7 +299,7 @@ export function legacyPath(path: string): string | null {
     first === "settings" &&
     (second === "root-directories" || second === "directories")
   )
-    return "/settings/checkouts";
+    return "/directories";
   // Linear became Tickets, and Refresh's intervals moved to the tabs they belong to.
   if (first === "settings" && (second === "linear" || second === "refresh"))
     return "/settings";

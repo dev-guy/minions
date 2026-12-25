@@ -599,7 +599,7 @@ export function DocumentsView() {
           </label>
           <MenuButton
             id="document-new"
-            label="Add"
+            label="+ Add"
             items={DOCUMENT_TYPES.map((type) => ({
               id: type,
               label: TYPE_LABELS[type],
