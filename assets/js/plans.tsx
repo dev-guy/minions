@@ -22,6 +22,14 @@ import {
 } from "./ticket_picker";
 import { CyclePicker, useLinearCycleIds } from "./plan_cycles";
 import { IconButton } from "./icon_button";
+import { PlanApprovals, PlanClaim, PlanEvidence } from "./plan_coordination";
+import {
+  DeployedToSelect,
+  PrerequisitesEditor,
+  QueuePrerequisites,
+  type Prerequisite,
+  type Suggestion,
+} from "./plan_prerequisites";
 import {
   followLink,
   modifiedClick,
@@ -59,8 +67,12 @@ type Entry = {
     repositoryId: string | null;
   } | null;
   checkoutStatus: CheckoutStatus | null;
-  // Ids of other items in the plan.
-  dependsOn: string[];
+  // Other items in the plan.
+  prerequisites: Prerequisite[];
+  prerequisitesChecked: boolean;
+  // Suggested prerequisites that aren't, by item id.
+  dismissed: string[];
+  suggestions: Suggestion[];
   identifier: string | null;
   title: string | null;
   url: string | null;
@@ -74,7 +86,7 @@ const MAX_ENTRIES = 100;
 const REASONS: Record<string, string> = {
   ticket_missing: "Ticket no longer tracked",
   ticket_archived: "Ticket archived",
-  dependency_unverified: "Waiting for prerequisite production confirmation",
+  prerequisites_unmet: "Prerequisites not cleared",
   choose_checkout: "Choose a checkout",
   reserve_checkout: "Reserve its checkout",
   checkout_in_use: "Checkout reserved for other work",
@@ -86,6 +98,7 @@ const REASONS: Record<string, string> = {
   work_item_in_progress: "Waiting on existing work",
   approved: "Tested and approved",
   work_done: "Work item is Done",
+  in_production: "In production",
 };
 const readable = (value: string) => value.replaceAll("_", " ");
 const itemLabel = (entry: Entry) =>
@@ -130,7 +143,24 @@ function usePlan(id: string) {
                 "repository",
                 "checkoutId",
                 "checkoutStatus",
-                "dependsOn",
+                "prerequisitesChecked",
+                "dismissed",
+                { prerequisites: ["itemId", "clearsOn", "met", "cleared"] },
+                { suggestions: ["itemId", "source"] },
+                { claim: ["holder", "expiresAt"] },
+                { approvals: ["step", "grantedBy", "grantedAt"] },
+                {
+                  evidence: [
+                    "commit",
+                    "environment",
+                    "result",
+                    "summary",
+                    "links",
+                    "recordedBy",
+                    "recordedAt",
+                    "current",
+                  ],
+                },
                 "state",
                 "reason",
                 "identifier",
@@ -143,6 +173,7 @@ function usePlan(id: string) {
                     "branch",
                     "status",
                     "nextStep",
+                    "deployedTo",
                     "checkoutId",
                   ],
                 },
@@ -816,13 +847,28 @@ function PlanEditor({
           input: {
             version,
             entries: entries.map(
-              ({ id, ticketId, repositoryId, checkoutId, dependsOn }) => ({
+              ({
+                id,
+                ticketId,
+                repositoryId,
+                checkoutId,
+                prerequisites,
+                prerequisitesChecked,
+                dismissed,
+              }) => ({
                 id,
                 ticketId,
                 // Save waits until every item has one.
                 repositoryId: repositoryId!,
                 checkoutId,
-                dependsOn,
+                prerequisites: prerequisites.map(({ itemId, clearsOn }) => ({
+                  itemId,
+                  clearsOn,
+                })),
+                prerequisitesChecked,
+                dismissed: dismissed.filter((other) =>
+                  entries.some((e) => e.id === other),
+                ),
               }),
             ),
           },
@@ -860,12 +906,30 @@ function PlanEditor({
     const fits =
       planned &&
       (!planned.repositoryId || planned.repositoryId === repository.id);
-    change(entry.id, {
-      repositoryId: repository.id,
-      repository: repository.name,
-      checkoutId: fits ? planned.id : null,
-      checkout: null,
-      checkoutStatus: null,
+    setEntries((current) => {
+      const next = current.map((other) =>
+        other.id === entry.id
+          ? {
+              ...other,
+              repositoryId: repository.id,
+              repository: repository.name,
+              checkoutId: fits ? planned.id : null,
+              checkout: null,
+              checkoutStatus: null,
+            }
+          : other,
+      );
+      // Only an item in the same repository can build on the branch.
+      const repositoryOf = new Map(next.map((e) => [e.id, e.repositoryId]));
+      return next.map((other) => ({
+        ...other,
+        prerequisites: other.prerequisites.map((p) =>
+          p.clearsOn === "branch" &&
+          repositoryOf.get(p.itemId) !== other.repositoryId
+            ? { ...p, clearsOn: "merged" as const }
+            : p,
+        ),
+      }));
     });
   };
   const move = (from: number, to: number) =>
@@ -901,7 +965,10 @@ function PlanEditor({
               identifier: ticket.identifier,
               title: ticket.title,
               url: ticket.url,
-              dependsOn: [],
+              prerequisites: [],
+              prerequisitesChecked: false,
+              dismissed: [],
+              suggestions: [],
             },
           ]);
         }}
@@ -913,11 +980,7 @@ function PlanEditor({
         {entries.map((entry, index) => {
           const name = itemLabel(entry);
           const isPrerequisite = entries.some((other) =>
-            other.dependsOn.includes(entry.id),
-          );
-          const candidates = entries.filter(
-            (other) =>
-              other.id !== entry.id && !entry.dependsOn.includes(other.id),
+            other.prerequisites.some((p) => p.itemId === entry.id),
           );
           // Another item already has the ticket in these repositories.
           const taken = new Set(
@@ -1038,57 +1101,20 @@ function PlanEditor({
                   </label>
                 )}
               </div>
-              {(candidates.length > 0 || entry.dependsOn.length > 0) && (
-                <div className="plan-entry-deps">
-                  <span className="muted">Prerequisites:</span>
-                  {entry.dependsOn.map((id) => (
-                    <button
-                      type="button"
-                      key={id}
-                      className="secondary small"
-                      aria-label={`Remove prerequisite ${label(entries, id)} for ${name}`}
-                      disabled={busy}
-                      onClick={() =>
-                        change(entry.id, {
-                          dependsOn: entry.dependsOn.filter(
-                            (dep) => dep !== id,
-                          ),
-                        })
-                      }
-                    >
-                      {label(entries, id)} ×
-                    </button>
-                  ))}
-                  {candidates.length > 0 && (
-                    <select
-                      aria-label={`Add prerequisite for ${name}`}
-                      value=""
-                      disabled={busy}
-                      onChange={(event) =>
-                        change(entry.id, {
-                          dependsOn: [...entry.dependsOn, event.target.value],
-                        })
-                      }
-                    >
-                      <option value="" disabled>
-                        Add…
-                      </option>
-                      {candidates.map((other) => (
-                        <option key={other.id} value={other.id}>
-                          {itemLabel(other)}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-              )}
+              <PrerequisitesEditor
+                item={entry}
+                items={entries}
+                name={itemLabel}
+                disabled={busy}
+                onChange={(patch) => change(entry.id, patch)}
+              />
             </li>
           );
         })}
       </ol>
       <p className="muted">
-        Production deployments aren&apos;t tracked yet, so an item with
-        prerequisites stays waiting.
+        Merges are read from GitHub. For beta and production, set where the work
+        is deployed in the queue, or mark the prerequisite cleared there.
       </p>
       {save.error && (
         <p role="alert" className="error">
@@ -1199,6 +1225,8 @@ export function PlanView({
   const [leaving, setLeaving] = useState(false);
   const plansPath = routePath({ view: "plans" });
   const plan = usePlan(planId);
+  const refreshPlan = () =>
+    cache.invalidateQueries({ queryKey: planKey(planId) });
   const entries: Entry[] = plan.data?.queue ?? [];
   const queue = plan.data?.queue;
   const queueList = useRef<HTMLOListElement>(null);
@@ -1411,23 +1439,40 @@ export function PlanView({
                         <PlanCheckout entry={row} note={row.state !== "done"} />
                       </span>
                     </div>
-                    {row.dependsOn.length > 0 && (
-                      <p className="muted">
-                        Prerequisites:{" "}
-                        {row.dependsOn
-                          .map((id) => label(entries, id))
-                          .join(", ")}
-                      </p>
+                    {row.claim && (
+                      <PlanClaim
+                        claim={row.claim}
+                        name={itemLabel(row)}
+                        ticketId={row.ticketId}
+                        repositoryId={row.repositoryId}
+                        onChanged={refreshPlan}
+                      />
                     )}
+                    <QueuePrerequisites
+                      planId={planId}
+                      itemId={row.id}
+                      prerequisites={row.prerequisites}
+                      checked={row.prerequisitesChecked}
+                      suggestions={row.suggestions}
+                      name={(id) => label(entries, id)}
+                      editHref={routePath({
+                        view: "plans",
+                        tab: "edit",
+                        planId,
+                      })}
+                      onEdit={followLink}
+                      onChanged={refreshPlan}
+                    />
                     {row.workItem && (
                       <p className="plan-work-item">
                         <WorkItemStatusSelect
                           workItemId={row.workItem.id}
-                          onChanged={() =>
-                            cache.invalidateQueries({
-                              queryKey: planKey(planId),
-                            })
-                          }
+                          onChanged={refreshPlan}
+                        />
+                        <DeployedToSelect
+                          workItemId={row.workItem.id}
+                          deployedTo={row.workItem.deployedTo}
+                          onChanged={refreshPlan}
                         />
                         {row.workItem.branch && (
                           <code>{row.workItem.branch}</code>
@@ -1438,6 +1483,17 @@ export function PlanView({
                           </span>
                         )}
                       </p>
+                    )}
+                    {row.evidence.length > 0 && (
+                      <PlanEvidence evidence={row.evidence} />
+                    )}
+                    {row.identifier && row.state !== "done" && (
+                      <PlanApprovals
+                        ticketId={row.ticketId}
+                        identifier={row.identifier}
+                        approvals={row.approvals}
+                        onChanged={refreshPlan}
+                      />
                     )}
                   </li>
                 ))}

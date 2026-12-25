@@ -34,14 +34,18 @@ defmodule Minions.Workflow.PlanTest do
 
   defp work_item(ticket, repo_name, status), do: work_item(ticket, repo(repo_name), status)
 
-  # A plan item: the ticket's change in one repository.
-  defp entry(ticket, repo, depends_on \\ []),
+  # A plan item: the ticket's change in one repository. Prerequisites are items,
+  # which clear when merged, or {item, clears_on}.
+  defp entry(ticket, repo, prerequisites \\ []),
     do: %{
       id: Ecto.UUID.generate(),
       ticket_id: ticket.id,
       repository_id: repo.id,
-      depends_on: Enum.map(depends_on, & &1.id)
+      prerequisites: Enum.map(prerequisites, &prerequisite/1)
     }
+
+  defp prerequisite({entry, clears_on}), do: %{item_id: entry.id, clears_on: clears_on}
+  defp prerequisite(entry), do: %{item_id: entry.id}
 
   # The same item with a checkout planned for it.
   defp in_checkout(entry, checkout), do: Map.put(entry, :checkout_id, checkout.id)
@@ -384,20 +388,176 @@ defmodule Minions.Workflow.PlanTest do
              second_row
   end
 
-  test "an item waits for prerequisite items, even of the same ticket", %{actor: actor} do
-    ticket = ticket("CORE-1", "API then web")
+  describe "prerequisites" do
+    setup %{actor: actor} do
+      api = repo("api")
+      [first, second] = [ticket("CORE-1", "First"), ticket("CORE-2", "Second")]
+
+      # Row of an item that waits for `first` until it reaches `clears_on`.
+      waiting_on = fn clears_on ->
+        a = entry(first, api)
+        b = entry(second, api, [{a, clears_on}])
+        plan = Workflow.create_plan!("Week 1", actor: actor)
+        plan = Workflow.configure_plan!(plan, [a, b], 1, actor: actor)
+        [_, row] = queue(plan, actor)
+        row
+      end
+
+      %{api: api, first: first, second: second, waiting_on: waiting_on}
+    end
+
+    test "wait without a work item, even for the same ticket's other repository",
+         %{actor: actor, api: api, first: first} do
+      a = entry(first, api)
+      b = entry(first, repo("web"), [a])
+      plan = Workflow.create_plan!("Week 1", actor: actor)
+      plan = Workflow.configure_plan!(plan, [a, b], 1, actor: actor)
+
+      assert [_, %{state: :waiting, reason: "prerequisites_unmet", prerequisites: [p]}] =
+               queue(plan, actor)
+
+      assert %{clears_on: :merged, met: false, cleared: false} = p
+      assert p.item_id == a.id
+    end
+
+    test "clear at their stage or a later one", context do
+      %{actor: actor, api: api, first: first, waiting_on: waiting_on} = context
+      item = work_item(first, api, "in_development")
+      Ash.update!(item, %{branch: "core-1"})
+
+      met = fn ->
+        Enum.filter(
+          [:branch, :merged, :beta, :production, :done],
+          &match?([%{met: true}], waiting_on.(&1).prerequisites)
+        )
+      end
+
+      assert met.() == []
+
+      pr =
+        Ash.create!(Minions.Workflow.PullRequest, %{
+          work_item_id: item.id,
+          number: 1,
+          url: "https://example.test/1",
+          state: "OPEN",
+          head: "core-1",
+          head_sha: "abc"
+        })
+
+      assert met.() == [:branch]
+      Ash.update!(pr, %{state: "MERGED"})
+      assert met.() == [:branch, :merged]
+
+      confirm = fn environment ->
+        assert {:ok, _} =
+                 Workflow.Actions.run(
+                   :confirm_deployment,
+                   %{work_item_id: item.id, environment: environment},
+                   actor
+                 )
+      end
+
+      confirm.("beta")
+      assert met.() == [:branch, :merged, :beta]
+      confirm.("production")
+      assert met.() == [:branch, :merged, :beta, :production]
+      confirm.(nil)
+      assert met.() == [:branch, :merged]
+      Ash.update!(Ash.get!(WorkItem, item.id), %{status: "done"})
+      assert met.() == [:branch, :merged, :beta, :production, :done]
+      assert %{state: :ready, reason: "choose_checkout"} = waiting_on.(:done)
+    end
+
+    test "beta alone doesn't count as merged, and only known environments are kept", context do
+      %{actor: actor, api: api, first: first, waiting_on: waiting_on} = context
+      item = work_item(first, api, "in_development")
+      run = &Workflow.Actions.run(:confirm_deployment, &1, actor)
+      assert {:ok, _} = run.(%{work_item_id: item.id, environment: "beta"})
+      assert [%{met: false}] = waiting_on.(:merged).prerequisites
+      assert {:error, _} = run.(%{work_item_id: item.id, environment: "staging"})
+    end
+
+    test "can be cleared by hand, and taken back, without a work item or a new version",
+         %{actor: actor, api: api, first: first, second: second} do
+      a = entry(first, api)
+      b = entry(second, api, [{a, :production}])
+      plan = Workflow.create_plan!("Week 1", actor: actor)
+      plan = Workflow.configure_plan!(plan, [a, b], 1, actor: actor)
+
+      assert {:error, %Ash.Error.Forbidden{}} =
+               Workflow.clear_plan_prerequisite(plan, b.id, a.id, true)
+
+      cleared = Workflow.clear_plan_prerequisite!(plan, b.id, a.id, true, actor: actor)
+      assert cleared.version == plan.version
+
+      assert [_, %{state: :ready, prerequisites: [%{met: true, cleared: true}]}] =
+               queue(plan, actor)
+
+      Workflow.clear_plan_prerequisite!(plan, b.id, a.id, false, actor: actor)
+      assert [_, %{state: :waiting}] = queue(plan, actor)
+
+      # Another stage has to be cleared again.
+      Workflow.clear_plan_prerequisite!(plan, b.id, a.id, true, actor: actor)
+      b = %{b | prerequisites: [prerequisite({a, :beta})]}
+      Workflow.configure_plan!(plan, [a, b], 2, actor: actor)
+
+      assert [_, %{state: :waiting, prerequisites: [%{cleared: false}]}] = queue(plan, actor)
+
+      assert {:error, error} =
+               Workflow.clear_plan_prerequisite(plan, a.id, b.id, true, actor: actor)
+
+      assert message(error) =~ "removed from the plan"
+    end
+
+    test "a merged item in production is done, whatever it waited for", context do
+      %{api: api, second: second, waiting_on: waiting_on} = context
+      item = work_item(second, api, "merged")
+      assert %{reason: "production_unverified"} = waiting_on.(:done)
+      Ash.update!(item, %{deployed_to: "production"})
+      assert %{state: :done, reason: "in_production"} = waiting_on.(:done)
+    end
+  end
+
+  test "suggests missing prerequisites from Linear and from ticket text", %{actor: actor} do
     api = repo("api")
-    work_item(ticket, api, "merged")
-    first = entry(ticket, api)
-    second = entry(ticket, repo("web"), [first])
+    blocker = ticket("CORE-1", "Blocker")
+    named = ticket("CORE-2", "Named")
+    ticket = ticket("CORE-3", "Follows core-2")
+    Ash.update!(ticket, %{blocked_by: ["CORE-1", "CORE-99"], description: "Not CORE-10."})
+    similar = ticket("CORE-10", "Named with a full stop")
+    other = ticket("CORE-1000", "Not named")
+    [a, b, d, e] = Enum.map([blocker, named, similar, other], &entry(&1, api))
+    c = entry(ticket, api)
 
     plan = Workflow.create_plan!("Week 1", actor: actor)
-    plan = Workflow.configure_plan!(plan, [first, second], 1, actor: actor)
 
-    assert [_, %{state: :waiting, reason: "dependency_unverified", depends_on: [dep]}] =
-             queue(plan, actor)
+    suggested = fn c, version ->
+      saved = Workflow.get_plan!(plan.id, actor: actor)
+      Workflow.configure_plan!(saved, [a, b, c, d, e], version, actor: actor)
+      rows = queue(plan, actor)
+      assert for(row <- rows, row.id != c.id, row.suggestions != [], do: row) == []
+      row = Enum.find(rows, &(&1.id == c.id))
+      Enum.map(row.suggestions, &{&1.item_id, &1.source})
+    end
 
-    assert dep == first.id
+    assert suggested.(c, 1) == [{a.id, :blocked_by}, {b.id, :mentioned}, {d.id, :mentioned}]
+
+    # Set, or dismissed.
+    c = Map.put(%{c | prerequisites: [prerequisite(a)]}, :dismissed, [d.id])
+    assert suggested.(c, 2) == [{b.id, :mentioned}]
+
+    work_item(named, api, "done")
+    assert suggested.(c, 3) == []
+  end
+
+  test "an item says whether anyone checked its prerequisites", %{actor: actor} do
+    item = entry(ticket("CORE-1", "First"), repo("api"))
+    plan = Workflow.create_plan!("Week 1", actor: actor)
+    plan = Workflow.configure_plan!(plan, [item], 1, actor: actor)
+    assert [%{prerequisites_checked: false}] = queue(plan, actor)
+    checked = Map.put(item, :prerequisites_checked, true)
+    plan = Workflow.configure_plan!(plan, [checked], 2, actor: actor)
+    assert [%{prerequisites_checked: true}] = queue(plan, actor)
   end
 
   test "rejects duplicate, missing, circular, and archived selections", %{actor: actor} do
@@ -408,14 +568,18 @@ defmodule Minions.Workflow.PlanTest do
     a = entry(first, api)
     b = entry(second, api)
     missing_repo = %{entry(first, api) | repository_id: Ecto.UUID.generate()}
+    waits = fn entry, on -> %{entry | prerequisites: Enum.map(on, &prerequisite/1)} end
+    web = entry(second, repo("web"))
     plan = Workflow.create_plan!("Week 1", actor: actor)
 
     for {entries, expected} <- [
+          {[waits.(a, [b, {b, :done}]), b], "only once"},
+          {[waits.(a, [{web, :branch}]), web], "same repository"},
           {[a, entry(first, api)], "once per repository"},
           {[a, %{b | id: a.id}], "must be unique"},
-          {[%{a | depends_on: [b.id]}], "must be selected in this plan"},
-          {[%{a | depends_on: [b.id]}, %{b | depends_on: [a.id]}], "cannot depend on itself"},
-          {[%{a | depends_on: [a.id]}], "cannot depend on itself"},
+          {[waits.(a, [b])], "must be selected in this plan"},
+          {[waits.(a, [b]), waits.(b, [a])], "cannot depend on itself"},
+          {[waits.(a, [a])], "cannot depend on itself"},
           {[entry(archived, api)], "no longer available"},
           {[%{a | ticket_id: Ecto.UUID.generate()}], "no longer available"},
           {[missing_repo], "repository is no longer available"}

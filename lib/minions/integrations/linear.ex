@@ -671,7 +671,7 @@ defmodule Minions.Integrations.Linear do
     {auth_type, credential} = credentials(user)
 
     query =
-      "query($id: String!) { issue(id: $id) { id identifier title description url createdAt assignee { name displayName } cycle { name number } state { name type } parent { identifier title } } }"
+      "query($id: String!) { issue(id: $id) { id identifier title description url createdAt assignee { name displayName } cycle { name number } state { name type } parent { identifier title } inverseRelations(first: 100) { nodes { type issue { identifier state { type } } } } } }"
 
     case graphql(credential, auth_type, query, %{id: issue_id}) do
       {:ok, %{status: 200, body: %{"data" => %{"issue" => %{"id" => _} = issue}} = body}}
@@ -729,8 +729,22 @@ defmodule Minions.Integrations.Linear do
 
   defp cycle_url(_workspace, _team, _number), do: nil
 
+  # "A blocks B" is stored on A, so B reads its blockers from the inverse side.
+  defp blocked_by(%{"inverseRelations" => %{"nodes" => relations}}) do
+    blockers =
+      for %{"type" => "blocks", "issue" => %{"identifier" => identifier} = blocker} <- relations,
+          get_in(blocker, ["state", "type"]) != "canceled",
+          uniq: true,
+          do: identifier
+
+    %{blocked_by: blockers}
+  end
+
+  # Not asked for, so what's saved stays.
+  defp blocked_by(_issue), do: %{}
+
   defp observe(issue) do
-    upsert(Ticket, [linear_id: issue["id"]], %{
+    attrs = %{
       linear_id: issue["id"],
       identifier: issue["identifier"],
       title: issue["title"],
@@ -745,6 +759,8 @@ defmodule Minions.Integrations.Linear do
       parent_identifier: get_in(issue, ["parent", "identifier"]),
       parent_title: get_in(issue, ["parent", "title"]),
       synced_at: now()
-    })
+    }
+
+    upsert(Ticket, [linear_id: issue["id"]], Map.merge(attrs, blocked_by(issue)))
   end
 end

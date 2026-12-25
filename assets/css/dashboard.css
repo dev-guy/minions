@@ -9916,6 +9916,115 @@ button.agent-inbox-toast-inbox:hover {
   align-items: center;
   gap: 6px;
 }
+.plan-claim,
+.plan-approvals,
+.plan-evidence,
+.agent-tokens {
+  font-size: 14px;
+}
+.plan-claim {
+  align-self: flex-start;
+  border-radius: 6px;
+  padding: 2px 8px;
+  background: #e8f0fb;
+  color: #264f80;
+}
+.plan-approvals {
+  gap: 6px 12px;
+}
+.plan-approvals label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: normal;
+}
+.plan-evidence,
+.agent-tokens {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plan-evidence li,
+.agent-tokens li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.plan-evidence-result {
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+.plan-evidence-passed {
+  background: #e6f4ea;
+  color: #1e6b37;
+}
+.plan-evidence-failed {
+  background: #fdecea;
+  color: #8f1d13;
+}
+.plan-evidence-stale {
+  background: #fff6e0;
+  color: #7a4b00;
+}
+.agent-token-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+.agent-token-form label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.agent-token-created code {
+  margin-right: 8px;
+  overflow-wrap: anywhere;
+}
+.plan-prerequisites {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+.plan-prerequisite {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  border-radius: 6px;
+  padding: 2px 8px;
+  background: #f3f6f8;
+  color: #4a5561;
+}
+.plan-prerequisite-met {
+  background: #e6f4ea;
+  color: #1e6b37;
+}
+.plan-prerequisites-checked {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: normal;
+}
+.plan-prerequisite-warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  border-radius: 6px;
+  padding: 4px 8px;
+  background: #fff6e0;
+  color: #7a4b00;
+}
+.plan-prerequisite-unchecked a {
+  color: #7a4b00;
+}
 a.plan-state {
   text-decoration: none;
 }

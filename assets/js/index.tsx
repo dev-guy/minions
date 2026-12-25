@@ -93,6 +93,7 @@ import {
 } from "./workspace_summary";
 import { TerminalSettings } from "./terminal_settings";
 import { RefreshIntervals, useRefreshSettings } from "./refresh_settings";
+import { AgentAccessSettings } from "./agent_access_settings";
 import { InboxSettings } from "./inbox_settings";
 import { GeneralSettings, useGeneralSettings } from "./general_settings";
 import { ModelSettings } from "./model_settings";
@@ -1860,6 +1861,7 @@ function CheckoutJumpBar({
 }
 
 const settingsTabs = [
+  { id: "agent-access", label: "Agent access" },
   { id: "roots", label: "Checkouts" },
   { id: "git", label: "Git" },
   { id: "harnesses", label: "Harnesses" },
@@ -7409,6 +7411,16 @@ function App() {
                     tabIndex={0}
                   >
                     <GeneralSettings />
+                  </div>
+                  <div
+                    id="settings-agent-access-panel"
+                    className="settings-panel"
+                    role="tabpanel"
+                    aria-labelledby="settings-agent-access-tab"
+                    hidden={settingsTab !== "agent-access"}
+                    tabIndex={0}
+                  >
+                    <AgentAccessSettings />
                   </div>
                   <div
                     id="settings-inbox-panel"

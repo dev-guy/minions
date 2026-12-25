@@ -32,7 +32,34 @@ defmodule Minions.Workflow.Plan.QueueRow do
       public?: true,
       constraints: [one_of: [:reserved, :planned, :in_use, :unavailable, :other_repository]]
 
-    attribute :depends_on, {:array, :uuid}, public?: true, allow_nil?: false, default: []
+    attribute :prerequisites, {:array, Minions.Workflow.Plan.QueuePrerequisite},
+      public?: true,
+      allow_nil?: false,
+      default: []
+
+    attribute :prerequisites_checked, :boolean, public?: true, allow_nil?: false, default: false
+    attribute :dismissed, {:array, :uuid}, public?: true, allow_nil?: false, default: []
+
+    # Items that may be missing from `prerequisites`.
+    attribute :suggestions, {:array, Minions.Workflow.Plan.QueueSuggestion},
+      public?: true,
+      allow_nil?: false,
+      default: []
+
+    # The unexpired claim on this work, if any.
+    attribute :claim, Minions.Workflow.Plan.QueueClaim, public?: true
+
+    # What a person authorized for the ticket.
+    attribute :approvals, {:array, Minions.Workflow.Plan.QueueApproval},
+      public?: true,
+      allow_nil?: false,
+      default: []
+
+    # The latest test in each environment.
+    attribute :evidence, {:array, Minions.Workflow.Plan.QueueEvidence},
+      public?: true,
+      allow_nil?: false,
+      default: []
 
     attribute :state, :atom,
       public?: true,

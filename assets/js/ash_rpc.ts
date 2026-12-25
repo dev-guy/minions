@@ -1831,6 +1831,64 @@ export async function validateAgentNotificationHealth(
 }
 
 
+export type InferAgentTokensResult = Record<string, any>;
+
+export type AgentTokensResult = | { success: true; data: InferAgentTokensResult; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Execute generic action on Commands
+ *
+ * @ashActionType :action
+ */
+export async function agentTokens(
+  config: {
+  tenant?: string;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<AgentTokensResult> {
+  const payload = {
+    action: "agent_tokens",
+    ...(config.tenant !== undefined && { tenant: config.tenant })
+  };
+
+  return executeActionRpcRequest<AgentTokensResult>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Execute generic action on Commands
+ *
+ * @ashActionType :action
+ * @validation true
+ */
+export async function validateAgentTokens(
+  config: {
+  tenant?: string;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "agent_tokens",
+    ...(config.tenant !== undefined && { tenant: config.tenant })
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
 export type AntigravityInboxInput = {
   connect?: boolean | null | undefined;
 };
@@ -2693,6 +2751,139 @@ export async function validateConfigureReviewAgent(
 ): Promise<ValidationResult> {
   const payload = {
     action: "configure_review_agent",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
+export type ConfirmDeploymentInput = {
+  workItemId: UUID;
+  environment?: string | null | undefined;
+};
+
+export type InferConfirmDeploymentResult = Record<string, any>;
+
+export type ConfirmDeploymentResult = | { success: true; data: InferConfirmDeploymentResult; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Execute generic action on Commands
+ *
+ * @ashActionType :action
+ */
+export async function confirmDeployment(
+  config: {
+  tenant?: string;
+  input: ConfirmDeploymentInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ConfirmDeploymentResult> {
+  const payload = {
+    action: "confirm_deployment",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
+  };
+
+  return executeActionRpcRequest<ConfirmDeploymentResult>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Execute generic action on Commands
+ *
+ * @ashActionType :action
+ * @validation true
+ */
+export async function validateConfirmDeployment(
+  config: {
+  tenant?: string;
+  input: ConfirmDeploymentInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "confirm_deployment",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
+export type CreateAgentTokenInput = {
+  name: string;
+};
+
+export type InferCreateAgentTokenResult = Record<string, any>;
+
+export type CreateAgentTokenResult = | { success: true; data: InferCreateAgentTokenResult; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Execute generic action on Commands
+ *
+ * @ashActionType :action
+ */
+export async function createAgentToken(
+  config: {
+  tenant?: string;
+  input: CreateAgentTokenInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<CreateAgentTokenResult> {
+  const payload = {
+    action: "create_agent_token",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
+  };
+
+  return executeActionRpcRequest<CreateAgentTokenResult>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Execute generic action on Commands
+ *
+ * @ashActionType :action
+ * @validation true
+ */
+export async function validateCreateAgentToken(
+  config: {
+  tenant?: string;
+  input: CreateAgentTokenInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "create_agent_token",
     ...(config.tenant !== undefined && { tenant: config.tenant }),
     input: config.input
   };
@@ -4375,6 +4566,73 @@ export async function validateReleaseCheckout(
 }
 
 
+export type ReleaseClaimInput = {
+  ticketId: UUID;
+  repositoryId: UUID;
+};
+
+export type InferReleaseClaimResult = Record<string, any>;
+
+export type ReleaseClaimResult = | { success: true; data: InferReleaseClaimResult; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Execute generic action on Commands
+ *
+ * @ashActionType :action
+ */
+export async function releaseClaim(
+  config: {
+  tenant?: string;
+  input: ReleaseClaimInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ReleaseClaimResult> {
+  const payload = {
+    action: "release_claim",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
+  };
+
+  return executeActionRpcRequest<ReleaseClaimResult>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Execute generic action on Commands
+ *
+ * @ashActionType :action
+ * @validation true
+ */
+export async function validateReleaseClaim(
+  config: {
+  tenant?: string;
+  input: ReleaseClaimInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "release_claim",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
 export type RemoveCheckoutInput = {
   checkoutId: UUID;
 };
@@ -5104,6 +5362,72 @@ export async function validateRestoreCheckout(
 }
 
 
+export type RevokeAgentTokenInput = {
+  id: UUID;
+};
+
+export type InferRevokeAgentTokenResult = Record<string, any>;
+
+export type RevokeAgentTokenResult = | { success: true; data: InferRevokeAgentTokenResult; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Execute generic action on Commands
+ *
+ * @ashActionType :action
+ */
+export async function revokeAgentToken(
+  config: {
+  tenant?: string;
+  input: RevokeAgentTokenInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<RevokeAgentTokenResult> {
+  const payload = {
+    action: "revoke_agent_token",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
+  };
+
+  return executeActionRpcRequest<RevokeAgentTokenResult>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Execute generic action on Commands
+ *
+ * @ashActionType :action
+ * @validation true
+ */
+export async function validateRevokeAgentToken(
+  config: {
+  tenant?: string;
+  input: RevokeAgentTokenInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "revoke_agent_token",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
 export type SearchLinearInput = {
   teamPrefixes?: Array<string> | null | undefined;
   term?: string | undefined;
@@ -5632,6 +5956,74 @@ export async function validateSetReviewCheckHarness(
 ): Promise<ValidationResult> {
   const payload = {
     action: "set_review_check_harness",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
+export type SetTicketApprovalInput = {
+  ticketId: UUID;
+  step: "deploy_beta" | "implement" | "push" | "request_review";
+  granted: boolean;
+};
+
+export type InferSetTicketApprovalResult = Record<string, any>;
+
+export type SetTicketApprovalResult = | { success: true; data: InferSetTicketApprovalResult; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Execute generic action on Commands
+ *
+ * @ashActionType :action
+ */
+export async function setTicketApproval(
+  config: {
+  tenant?: string;
+  input: SetTicketApprovalInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<SetTicketApprovalResult> {
+  const payload = {
+    action: "set_ticket_approval",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
+  };
+
+  return executeActionRpcRequest<SetTicketApprovalResult>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Execute generic action on Commands
+ *
+ * @ashActionType :action
+ * @validation true
+ */
+export async function validateSetTicketApproval(
+  config: {
+  tenant?: string;
+  input: SetTicketApprovalInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "set_ticket_approval",
     ...(config.tenant !== undefined && { tenant: config.tenant }),
     input: config.input
   };
@@ -8091,6 +8483,84 @@ export async function validateReorderModels(
   const payload = {
     action: "reorder_models",
     ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
+export type ClearPlanPrerequisiteInput = {
+  itemId: UUID;
+  prerequisiteId: UUID;
+  cleared?: boolean | undefined;
+};
+
+export type ClearPlanPrerequisiteFields = UnifiedFieldSelection<PlanResourceSchema>[];
+
+export type InferClearPlanPrerequisiteResult<
+  Fields extends Readonly<ClearPlanPrerequisiteFields> | undefined,
+> = InferResult<PlanResourceSchema, Fields>;
+
+export type ClearPlanPrerequisiteResult<Fields extends Readonly<ClearPlanPrerequisiteFields> | undefined = undefined> = | { success: true; data: InferClearPlanPrerequisiteResult<Fields>; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Update an existing Plan
+ *
+ * @ashActionType :update
+ */
+export async function clearPlanPrerequisite<Fields extends Readonly<ClearPlanPrerequisiteFields> | undefined = undefined>(
+  config: {
+  tenant?: string;
+  identity: UUID;
+  input: ClearPlanPrerequisiteInput;
+  fields?: Fields;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ClearPlanPrerequisiteResult<Fields extends undefined ? [] : Fields>> {
+  const payload = {
+    action: "clear_plan_prerequisite",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    identity: config.identity,
+    input: config.input,
+    ...(config.fields !== undefined && { fields: config.fields })
+  };
+
+  return executeActionRpcRequest<ClearPlanPrerequisiteResult<Fields extends undefined ? [] : Fields>>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Update an existing Plan
+ *
+ * @ashActionType :update
+ * @validation true
+ */
+export async function validateClearPlanPrerequisite(
+  config: {
+  tenant?: string;
+  identity: UUID | string;
+  input: ClearPlanPrerequisiteInput;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "clear_plan_prerequisite",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    identity: config.identity,
     input: config.input
   };
 

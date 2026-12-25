@@ -258,6 +258,9 @@ defmodule Minions.Workflow.Ticket do
     # Set when the ticket is a Linear sub-issue.
     attribute :parent_identifier, :string, public?: true, allow_nil?: true
     attribute :parent_title, :string, public?: true, allow_nil?: true
+    # Identifiers of the tickets Linear says block this one, canceled ones left
+    # out. Nil until a refresh reads them.
+    attribute :blocked_by, {:array, :string}, public?: true, allow_nil?: true
     attribute :linear_created_at, :utc_datetime_usec, public?: true, allow_nil?: true
     attribute :synced_at, :utc_datetime_usec, public?: true, allow_nil?: true
     create_timestamp :inserted_at, public?: true

@@ -3,7 +3,8 @@ defmodule Minions.Workflow.Plan.ValidEntries do
   Each item has a distinct ticket and repository (Ash keeps item ids unique); its ticket is
   tracked and not archived and its repository exists (unless the plan already
   had the item); its checkout, if it names one, is one that repository can use;
-  and its prerequisites are items of the same plan without a loop.
+  and its prerequisites are items of the same plan, once each and without a loop.
+  Only an item in the same repository can be waited for by its branch alone.
   """
 
   use Ash.Resource.Validation
@@ -11,11 +12,12 @@ defmodule Minions.Workflow.Plan.ValidEntries do
   require Ash.Query
 
   alias Minions.Workflow.{Checkout, Repository, Ticket}
+  alias Minions.Workflow.Plan.Prerequisites
 
   @impl true
   def validate(changeset, _opts, context) do
     entries = Ash.Changeset.get_attribute(changeset, :entries) || []
-    graph = Map.new(entries, &{&1.id, &1.depends_on})
+    graph = Prerequisites.graph(entries)
     pairs = entries |> Enum.map(&{&1.ticket_id, &1.repository_id}) |> Enum.uniq()
 
     cond do
@@ -25,8 +27,14 @@ defmodule Minions.Workflow.Plan.ValidEntries do
       Enum.any?(graph, fn {_, deps} -> Enum.any?(deps, &(not Map.has_key?(graph, &1))) end) ->
         error("Prerequisites must be selected in this plan.")
 
-      Enum.any?(Map.keys(graph), &reaches_itself?(&1, graph)) ->
+      Enum.any?(graph, fn {_, deps} -> Enum.uniq(deps) != deps end) ->
+        error("A plan item can name each prerequisite only once.")
+
+      Enum.any?(Map.keys(graph), &Prerequisites.reaches?(graph, &1, &1)) ->
         error("A plan item cannot depend on itself, directly or indirectly.")
+
+      not branches_shared?(entries) ->
+        error("Only a prerequisite in the same repository can clear on its branch.")
 
       not available?(entries, changeset.data.entries, context) ->
         error("A selected ticket is no longer available.")
@@ -77,16 +85,15 @@ defmodule Minions.Workflow.Plan.ValidEntries do
 
   defp error(message), do: {:error, field: :entries, message: message}
 
-  defp reaches_itself?(start, graph),
-    do: reaches?(Map.fetch!(graph, start), start, graph, MapSet.new())
+  defp branches_shared?(entries) do
+    repositories = Map.new(entries, &{&1.id, &1.repository_id})
 
-  defp reaches?([], _target, _graph, _seen), do: false
-  defp reaches?([target | _], target, _graph, _seen), do: true
-
-  defp reaches?([id | rest], target, graph, seen) do
-    if MapSet.member?(seen, id),
-      do: reaches?(rest, target, graph, seen),
-      else: reaches?(Map.fetch!(graph, id) ++ rest, target, graph, MapSet.put(seen, id))
+    Enum.all?(entries, fn entry ->
+      Enum.all?(
+        entry.prerequisites,
+        &(&1.clears_on != :branch or repositories[&1.item_id] == entry.repository_id)
+      )
+    end)
   end
 
   # A ticket already in the plan may stay after it's archived or deleted.

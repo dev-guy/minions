@@ -414,11 +414,26 @@ defmodule Minions.LinearApiKeyTest do
 
     Req.Test.expect(__MODULE__, fn conn ->
       {:ok, body, conn} = Plug.Conn.read_body(conn)
-      assert Jason.decode!(body)["query"] =~ "parent { identifier title }"
+      query = Jason.decode!(body)["query"]
+      assert query =~ "parent { identifier title }"
+      assert query =~ "inverseRelations"
+
+      relation = fn type, identifier, state ->
+        %{"type" => type, "issue" => %{"identifier" => identifier, "state" => %{"type" => state}}}
+      end
+
+      relations = [
+        relation.("blocks", "TEST-101", "started"),
+        relation.("blocks", "TEST-102", "canceled"),
+        relation.("related", "TEST-103", "started")
+      ]
+
+      issue = Map.put(issue, "inverseRelations", %{"nodes" => relations})
       Req.Test.json(conn, %{data: %{issue: issue}})
     end)
 
-    Linear.track(alice, issue["id"])
+    %{id: id} = Linear.track(alice, issue["id"])
+    assert Ash.get!(Minions.Workflow.Ticket, id).blocked_by == ["TEST-101"]
 
     assert [
              %{
