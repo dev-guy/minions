@@ -251,6 +251,36 @@ defmodule Minions.LinearSearchFiltersTest do
              |> Ash.run_action()
   end
 
+  test "cycle choices link to the cycle in Linear", %{user: user} do
+    Req.Test.expect(__MODULE__, fn conn ->
+      Req.Test.json(conn, %{
+        data: %{
+          cycles: %{
+            nodes: [
+              %{
+                id: "cycle",
+                name: nil,
+                number: 42,
+                team: %{key: "PROJ", organization: %{urlKey: "example"}}
+              }
+            ],
+            pageInfo: %{hasNextPage: false}
+          }
+        }
+      })
+    end)
+
+    assert %{
+             options: [
+               %{
+                 id: "cycle",
+                 label: "PROJ · Cycle 42",
+                 url: "https://linear.app/example/team/PROJ/cycle/42"
+               }
+             ]
+           } = Linear.search_options(user, "cycle", nil)
+  end
+
   test "cycle and status choices scope to every selected team", %{user: user} do
     for {kind, field} <- [{"cycle", "cycles"}, {"status", "workflowStates"}] do
       Req.Test.expect(__MODULE__, fn conn ->

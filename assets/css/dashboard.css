@@ -1414,8 +1414,9 @@ a:hover {
   }
 }
 /* The puzzle: the window splits into 3×3 tiles, the bottom-right one drops out,
-   four tiles slide into the gap one after another, then slide back. The moving
-   copy runs a do-nothing clock of the same length so animationend still ends it. */
+   twelve slides through the gap leave every tile out of place, then the same
+   slides run backwards to solve it. The moving copy runs a do-nothing clock of
+   the same length so animationend still ends it. */
 .brand-puzzle {
   display: none;
   position: absolute;
@@ -1428,7 +1429,7 @@ a:hover {
   display: block;
 }
 .brand-mark[data-animation="puzzle"] .brand-window img {
-  animation: brand-puzzle-clock 4s linear;
+  animation: brand-puzzle-clock 7s linear;
 }
 .brand-puzzle span {
   --col: 0;
@@ -1456,30 +1457,36 @@ a:hover {
   --row: 2;
 }
 .brand-mark[data-animation="puzzle"] .brand-puzzle span {
-  animation: brand-puzzle-grid 4s ease-in-out;
-}
-.brand-mark[data-animation="puzzle"] .brand-puzzle span:nth-child(6) {
   animation:
-    brand-puzzle-grid 4s ease-in-out,
-    brand-puzzle-6 4s ease-in-out;
+    brand-puzzle-grid 7s ease-in-out,
+    var(--slides) 7s ease-in-out;
 }
-.brand-mark[data-animation="puzzle"] .brand-puzzle span:nth-child(5) {
-  animation:
-    brand-puzzle-grid 4s ease-in-out,
-    brand-puzzle-5 4s ease-in-out;
+.brand-puzzle span:nth-child(1) {
+  --slides: brand-puzzle-1;
 }
-.brand-mark[data-animation="puzzle"] .brand-puzzle span:nth-child(2) {
-  animation:
-    brand-puzzle-grid 4s ease-in-out,
-    brand-puzzle-2 4s ease-in-out;
+.brand-puzzle span:nth-child(2) {
+  --slides: brand-puzzle-2;
 }
-.brand-mark[data-animation="puzzle"] .brand-puzzle span:nth-child(1) {
-  animation:
-    brand-puzzle-grid 4s ease-in-out,
-    brand-puzzle-1 4s ease-in-out;
+.brand-puzzle span:nth-child(3) {
+  --slides: brand-puzzle-3;
+}
+.brand-puzzle span:nth-child(4) {
+  --slides: brand-puzzle-4;
+}
+.brand-puzzle span:nth-child(5) {
+  --slides: brand-puzzle-5;
+}
+.brand-puzzle span:nth-child(6) {
+  --slides: brand-puzzle-6;
+}
+.brand-puzzle span:nth-child(7) {
+  --slides: brand-puzzle-7;
+}
+.brand-puzzle span:nth-child(8) {
+  --slides: brand-puzzle-8;
 }
 .brand-mark[data-animation="puzzle"] .brand-puzzle span:nth-child(9) {
-  animation: brand-puzzle-gap 4s ease-in-out;
+  animation: brand-puzzle-gap 7s ease-in-out;
 }
 @keyframes brand-puzzle-clock {
   to {
@@ -1488,63 +1495,138 @@ a:hover {
 }
 /* Tile edges show while the puzzle is scrambled. */
 @keyframes brand-puzzle-grid {
-  8%,
-  88% {
+  4%,
+  96% {
     box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.45);
   }
 }
 @keyframes brand-puzzle-gap {
-  8%,
-  88% {
+  4%,
+  96% {
     opacity: 0;
   }
 }
-/* Each tile slides into the gap, then back in reverse order. */
-@keyframes brand-puzzle-6 {
-  8%,
-  84%,
-  to {
-    transform: none;
-  }
-  16%,
-  76% {
-    transform: translateY(var(--tile-h));
-  }
-}
-@keyframes brand-puzzle-5 {
+/* Slides take 3.5% each: twelve from 4% to 46%, a pause, then the same twelve
+   mirrored from 54% to 96%. Only one tile moves at a time, always into the gap,
+   so changing one tile's frames means changing the others' too. */
+@keyframes brand-puzzle-1 {
   0%,
-  16%,
-  76%,
-  to {
+  35.5%,
+  64.5%,
+  100% {
     transform: none;
   }
-  24%,
-  68% {
-    transform: translateX(var(--tile-w));
+  39%,
+  61% {
+    transform: translate(0, var(--tile-h));
   }
 }
 @keyframes brand-puzzle-2 {
   0%,
-  24%,
-  68%,
-  to {
+  39%,
+  61%,
+  100% {
     transform: none;
   }
-  32%,
-  60% {
-    transform: translateY(var(--tile-h));
+  42.5%,
+  57.5% {
+    transform: translate(calc(-1 * var(--tile-w)), 0);
   }
 }
-@keyframes brand-puzzle-1 {
+@keyframes brand-puzzle-3 {
   0%,
-  32%,
-  60%,
-  to {
+  42.5%,
+  57.5%,
+  100% {
     transform: none;
   }
-  40%,
-  52% {
-    transform: translateX(var(--tile-w));
+  46%,
+  54% {
+    transform: translate(calc(-1 * var(--tile-w)), 0);
+  }
+}
+@keyframes brand-puzzle-4 {
+  0%,
+  11%,
+  89%,
+  100% {
+    transform: none;
+  }
+  14.5%,
+  28.5%,
+  71.5%,
+  85.5% {
+    transform: translate(0, var(--tile-h));
+  }
+  32%,
+  68% {
+    transform: translate(var(--tile-w), var(--tile-h));
+  }
+}
+@keyframes brand-puzzle-5 {
+  0%,
+  14.5%,
+  85.5%,
+  100% {
+    transform: none;
+  }
+  18%,
+  32%,
+  68%,
+  82% {
+    transform: translate(calc(-1 * var(--tile-w)), 0);
+  }
+  35.5%,
+  64.5% {
+    transform: translate(calc(-1 * var(--tile-w)), var(--tile-h));
+  }
+}
+@keyframes brand-puzzle-6 {
+  0%,
+  18%,
+  82%,
+  100% {
+    transform: none;
+  }
+  21.5%,
+  78.5% {
+    transform: translate(calc(-1 * var(--tile-w)), 0);
+  }
+}
+@keyframes brand-puzzle-7 {
+  0%,
+  7.5%,
+  92.5%,
+  100% {
+    transform: none;
+  }
+  11%,
+  25%,
+  75%,
+  89% {
+    transform: translate(var(--tile-w), 0);
+  }
+  28.5%,
+  71.5% {
+    transform: translate(calc(2 * var(--tile-w)), 0);
+  }
+}
+@keyframes brand-puzzle-8 {
+  0%,
+  4%,
+  96%,
+  100% {
+    transform: none;
+  }
+  7.5%,
+  21.5%,
+  78.5%,
+  92.5% {
+    transform: translate(var(--tile-w), 0);
+  }
+  25%,
+  75% {
+    transform: translate(var(--tile-w), calc(-1 * var(--tile-h)));
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -9710,11 +9792,29 @@ button.agent-inbox-toast-inbox:hover {
   align-self: flex-start;
   font-size: 13px;
 }
-.plan-link {
+.plan-row {
+  cursor: pointer;
+}
+.app-shell tbody tr.plan-row:hover {
+  background: #eaf3ff;
+}
+/* Long names wrap; the cycles and tickets need the room. */
+.app-shell td.plan-name-cell {
+  width: 240px;
+  max-width: 240px;
+}
+.app-shell button.plan-name,
+.app-shell button.plan-name:hover {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
   font-weight: 600;
+  text-align: left;
   overflow-wrap: anywhere;
 }
-.plan-ticket-ids {
+.plan-ticket-ids,
+.plan-cycle-links {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
@@ -9723,8 +9823,8 @@ button.agent-inbox-toast-inbox:hover {
   list-style: none;
   white-space: nowrap;
 }
-/* The last column, so titles and the icons' tips open leftward, inside the
-   table. */
+/* Near the table's right edge, so titles and the icons' tips open leftward,
+   inside the table. */
 .app-shell .plan-ticket-ids [data-tooltip]::after {
   left: auto;
   right: 0;

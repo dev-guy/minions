@@ -1,9 +1,10 @@
 import React from "react";
 
-export type LinkIconKind = "checkout" | "branch" | "ticket" | "pr";
+export type LinkIconKind = "checkout" | "branch" | "ticket" | "pr" | "cycle";
 
-// Checkout (repo) and PR glyphs are GitHub Octicons (MIT); the branch and
-// ticket glyphs are Material Icons' call_split and local_activity (Apache 2.0).
+// Checkout (repo) and PR glyphs are GitHub Octicons (MIT); the branch, ticket
+// and cycle glyphs are Material Icons' call_split, local_activity and autorenew
+// (Apache 2.0).
 // The branch glyph is a split arrow, not Octicons' git-branch, which looks like
 // the PR glyph at icon size.
 const PATHS: Record<LinkIconKind, [string, string]> = {
@@ -18,6 +19,10 @@ const PATHS: Record<LinkIconKind, [string, string]> = {
   pr: [
     "0 0 16 16",
     "M1.5 3.25a2.25 2.25 0 1 1 3 2.122v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.25 2.25 0 0 1 1.5 3.25Zm5.677-.177L9.573.677A.25.25 0 0 1 10 .854V2.5h1A2.5 2.5 0 0 1 13.5 5v5.628a2.251 2.251 0 1 1-1.5 0V5a1 1 0 0 0-1-1h-1v1.646a.25.25 0 0 1-.427.177L7.177 3.427a.25.25 0 0 1 0-.354ZM3.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm0 9.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm8.25.75a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Z",
+  ],
+  cycle: [
+    "0 0 24 24",
+    "M12 6v3l4-4-4-4v3c-4.42 0-8 3.58-8 8 0 1.57.46 3.03 1.24 4.26L6.7 14.8c-.45-.83-.7-1.79-.7-2.8 0-3.31 2.69-6 6-6zm6.76 1.74L17.3 9.2c.44.84.7 1.79.7 2.8 0 3.31-2.69 6-6 6v-3l-4 4 4 4v-3c4.42 0 8-3.58 8-8 0-1.57-.46-3.03-1.24-4.26z",
   ],
   ticket: [
     "0 0 24 24",

@@ -34,13 +34,14 @@ defmodule Minions.Workflow.Ticket do
     end
 
     # Each team numbers its own cycles, so plans name a cycle with its team.
+    # Sorting URLs last-nil keeps a ticket whose cycle has one.
     read :team_cycle_options do
       filter expr(not is_nil(cycle))
 
       prepare build(
-                select: [:team_key, :cycle],
+                select: [:team_key, :cycle, :cycle_url],
                 distinct: [:team_key, :cycle],
-                sort: [team_key: :asc, cycle: :asc]
+                sort: [team_key: :asc, cycle: :asc, cycle_url: :asc_nils_last]
               )
     end
 
@@ -236,7 +237,9 @@ defmodule Minions.Workflow.Ticket do
     attribute :linear_status, :string, public?: true, allow_nil?: true
     attribute :linear_state_type, :string, public?: true, allow_nil?: true
     attribute :archived, :boolean, public?: true, allow_nil?: false, default: false
+    # A Linear cycle or a Jira sprint; GitHub Issues has neither.
     attribute :cycle, :string, public?: true, allow_nil?: true
+    attribute :cycle_url, :string, public?: true, allow_nil?: true
     attribute :assignee, :string, public?: true, allow_nil?: true
     # Set when the ticket is a Linear sub-issue.
     attribute :parent_identifier, :string, public?: true, allow_nil?: true

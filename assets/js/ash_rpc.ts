@@ -8254,6 +8254,7 @@ export async function validateCreatePlan(
 export type ListPlansInput = {
   name?: string | null | undefined;
   active?: boolean | null | undefined;
+  sort?: Array<string> | null | undefined;
 };
 
 export type ListPlansFields = UnifiedFieldSelection<PlanResourceSchema>[];

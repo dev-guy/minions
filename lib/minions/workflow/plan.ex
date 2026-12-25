@@ -25,12 +25,17 @@ defmodule Minions.Workflow.Plan do
   actions do
     defaults [:read]
 
-    # Active plans first, each group newest first. The Plans table reads it a
-    # page at a time.
+    # Active plans first, each group newest first, unless `sort` says otherwise.
+    # The Plans table reads it a page at a time.
     read :list do
       # Text anywhere in the name, in any case.
       argument :name, :string, allow_nil?: true
       argument :active, :boolean, allow_nil?: true
+
+      # Columns in precedence order; a leading "-" sorts that column descending.
+      argument :sort, {:array, :string},
+        default: [],
+        constraints: [max_length: 3, items: [match: ~r/^-?(name|status|inserted_at)$/]]
 
       filter expr(
                is_nil(^arg(:name)) or
@@ -39,7 +44,7 @@ defmodule Minions.Workflow.Plan do
 
       filter expr(is_nil(^arg(:active)) or active == ^arg(:active))
 
-      prepare build(sort: [active: :desc, inserted_at: :desc, id: :asc])
+      prepare {Minions.Workflow.Plan.SortColumns, []}
 
       pagination offset?: true,
                  keyset?: false,

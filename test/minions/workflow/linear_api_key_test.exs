@@ -107,6 +107,7 @@ defmodule Minions.LinearApiKeyTest do
     assert updated.archived
     assert updated.assignee == "alice"
     assert updated.cycle == "Release cycle"
+    assert updated.cycle_url == "https://linear.app/example/team/PROJ/cycle/15"
     assert updated.linear_created_at == ~U[2026-01-01 12:00:00.000000Z]
     assert updated.linear_status == "In Review"
     assert updated.title == "Current title"
@@ -132,11 +133,13 @@ defmodule Minions.LinearApiKeyTest do
       "id" => Ash.UUID.generate(),
       "identifier" => "CYCLE-1",
       "title" => "Cycle snapshot",
+      "url" => "https://linear.app/example/issue/CYCLE-1/cycle-snapshot",
       "cycle" => %{"name" => nil, "number" => 15}
     }
 
     ticket = Linear.track_issue(issue)
     assert ticket.cycle == "Cycle 15"
+    assert ticket.cycle_url == "https://linear.app/example/team/CYCLE/cycle/15"
 
     Req.Test.expect(__MODULE__, fn conn ->
       {:ok, body, conn} = Plug.Conn.read_body(conn)
@@ -145,7 +148,8 @@ defmodule Minions.LinearApiKeyTest do
     end)
 
     Linear.refresh_ticket(alice, ticket.id)
-    assert is_nil(Ash.get!(Minions.Workflow.Ticket, ticket.id).cycle)
+    refreshed = Ash.get!(Minions.Workflow.Ticket, ticket.id)
+    assert {refreshed.cycle, refreshed.cycle_url} == {nil, nil}
   end
 
   test "search returns cached tickets without requiring Linear credentials", %{alice: alice} do

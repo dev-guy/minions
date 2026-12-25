@@ -27,6 +27,11 @@ defmodule Minions.Workflow.TicketSystemsTest do
           summary: "Login",
           status: %{name: "Open"},
           created: "2026-01-01T01:02:03.000+0000",
+          customfield_10020: [
+            %{id: 9, name: "Sprint 9", state: "closed"},
+            %{id: 4, name: "Sprint 4", state: "active"},
+            %{id: 5, name: "Sprint 5", state: "future"}
+          ],
           description: %{
             type: "doc",
             content: [%{type: "paragraph", content: [%{text: "Steps"}]}]
@@ -45,7 +50,9 @@ defmodule Minions.Workflow.TicketSystemsTest do
           Req.Test.json(conn, %{issues: [issue], nextPageToken: "next"})
 
         "/rest/api/3/issue/" <> id when id in ["DEV-7", "101"] ->
-          Req.Test.json(conn, issue)
+          schema = %{customfield_10020: %{custom: "com.pyxis.greenhopper.jira:gh-sprint"}}
+          expanded = Plug.Conn.fetch_query_params(conn).query_params["expand"] == "schema"
+          Req.Test.json(conn, if(expanded, do: Map.put(issue, :schema, schema), else: issue))
       end
     end)
 
@@ -179,7 +186,17 @@ defmodule Minions.Workflow.TicketSystemsTest do
       ticket = Ash.get!(Ticket, saved)
       assert ticket.ticket_system_id == id
       assert ticket.url == url
-      if id != github, do: assert(ticket.description == "Steps")
+
+      if id == github do
+        assert {ticket.cycle, ticket.cycle_url} == {nil, nil}
+      else
+        assert ticket.description == "Steps"
+        assert ticket.cycle == "Sprint 4"
+
+        assert %{host: host, path: "/issues/", query: query} = URI.parse(ticket.cycle_url)
+        assert host == URI.parse(url).host
+        assert URI.decode_query(query) == %{"jql" => "sprint = 4"}
+      end
     end
 
     assert {:ok, %{"nodes" => []}} =

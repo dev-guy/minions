@@ -7,6 +7,10 @@ defmodule Minions.Integrations.Jira do
   @site ~r/\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.atlassian\.net\z/
   @key ~r/\A[A-Z][A-Z0-9_]*-[1-9]\d*\z/
   @fields "summary,status,assignee,description,created"
+  # The sprint is a custom field whose ID differs by site, so a fetched issue
+  # brings every field with a schema that tells which one it is.
+  @all_fields "*all,-comment,-worklog,-attachment"
+  @sprint_field "com.pyxis.greenhopper.jira:gh-sprint"
 
   def configure(user, args) do
     site =
@@ -106,11 +110,12 @@ defmodule Minions.Integrations.Jira do
     unless Regex.match?(~r/\A[1-9]\d*\z/, id),
       do: fail("invalid_issue", "Choose a Jira issue from search results.")
 
-    issue(system, credentials(user, system), id) || unavailable()
+    params = [fields: @all_fields, expand: "schema"]
+    issue(system, credentials(user, system), id, params) || unavailable()
   end
 
-  defp issue(system, auth, id) do
-    case request(system.scope, auth, "issue/" <> id, fields: @fields) do
+  defp issue(system, auth, id, params \\ [fields: @fields]) do
+    case request(system.scope, auth, "issue/" <> id, params) do
       nil -> nil
       response -> normalize(system, response)
     end
@@ -148,9 +153,14 @@ defmodule Minions.Integrations.Jira do
   defp unavailable,
     do: fail("jira_failed", "Could not read Jira Cloud. Check your connection and issue access.")
 
-  defp normalize(system, %{"id" => id, "key" => key, "fields" => %{"summary" => title} = fields})
+  defp normalize(
+         system,
+         %{"id" => id, "key" => key, "fields" => %{"summary" => title} = fields} = issue
+       )
        when is_binary(id) and is_binary(key) and is_binary(title) do
     unless Regex.match?(@key, key) and Regex.match?(~r/\A[1-9]\d*\z/, id), do: unavailable()
+
+    sprint = sprint(issue)
 
     %{
       external_id: id,
@@ -160,6 +170,8 @@ defmodule Minions.Integrations.Jira do
       description: description(fields["description"]),
       assignee: get_in(fields, ["assignee", "displayName"]),
       linear_created_at: fields["created"],
+      cycle: sprint && sprint["name"],
+      cycle_url: sprint && sprint_url(system, sprint),
       linear_status: get_in(fields, ["status", "name"]),
       linear_state_type:
         if(get_in(fields, ["status", "statusCategory", "key"]) == "done",
@@ -170,6 +182,31 @@ defmodule Minions.Integrations.Jira do
   end
 
   defp normalize(_, _), do: unavailable()
+
+  # An issue keeps the closed sprints it was in: its open sprint wins, else the
+  # latest one.
+  defp sprint(%{"schema" => %{} = schema, "fields" => fields}) do
+    with {field, _} <- Enum.find(schema, &match?({_, %{"custom" => @sprint_field}}, &1)),
+         sprints when is_list(sprints) <- fields[field] do
+      sprints
+      |> Enum.filter(
+        &match?(%{"id" => id, "name" => name} when is_integer(id) and is_binary(name), &1)
+      )
+      |> Enum.max_by(&{sprint_rank(&1["state"]), &1["id"]}, fn -> nil end)
+    else
+      _ -> nil
+    end
+  end
+
+  defp sprint(_issue), do: nil
+
+  defp sprint_rank("active"), do: 2
+  defp sprint_rank("future"), do: 1
+  defp sprint_rank(_state), do: 0
+
+  # The sprint's issues. Its board's address depends on the kind of project.
+  defp sprint_url(system, sprint),
+    do: "https://#{system.scope}/issues/?" <> URI.encode_query(jql: "sprint = #{sprint["id"]}")
 
   # Jira v3 descriptions use Atlassian Document Format.
   defp description(nil), do: nil

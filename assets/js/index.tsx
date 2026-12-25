@@ -102,6 +102,7 @@ import {
 } from "./github_identities";
 import { TmuxSettings } from "./tmux_settings";
 import { PullRequestLink } from "./pull_request_link";
+import { CycleLink } from "./cycle_link";
 import { TicketLink } from "./ticket_link";
 import { TicketDescriptionButton } from "./ticket_description_button";
 import { BrandMark } from "./brand_mark";
@@ -3078,6 +3079,18 @@ function App() {
       ),
     },
     {
+      id: "cycle",
+      header: ticketSortHeader("cycle", "Cycle"),
+      cell: (row) =>
+        row.ticket.cycle && (
+          <CycleLink
+            cycle={row.ticket.cycle}
+            team={row.ticket.teamKey}
+            url={row.ticket.cycleUrl}
+          />
+        ),
+    },
+    {
       id: "linear_created_at",
       header: ticketSortHeader("linear_created_at", "Created"),
       cell: (row) =>
@@ -3207,11 +3220,6 @@ function App() {
       id: "assignee",
       header: ticketSortHeader("assignee", "Assignee"),
       cell: (row) => row.ticket.assignee,
-    },
-    {
-      id: "cycle",
-      header: ticketSortHeader("cycle", "Cycle"),
-      cell: (row) => row.ticket.cycle,
     },
   ];
   const configure = () =>
