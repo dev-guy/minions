@@ -140,6 +140,47 @@ defmodule Minions.Workflow.PlanTest do
     assert unplanned.(Workflow.create_plan!("Anything", actor: actor)) == []
   end
 
+  test "plans list active ones first, by name and status, a page at a time", %{actor: actor} do
+    [alpha, _beta, gamma] =
+      for name <- ["Alpha 1", "Beta 2", "Gamma 1"], do: Workflow.create_plan!(name, actor: actor)
+
+    Workflow.set_plan_active!(gamma, false, actor: actor)
+
+    list = fn args ->
+      page = Workflow.list_plans!(args, actor: actor, page: [limit: 2, count: true])
+      {Enum.map(page.results, & &1.name), page.count, page.more?}
+    end
+
+    assert list.(%{}) == {["Beta 2", "Alpha 1"], 3, true}
+    assert list.(%{name: "A 1"}) == {["Alpha 1", "Gamma 1"], 2, false}
+    assert list.(%{active: false}) == {["Gamma 1"], 1, false}
+    assert list.(%{name: "a 1", active: true}) == {[alpha.name], 1, false}
+    assert list.(%{name: "%"}) == {[], 0, false}
+  end
+
+  test "tickets lists each plan's tickets once, in the plan's order", %{actor: actor} do
+    [api, web] = [repo("tickets-api"), repo("tickets-web")]
+    [first, second] = [ticket("T-1", "First"), ticket("T-2", "Second")]
+
+    planned = Workflow.create_plan!("Planned", actor: actor)
+
+    Workflow.configure_plan!(
+      planned,
+      [entry(second, api), entry(first, api), entry(second, web)],
+      planned.version,
+      actor: actor
+    )
+
+    empty = Workflow.create_plan!("Empty", actor: actor)
+
+    tickets =
+      [actor: actor, load: [:tickets]]
+      |> Workflow.list_plans!()
+      |> Map.new(&{&1.id, Enum.map(&1.tickets, fn ticket -> ticket.identifier end)})
+
+    assert tickets == %{planned.id => ["T-2", "T-1"], empty.id => []}
+  end
+
   test "a ticket changing several repositories has one item, and one status, per repository",
        %{actor: actor} do
     ticket = ticket("CORE-10", "Two repositories")

@@ -18,7 +18,7 @@ export type View =
 
 export type TicketsTab = "tracked" | "search";
 export type DirectoriesTab = "active" | "removed";
-export type PlansTab = "queue" | "edit";
+export type PlansTab = "queue" | "edit" | "cycles";
 
 export type Route =
   | { view: "documents" }
@@ -47,6 +47,7 @@ const VIEW_PATHS: Record<View, string> = {
 
 // Settings tabs whose path segment differs from their id, named after their labels.
 const SETTINGS_SEGMENTS: Record<string, string> = {
+  general: "minions",
   roots: "checkouts",
   session: "sign-in",
   prompt: "prompts",
@@ -73,8 +74,11 @@ export function routePath(route: Route): string {
         return `/workspace/checkouts/${segment(route.checkoutId)}`;
       return "/workspace";
     case "plans": {
-      const plan = route.planId ? `/plans/${segment(route.planId)}` : "/plans";
-      return route.tab === "edit" ? `${plan}/tickets` : plan;
+      // Only a plan has tabs; without one, the path is the list of plans.
+      if (!route.planId) return "/plans";
+      const plan = `/plans/${segment(route.planId)}`;
+      if (route.tab === "edit") return `${plan}/tickets`;
+      return route.tab === "cycles" ? `${plan}/cycles` : plan;
     }
     case "tickets":
       if (route.ticket) return `/tickets/${segment(route.ticket)}`;
@@ -214,14 +218,11 @@ export function parseRoute(
   const [first, second, third] = parts;
   switch (first) {
     case "plans": {
-      // /plans/tickets edits the first plan; /plans/<id>/tickets edits that one.
-      const planId = second && second !== "tickets" ? second : undefined;
-      const edit = (planId ? third : second) === "tickets";
-      return {
-        view: "plans",
-        ...(edit ? { tab: "edit" as const } : {}),
-        ...(planId ? { planId } : {}),
-      };
+      // /plans/tickets once edited the first plan; it's now the list.
+      if (!second || second === "tickets") return { view: "plans" };
+      const tab =
+        third === "tickets" ? "edit" : third === "cycles" ? "cycles" : null;
+      return { view: "plans", planId: second, ...(tab ? { tab } : {}) };
     }
     case "workspace":
       if (second === "tickets" && third) return { view: "work", ticket: third };

@@ -213,7 +213,11 @@ defmodule Minions.LocalGit.WorkspaceCheckouts do
         existing = find(Checkout, path: info.path)
 
         if existing && existing.removed_at,
-          do: fail("checkout_removed", "Restore this checkout in Settings before reserving it.")
+          do:
+            fail(
+              "checkout_removed",
+              "Restore this checkout in Directories → Removed before reserving it."
+            )
 
         if existing && find(Reservation, checkout_id: existing.id, released_at: nil),
           do: fail("checkout_reserved", "This checkout is already reserved.")

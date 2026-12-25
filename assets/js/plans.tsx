@@ -20,9 +20,16 @@ import {
   useTicketPicker,
   type TicketPickerNode,
 } from "./ticket_picker";
-import { CycleChips, CyclePicker, useLinearCycleIds } from "./plan_cycles";
-import { PlanMenu } from "./plan_menu";
-import { followLink, routePath, ticketRowPath, type PlansTab } from "./routes";
+import { CyclePicker, useLinearCycleIds } from "./plan_cycles";
+import { IconButton } from "./icon_button";
+import {
+  followLink,
+  modifiedClick,
+  navigate,
+  routePath,
+  ticketRowPath,
+  type PlansTab,
+} from "./routes";
 import { WorkItemStatusSelect } from "./work_item_status";
 
 type Ticket = {
@@ -59,7 +66,8 @@ type Entry = {
   url: string | null;
 };
 
-const plansKey = ["plans"] as const;
+// Under it, the list and each plan.
+export const plansKey = ["plans"] as const;
 const planKey = (id: string) => ["plans", id] as const;
 const MAX_ENTRIES = 100;
 
@@ -97,16 +105,6 @@ function useRepositories() {
         )) as Repository[]
       ).sort((a, b) => a.name.localeCompare(b.name)),
     staleTime: 60_000,
-  });
-}
-
-function usePlans() {
-  return useQuery({
-    queryKey: plansKey,
-    queryFn: () =>
-      unwrap(
-        rpc.listPlans({ headers: headers(), fields: ["id", "name", "active"] }),
-      ),
   });
 }
 
@@ -380,6 +378,7 @@ function PlanDialog({
   busy,
   ready,
   error,
+  danger,
   onSubmit,
   onClose,
   children,
@@ -390,7 +389,8 @@ function PlanDialog({
   busyLabel: string;
   busy: boolean;
   ready: boolean;
-  error: Error | null;
+  error?: Error | null;
+  danger?: boolean;
   onSubmit: () => void;
   onClose: () => void;
   children: ReactNode;
@@ -438,6 +438,7 @@ function PlanDialog({
           <button
             id={`${id}-submit`}
             type="submit"
+            className={danger ? "danger" : undefined}
             aria-busy={busy}
             disabled={busy || !ready}
           >
@@ -449,7 +450,7 @@ function PlanDialog({
   );
 }
 
-function NewPlanDialog({
+export function NewPlanDialog({
   onCreated,
   onClose,
 }: {
@@ -468,8 +469,7 @@ function NewPlanDialog({
           fields: ["id"],
         }),
       );
-      // The list must hold the plan before the path names it.
-      await cache.invalidateQueries({ queryKey: plansKey, exact: true });
+      await cache.invalidateQueries({ queryKey: plansKey });
       return plan;
     },
     onSuccess: (plan) => {
@@ -524,11 +524,7 @@ function PlanActiveToggle({ id, active }: { id: string; active: boolean }) {
           input: { active: !active },
         }),
       ),
-    onSuccess: () =>
-      Promise.all([
-        cache.invalidateQueries({ queryKey: plansKey, exact: true }),
-        cache.invalidateQueries({ queryKey: planKey(id) }),
-      ]),
+    onSuccess: () => cache.invalidateQueries({ queryKey: plansKey }),
   });
   return (
     <>
@@ -550,14 +546,22 @@ function PlanActiveToggle({ id, active }: { id: string; active: boolean }) {
   );
 }
 
-function PlanCyclesDialog({
+// Tells the page whether there are changes that leaving it would drop.
+function useReportDirty(dirty: boolean, onDirty: (dirty: boolean) => void) {
+  useEffect(() => {
+    onDirty(dirty);
+    return () => onDirty(false);
+  }, [dirty, onDirty]);
+}
+
+function PlanCyclesEditor({
   id,
   cycles,
-  onClose,
+  onDirty,
 }: {
   id: string;
   cycles: string[];
-  onClose: () => void;
+  onDirty: (dirty: boolean) => void;
 }) {
   const cache = useQueryClient();
   const [value, setValue] = useState(cycles);
@@ -570,59 +574,55 @@ function PlanCyclesDialog({
           input: { cycles: value },
         }),
       );
-      await cache.invalidateQueries({ queryKey: planKey(id) });
+      await cache.invalidateQueries({ queryKey: plansKey });
     },
-    onSuccess: onClose,
   });
+  const dirty = value.join("\n") !== cycles.join("\n");
+  useReportDirty(dirty, onDirty);
+  const busy = save.isPending;
   return (
-    <PlanDialog
-      id="edit-plan-cycles"
-      title="Plan cycles"
-      submitLabel="Save"
-      busyLabel="Saving…"
-      busy={save.isPending}
-      ready={value.join("\n") !== cycles.join("\n")}
-      error={save.error}
-      onSubmit={() => save.mutate()}
-      onClose={onClose}
+    <form
+      id="plan-cycles-form"
+      className="plan-cycles-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (dirty && !busy) save.mutate();
+      }}
     >
       <CyclePicker
         id="plan-cycles"
         value={value}
         onChange={setValue}
-        disabled={save.isPending}
+        disabled={busy}
       />
-    </PlanDialog>
-  );
-}
-
-// The plan's cycles and the button that changes them.
-function PlanCycles({ id, cycles }: { id: string; cycles: string[] }) {
-  const [editing, setEditing] = useState(false);
-  return (
-    <div className="plan-cycles" id="plan-cycles-summary">
-      <span className="plan-cycles-label">Linear cycles</span>
-      {cycles.length > 0 ? (
-        <CycleChips cycles={cycles} />
-      ) : (
-        <span className="muted">None</span>
+      {save.error && (
+        <p role="alert" className="error">
+          {save.error.message}
+        </p>
       )}
-      <button
-        id="edit-plan-cycles-open"
-        type="button"
-        className="secondary small"
-        onClick={() => setEditing(true)}
-      >
-        {cycles.length > 0 ? "Edit cycles" : "Choose cycles"}
-      </button>
-      {editing && (
-        <PlanCyclesDialog
-          id={id}
-          cycles={cycles}
-          onClose={() => setEditing(false)}
-        />
-      )}
-    </div>
+      <div className="dialog-footer">
+        <button
+          type="button"
+          className="secondary"
+          id="cancel-plan-cycles"
+          disabled={busy || !dirty}
+          onClick={() => {
+            save.reset();
+            setValue(cycles);
+          }}
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          id="save-plan-cycles"
+          disabled={busy || !dirty}
+          aria-busy={busy}
+        >
+          {busy ? "Saving…" : "Save"}
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -791,6 +791,7 @@ function PlanEditor({
   cycles,
   version,
   initial,
+  onDirty,
   onDone,
 }: {
   dashboard: Dashboard;
@@ -798,11 +799,14 @@ function PlanEditor({
   cycles: string[];
   version: number;
   initial: Entry[];
+  onDirty: (dirty: boolean) => void;
   onDone: () => void;
 }) {
   const cache = useQueryClient();
   const repositories = useRepositories();
-  const [entries, setEntries] = useState(initial);
+  const [saved] = useState(initial);
+  const [entries, setEntries] = useState(saved);
+  useReportDirty(entries !== saved, onDirty);
   const save = useMutation({
     mutationFn: () =>
       unwrap(
@@ -825,7 +829,7 @@ function PlanEditor({
         }),
       ),
     onSuccess: async () => {
-      await cache.invalidateQueries({ queryKey: planKey(planId) });
+      await cache.invalidateQueries({ queryKey: plansKey });
       onDone();
     },
   });
@@ -951,14 +955,14 @@ function PlanEditor({
                   >
                     ↓
                   </button>
-                  <button
-                    type="button"
-                    className="secondary small"
-                    aria-label={`Remove ${name}`}
-                    title={
+                  <IconButton
+                    icon="hero-trash"
+                    danger
+                    label={`Remove ${name}`}
+                    tooltip={
                       isPrerequisite
                         ? "Remove it as a prerequisite first"
-                        : undefined
+                        : "Remove from plan"
                     }
                     disabled={busy || isPrerequisite}
                     onClick={() =>
@@ -966,9 +970,7 @@ function PlanEditor({
                         current.filter((e) => e.id !== entry.id),
                       )
                     }
-                  >
-                    Remove
-                  </button>
+                  />
                 </span>
               </div>
               <div
@@ -1127,6 +1129,7 @@ function PlanEditor({
 export const PLAN_TABS: { id: PlansTab; label: string }[] = [
   { id: "queue", label: "Queue" },
   { id: "edit", label: "Tickets" },
+  { id: "cycles", label: "Cycles" },
 ];
 
 function PlanTabs({
@@ -1176,43 +1179,26 @@ function PlanTabs({
   );
 }
 
-export function PlansView({
+// One plan: its queue, its tickets and its cycles.
+export function PlanView({
   dashboard,
   tab,
   planId,
-  onRoute,
-  summary,
+  onTab,
 }: {
   dashboard: Dashboard;
   tab: PlansTab;
-  // The plan the path names; without one, or naming no plan, the first plan.
-  planId?: string;
-  onRoute: (
-    route: { tab: PlansTab; planId?: string },
-    options?: { replace?: boolean },
-  ) => void;
-  summary?: ReactNode;
+  planId: string;
+  onTab: (tab: PlansTab) => void;
 }) {
   const cache = useQueryClient();
-  const plans = usePlans();
   // Bumped when an edit is saved or cancelled, so the editor starts over.
   const [draft, setDraft] = useState(0);
-  const [creating, setCreating] = useState(false);
-  const editing = tab === "edit";
-  const named = plans.data?.some((p) => p.id === planId);
-  const activePlans = plans.data?.filter((p) => p.active) ?? [];
-  const inactivePlans = plans.data?.filter((p) => !p.active) ?? [];
-  // Without a plan in the path, open the newest active plan.
-  const fallback = (activePlans[0] ?? inactivePlans[0])?.id;
-  const selected = (plans.data ? (named ? planId : fallback) : planId) ?? "";
-  // The path always names the plan shown.
-  useEffect(() => {
-    if (plans.data && selected && selected !== planId)
-      onRoute({ tab, planId: selected }, { replace: true });
-  }, [plans.data, selected, planId, tab, onRoute]);
-  const onTab = (next: PlansTab) => onRoute({ tab: next, planId: selected });
-  const choose = (id: string) => onRoute({ tab, planId: id });
-  const plan = usePlan(selected);
+  const [ticketsDirty, setTicketsDirty] = useState(false);
+  const [cyclesDirty, setCyclesDirty] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const plansPath = routePath({ view: "plans" });
+  const plan = usePlan(planId);
   const entries: Entry[] = plan.data?.queue ?? [];
   const queue = plan.data?.queue;
   const queueList = useRef<HTMLOListElement>(null);
@@ -1229,9 +1215,9 @@ export function PlansView({
       setHandoffText("");
       recentHandoffs.current.clear();
     }
-    if (editing) recentHandoffs.current.clear();
+    if (tab !== "queue") recentHandoffs.current.clear();
     if (
-      editing ||
+      tab !== "queue" ||
       !before ||
       before.plan !== plan.data.id ||
       !queueList.current
@@ -1275,130 +1261,128 @@ export function PlansView({
       motion.cancel();
       remove();
     };
-  }, [queue, plan.data?.id, editing]);
+  }, [queue, plan.data?.id, tab]);
   const unplanned = plan.data?.unplanned ?? [];
-  // Switching or creating plans would drop the ticket edit in progress.
-  const switchingBlocked = editing && !!plan.data;
-  const error = plans.error ?? plan.error;
   const finishEdit = () => {
     setDraft((current) => current + 1);
     onTab("queue");
   };
 
   return (
-    <>
-      <div className="plans-actions">
-        <button
-          id="new-plan-open"
-          type="button"
-          className="secondary"
-          aria-label="Add plan"
-          disabled={switchingBlocked}
-          onClick={() => setCreating(true)}
-        >
-          + Add
-        </button>
-      </div>
-      <section className="panel plans" id="plans">
-        {summary}
+    <section className="panel plans" id="plan">
+      <a
+        id="all-plans"
+        className="plans-back"
+        href={plansPath}
+        onClick={(event) => {
+          if ((ticketsDirty || cyclesDirty) && !modifiedClick(event)) {
+            event.preventDefault();
+            setLeaving(true);
+          } else followLink(event);
+        }}
+      >
+        ← All plans
+      </a>
+      {plan.error && (
+        <p role="alert" className="error">
+          {plan.error.message}
+        </p>
+      )}
+      {plan.isPending && <p role="status">Loading plan…</p>}
+      {plan.data && (
         <div className="plans-header">
-          <PlanMenu
-            plans={plans.data ?? []}
-            selected={selected}
-            disabled={switchingBlocked}
-            onChoose={choose}
-          />
-          {plan.data && (
-            <PlanActiveToggle id={plan.data.id} active={plan.data.active} />
-          )}
-          {switchingBlocked && (
-            <span className="muted" id="plan-switch-note">
-              Save or cancel the ticket edit to switch plans or start a new one.
-            </span>
-          )}
+          <h2>{plan.data.name}</h2>
+          {!plan.data.active && <span className="badge">Inactive</span>}
+          <PlanActiveToggle id={plan.data.id} active={plan.data.active} />
         </div>
-        {error && (
-          <p role="alert" className="error">
-            {error.message}
-          </p>
-        )}
-        {plan.data && !plan.data.active && (
-          <p className="muted" id="plan-inactive-note">
-            This plan is inactive. Mark it active to list it with the current
-            plans again.
-          </p>
-        )}
-        {(plans.isPending || (selected && plan.isPending)) && (
-          <p role="status">Loading plan…</p>
-        )}
-        {plan.data && (
-          <PlanCycles
-            key={plan.data.id}
-            id={plan.data.id}
-            cycles={plan.data.cycles}
-          />
-        )}
-        {creating && (
-          <NewPlanDialog
-            onCreated={choose}
-            onClose={() => setCreating(false)}
-          />
-        )}
-        <PlanTabs tab={tab} onTab={onTab} />
-        <div
-          id="plan-edit-panel"
-          role="tabpanel"
-          aria-labelledby="plan-edit-tab"
-          hidden={!editing}
+      )}
+      {leaving && (
+        <PlanDialog
+          id="discard-plan-edit"
+          title="Discard unsaved changes?"
+          submitLabel="Discard changes"
+          busyLabel="Discard changes"
+          busy={false}
+          ready
+          danger
+          onSubmit={() => navigate(plansPath)}
+          onClose={() => setLeaving(false)}
         >
-          {plan.data ? (
+          <p>
+            The changes on the{" "}
+            {ticketsDirty && cyclesDirty
+              ? "Tickets and Cycles tabs aren't"
+              : ticketsDirty
+                ? "Tickets tab aren't"
+                : "Cycles tab aren't"}{" "}
+            saved.
+          </p>
+        </PlanDialog>
+      )}
+      {plan.data && (
+        <>
+          <PlanTabs tab={tab} onTab={onTab} />
+          <div
+            id="plan-edit-panel"
+            role="tabpanel"
+            aria-labelledby="plan-edit-tab"
+            hidden={tab !== "edit"}
+          >
             <PlanEditor
-              key={`${plan.data.id}:${plan.data.version}:${draft}`}
+              key={`${plan.data.version}:${draft}`}
               dashboard={dashboard}
               planId={plan.data.id}
               cycles={plan.data.cycles}
               version={plan.data.version}
               initial={entries}
+              onDirty={setTicketsDirty}
               onDone={finishEdit}
             />
-          ) : (
-            !plans.isPending && (
-              <p className="muted">Create a plan to choose its tickets.</p>
-            )
-          )}
-        </div>
-        <div
-          id="plan-queue-panel"
-          role="tabpanel"
-          aria-labelledby="plan-queue-tab"
-          hidden={editing}
-        >
-          {plan.data && unplanned.length > 0 && (
-            <details className="plan-unplanned" id="plan-unplanned">
-              <summary>
-                {unplanned.length}{" "}
-                {unplanned.length === 1 ? "ticket" : "tickets"} in{" "}
-                {plan.data.cycles.length === 1
-                  ? plan.data.cycles[0]
-                  : "the plan's cycles"}{" "}
-                {unplanned.length === 1 ? "isn't" : "aren't"} in this plan
-              </summary>
-              <ul>
-                {unplanned.map((ticket) => (
-                  <li key={ticket.id}>
-                    <a
-                      href={ticketRowPath(ticket.identifier)}
-                      onClick={followLink}
-                    >
-                      {ticket.identifier}
-                    </a>
-                    <TicketJump url={ticket.url} />: {ticket.title}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-          {plan.data && (
+          </div>
+          <div
+            id="plan-cycles-panel"
+            role="tabpanel"
+            aria-labelledby="plan-cycles-tab"
+            hidden={tab !== "cycles"}
+          >
+            <PlanCyclesEditor
+              key={plan.data.cycles.join("\n")}
+              id={plan.data.id}
+              cycles={plan.data.cycles}
+              onDirty={setCyclesDirty}
+            />
+          </div>
+          <div
+            id="plan-queue-panel"
+            role="tabpanel"
+            aria-labelledby="plan-queue-tab"
+            hidden={tab !== "queue"}
+          >
+            {unplanned.length > 0 && (
+              <details className="plan-unplanned" id="plan-unplanned">
+                <summary>
+                  {unplanned.length}{" "}
+                  {unplanned.length === 1 ? "ticket" : "tickets"} in{" "}
+                  {plan.data.cycles.length === 1
+                    ? plan.data.cycles[0]
+                    : "the plan's cycles"}{" "}
+                  {unplanned.length === 1 ? "isn't" : "aren't"} in this plan
+                </summary>
+                <ul>
+                  {unplanned.map((ticket) => (
+                    <li key={ticket.id}>
+                      <a
+                        href={ticketRowPath(ticket.identifier)}
+                        onClick={followLink}
+                      >
+                        {ticket.identifier}
+                      </a>
+                      <TicketJump url={ticket.url} />: {ticket.title}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
             <div className="minions-plan-motion">
               <ol className="plan-entries" id="plan-rows" ref={queueList}>
                 {entries.length === 0 && (
@@ -1412,7 +1396,7 @@ export function PlansView({
                   >
                     <div className="plan-entry-head">
                       <TicketName entry={row} />
-                      <PlanState row={row} planId={selected} />
+                      <PlanState row={row} planId={planId} />
                     </div>
                     <div className="plan-entry-places">
                       <span className="plan-place">
@@ -1441,7 +1425,7 @@ export function PlansView({
                           workItemId={row.workItem.id}
                           onChanged={() =>
                             cache.invalidateQueries({
-                              queryKey: planKey(selected),
+                              queryKey: planKey(planId),
                             })
                           }
                         />
@@ -1459,12 +1443,12 @@ export function PlansView({
                 ))}
               </ol>
             </div>
-          )}
-          <p className="minions-plan-handoff" role="status">
-            {handoffText}
-          </p>
-        </div>
-      </section>
-    </>
+            <p className="minions-plan-handoff" role="status">
+              {handoffText}
+            </p>
+          </div>
+        </>
+      )}
+    </section>
   );
 }

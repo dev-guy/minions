@@ -4,7 +4,7 @@ import { loadWorkspace } from "./api";
 import { CheckoutCommentCell } from "./rich_comment";
 
 // The session header's checkout notes. Clicking or hovering them shows them
-// whole, where the pencil edits them; with none, Add notes opens the editor.
+// whole, where the pencil edits them; with none, + Add opens the editor.
 export function TerminalComment({ checkoutId }: { checkoutId: string }) {
   const workspace = useQuery({
     queryKey: ["dashboard", "workspace"],
@@ -35,7 +35,7 @@ export function TerminalComment({ checkoutId }: { checkoutId: string }) {
               : "Loading notes…"
           }
         >
-          {workspace.isError ? "Notes unavailable" : "+ Add notes"}
+          {workspace.isError ? "Notes unavailable" : "+ Add"}
         </button>
       )}
     </div>

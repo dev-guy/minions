@@ -15,6 +15,7 @@ import {
 } from "../js/routes.ts";
 
 const settingsTabs = [
+  "general",
   "roots",
   "tickets",
   "git",
@@ -29,9 +30,9 @@ test("each page and tab reads back from the path it writes", () => {
   const routes = [
     { view: "documents" },
     { view: "plans" },
-    { view: "plans", tab: "edit" },
     { view: "plans", planId: "p1" },
     { view: "plans", tab: "edit", planId: "p1" },
+    { view: "plans", tab: "cycles", planId: "p1" },
     { view: "work" },
     { view: "work", ticket: "REV-1206" },
     { view: "work", checkoutId: "d1" },
@@ -64,7 +65,15 @@ test("settings tabs use their labels in the path", () => {
     routePath({ view: "settings", tab: "prompt" }),
     "/settings/prompts",
   );
-  // The path before the tab was renamed still opens it.
+  assert.equal(
+    routePath({ view: "settings", tab: "general" }),
+    "/settings/minions",
+  );
+  // The paths before the tabs were renamed still open them.
+  assert.deepEqual(parse("/settings/general"), {
+    view: "settings",
+    tab: "general",
+  });
   assert.deepEqual(parse("/settings/prompt"), {
     view: "settings",
     tab: "prompt",
@@ -158,7 +167,13 @@ test("plan paths name the plan", () => {
     routePath({ view: "plans", tab: "edit", planId: "p1" }),
     "/plans/p1/tickets",
   );
-  assert.equal(routePath({ view: "plans", tab: "edit" }), "/plans/tickets");
+  assert.equal(
+    routePath({ view: "plans", tab: "cycles", planId: "p1" }),
+    "/plans/p1/cycles",
+  );
+  assert.deepEqual(parseRoute("/plans/tickets", settingsTabs), {
+    view: "plans",
+  });
 });
 
 test("paths from before Checkouts and Directories map to their path", () => {

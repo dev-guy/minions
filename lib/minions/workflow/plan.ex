@@ -25,8 +25,27 @@ defmodule Minions.Workflow.Plan do
   actions do
     defaults [:read]
 
+    # Active plans first, each group newest first. The Plans table reads it a
+    # page at a time.
     read :list do
-      prepare build(sort: [inserted_at: :desc, id: :asc])
+      # Text anywhere in the name, in any case.
+      argument :name, :string, allow_nil?: true
+      argument :active, :boolean, allow_nil?: true
+
+      filter expr(
+               is_nil(^arg(:name)) or
+                 contains(string_downcase(name), string_downcase(^arg(:name)))
+             )
+
+      filter expr(is_nil(^arg(:active)) or active == ^arg(:active))
+
+      prepare build(sort: [active: :desc, inserted_at: :desc, id: :asc])
+
+      pagination offset?: true,
+                 keyset?: false,
+                 required?: false,
+                 max_page_size: 25,
+                 countable: true
     end
 
     create :create do
@@ -42,8 +61,8 @@ defmodule Minions.Workflow.Plan do
       change {Minions.Workflow.Plan.UniqueCycles, []}
     end
 
-    # An inactive plan is finished or parked: it stays readable but leaves the
-    # front of the plan menu.
+    # An inactive plan is finished or parked: it stays readable but is listed
+    # after the active ones.
     update :set_active do
       accept [:active]
     end
@@ -102,6 +121,13 @@ defmodule Minions.Workflow.Plan do
       public?: true,
       filterable?: false,
       sortable?: false
+
+    calculate :tickets,
+              {:array, Minions.Workflow.Plan.TicketSummary},
+              Minions.Workflow.Plan.Tickets,
+              public?: true,
+              filterable?: false,
+              sortable?: false
 
     calculate :unplanned,
               {:array, Minions.Workflow.Plan.TicketSummary},

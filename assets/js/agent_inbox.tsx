@@ -22,6 +22,7 @@ import {
 import type { Run } from "./agent_actions";
 import { ElapsedTime } from "./elapsed_time";
 import { navigate } from "./routes";
+import { SEARCH_DELAY_MS, useDebounced } from "./use_debounced";
 import { SessionHeaderLinks, useOpenSession } from "./terminal_history_menu";
 import type { TerminalVisit } from "./terminal_history";
 import { agentSessionName } from "./workspace_session_switcher";
@@ -1057,18 +1058,6 @@ function HistorySection({
       </InboxWindow>
     </section>
   );
-}
-
-const SEARCH_DELAY_MS = 250;
-
-// `value` once it has stopped changing for `delay` ms.
-function useDebounced(value: string, delay: number) {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setSettled(value), delay);
-    return () => window.clearTimeout(timer);
-  }, [value, delay]);
-  return settled;
 }
 
 // Why an item is in History.

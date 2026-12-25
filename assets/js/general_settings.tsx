@@ -19,7 +19,7 @@ export function useGeneralSettings(): GeneralPreferences {
   return settings.data ?? defaults;
 }
 
-// The user's own preferences that fit no other tab.
+// Settings → Minions: the user's own preferences that fit no other tab.
 export function GeneralSettings() {
   const settings = useQuery({
     queryKey: key,
@@ -39,12 +39,12 @@ export function GeneralSettings() {
       className="panel terminal-settings"
       aria-labelledby="general-settings-title"
     >
-      <h2 id="general-settings-title">General</h2>
+      <h2 id="general-settings-title">Minions</h2>
       {settings.isPending ? (
-        <p role="status">Loading general settings…</p>
+        <p role="status">Loading Minions settings…</p>
       ) : settings.isError ? (
         <div role="alert">
-          <p>Could not load general settings.</p>
+          <p>Could not load Minions settings.</p>
           <button type="button" onClick={() => void settings.refetch()}>
             Retry
           </button>
@@ -76,12 +76,12 @@ export function GeneralSettings() {
                 }),
               );
               cache.setQueryData(key, saved);
-              setNotice("General settings saved");
+              setNotice("Minions settings saved");
             } catch (error) {
               setError(
                 error instanceof Error
                   ? error.message
-                  : "Could not save general settings",
+                  : "Could not save Minions settings",
               );
             } finally {
               setSaving(false);
@@ -103,7 +103,7 @@ export function GeneralSettings() {
               id="revert-general-settings"
               type="reset"
               className="secondary"
-              title="Revert to the saved general settings"
+              title="Revert to the saved Minions settings"
               disabled={saving}
             >
               Revert

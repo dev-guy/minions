@@ -77,7 +77,9 @@ import {
 import { PromptSettings } from "./prompt_settings";
 import { SkillSettings } from "./skill_settings";
 import { DocumentsView } from "./documents";
-import { PLAN_TABS, PlansView } from "./plans";
+import { PLAN_TABS, PlanView } from "./plans";
+import { PlansList } from "./plans_list";
+import { useStoredFilter } from "./use_stored_filter";
 import { ReserveExisting } from "./reserve_existing";
 import { ShowReservedDialog } from "./show_reserved_dialog";
 import { ReminderAlerts, RemindersButton } from "./reminders";
@@ -1655,26 +1657,6 @@ function useLiftableFilters<K extends string>(
   return { filters, lift: () => setLiftedVisit(visit) };
 }
 
-function useStoredFilter(key: string) {
-  const [value, setState] = useState(() => {
-    try {
-      return localStorage.getItem(key) || "";
-    } catch {
-      return "";
-    }
-  });
-  const setValue = (value: string) => {
-    setState(value);
-    try {
-      if (value) localStorage.setItem(key, value);
-      else localStorage.removeItem(key);
-    } catch {
-      /* Filtering still works when browser storage is unavailable. */
-    }
-  };
-  return [value, setValue] as const;
-}
-
 const gitStatusFilterOptions = [
   {
     value: "clean",
@@ -1876,11 +1858,11 @@ function CheckoutJumpBar({
 }
 
 const settingsTabs = [
-  { id: "general", label: "General" },
   { id: "roots", label: "Checkouts" },
   { id: "git", label: "Git" },
   { id: "harnesses", label: "Harnesses" },
   { id: "inbox", label: "Inbox" },
+  { id: "general", label: "Minions" },
   { id: "models", label: "Models" },
   { id: "pr-assessment", label: "PR Assessment" },
   { id: "prompt", label: "Prompts" },
@@ -1922,7 +1904,9 @@ function routeTabLabel(route: Route): string | undefined {
     case "tickets":
       return ticketTabLabels[route.tab];
     case "plans":
-      return PLAN_TABS.find(({ id }) => id === (route.tab ?? "queue"))?.label;
+      return route.planId
+        ? PLAN_TABS.find(({ id }) => id === (route.tab ?? "queue"))?.label
+        : undefined;
   }
 }
 
@@ -1970,18 +1954,13 @@ function App() {
   if (route.view === "tickets" || route.view === "directories")
     lastTabs.current[route.view] = route.tab as never;
   if (route.view === "settings") lastTabs.current.settings = route.tab;
-  // The last plan shown, so returning to Plans shows it again.
-  const lastPlan = useRef<string | undefined>(undefined);
-  if (route.view === "plans" && route.planId) lastPlan.current = route.planId;
   const go = (next: Route) => navigate(routePath(next));
   // A view's path, on the tab it was last on.
   const viewPath = (next: View) =>
     routePath(
       next === "tickets" || next === "directories" || next === "settings"
         ? ({ view: next, tab: lastTabs.current[next] } as Route)
-        : next === "plans"
-          ? { view: "plans", planId: lastPlan.current }
-          : ({ view: next } as Route),
+        : ({ view: next } as Route),
     );
   const setView = (next: View) => navigate(viewPath(next));
   const [checkoutJump, setCheckoutJump] = useState<{
@@ -2009,9 +1988,12 @@ function App() {
   useEffect(() => {
     document.title = `${pageTitle} · ${appName}`;
   }, [pageTitle]);
-  // Each view keeps its own scroll position; one not yet visited opens at the top.
+  // Each view, and each plan, keeps its own scroll position; one not yet
+  // visited opens at the top.
+  const scrollPage =
+    route.view === "plans" && route.planId ? `plans/${route.planId}` : view;
   const viewScroll = useRef<Partial<Record<string, number>>>({});
-  const scrolledView = useRef(view);
+  const scrolledView = useRef<string>(scrollPage);
   useEffect(() => {
     const remember = () => {
       viewScroll.current[scrolledView.current] = window.scrollY;
@@ -2020,17 +2002,17 @@ function App() {
     return () => window.removeEventListener("scroll", remember);
   }, []);
   useLayoutEffect(() => {
-    if (scrolledView.current === view) return;
-    scrolledView.current = view;
+    if (scrolledView.current === scrollPage) return;
+    scrolledView.current = scrollPage;
     window.scrollTo({
       top: ["tickets", "work", "pullRequests", "checkouts", "tmux"].includes(
         view,
       )
         ? 0
-        : (viewScroll.current[view] ?? 0),
+        : (viewScroll.current[scrollPage] ?? 0),
       behavior: "instant",
     });
-  }, [view]);
+  }, [scrollPage]);
   // A /workspace/tickets/<id> or /workspace/checkouts/<id> path scopes the
   // Workspace filters to that ticket or row, as the row anchor the scroll
   // helpers read. Each navigation re-applies it, even to the same path.
@@ -2332,6 +2314,9 @@ function App() {
   const [ticketArchived, setTicketArchived] = ticketFilter("archived");
   const [ticketHasCheckout, setTicketHasCheckout] = ticketFilter("hasCheckout");
   const [ticketSessions, setTicketSessions] = ticketFilter("sessions");
+  const [directoriesNameFilter, setDirectoriesNameFilter] = useStoredFilter(
+    "minions.directories-filter.name",
+  );
   const [directoriesSessionsFilter, setDirectoriesSessionsFilter] =
     useStoredFilter("minions.directories-filter.sessions");
   const [ticketSorts, setTicketSorts] = useState<ColumnSort<TicketSortKey>[]>(
@@ -2641,6 +2626,7 @@ function App() {
     }
   };
   const d = query.data;
+  const hasDirectories = !!d?.roots.some((root) => root.enabled);
   // A session in a scan root links to that folder's record, which isn't in the
   // Checkouts table.
   const linkedScanRoot =
@@ -4012,7 +3998,9 @@ function App() {
           <p className="muted" id="pull-requests-empty">
             {metadata?.total
               ? "No pull requests match these filters."
-              : "No checkouts have a pull request."}
+              : hasDirectories
+                ? "No checkouts have a pull request."
+                : "Add a directory on the Directories page to discover your checkouts and their pull requests."}
           </p>
         )}
       </section>
@@ -4719,11 +4707,12 @@ function App() {
           <div className="empty">
             <h3>No checkouts discovered</h3>
             <p>
-              Add a directory in Directories to discover existing GitHub
-              checkouts.
+              {hasDirectories
+                ? "On the Directories page, tick Scan for repositories on a directory that contains GitHub checkouts, then choose Start scan."
+                : "Add a directory on the Directories page to discover existing GitHub checkouts."}
             </p>
             <button onClick={() => setView("directories")}>
-              Manage directories
+              {hasDirectories ? "Manage directories" : "Add directories"}
             </button>
           </div>
         ) : checkouts.length === 0 ? (
@@ -4946,44 +4935,71 @@ function App() {
                             path={dir.path}
                             title={dir.title}
                             nameClassName="checkout-parent-name"
-                            // Renaming lives in the Checkouts table only.
+                            // Renaming and removing live in the Checkouts table only.
                             after={
                               view === "checkouts" && (
-                                <IconButton
-                                  id={`rename-checkout-${dir.id}`}
-                                  icon="hero-pencil-square"
-                                  label={`Rename ${dir.checkoutName}`}
-                                  tooltip="Rename checkout"
-                                  onClick={() =>
-                                    setDialog({
-                                      title: "Rename checkout",
-                                      description: dir.path,
-                                      fields: [
-                                        {
-                                          name: "title",
-                                          label: "Display title",
-                                          value:
-                                            dir.title ||
-                                            dir.path
-                                              .split("/")
-                                              .filter(Boolean)
-                                              .at(-1),
-                                        },
-                                      ],
-                                      submit: "Save title",
-                                      onSubmit: (values) =>
-                                        unwrap(
-                                          rpc.renameCheckout({
-                                            headers: headers(),
-                                            input: {
-                                              checkoutId: dir.id,
-                                              title: values.title,
-                                            },
-                                          }),
-                                        ),
-                                    })
-                                  }
-                                />
+                                <>
+                                  <IconButton
+                                    id={`rename-checkout-${dir.id}`}
+                                    icon="hero-pencil-square"
+                                    label={`Rename ${dir.checkoutName}`}
+                                    tooltip="Rename checkout"
+                                    onClick={() =>
+                                      setDialog({
+                                        title: "Rename checkout",
+                                        description: dir.path,
+                                        fields: [
+                                          {
+                                            name: "title",
+                                            label: "Display title",
+                                            value:
+                                              dir.title ||
+                                              dir.path
+                                                .split("/")
+                                                .filter(Boolean)
+                                                .at(-1),
+                                          },
+                                        ],
+                                        submit: "Save title",
+                                        onSubmit: (values) =>
+                                          unwrap(
+                                            rpc.renameCheckout({
+                                              headers: headers(),
+                                              input: {
+                                                checkoutId: dir.id,
+                                                title: values.title,
+                                              },
+                                            }),
+                                          ),
+                                      })
+                                    }
+                                  />
+                                  <IconButton
+                                    id={`remove-checkout-${dir.id}`}
+                                    icon="hero-trash"
+                                    danger
+                                    label={`Remove ${dir.checkoutName}`}
+                                    tooltip={
+                                      active
+                                        ? "Unreserve this checkout before removing it"
+                                        : "Remove checkout; history is retained"
+                                    }
+                                    busy={busy}
+                                    disabled={busy || !!active}
+                                    onClick={() =>
+                                      void run(
+                                        () =>
+                                          unwrap(
+                                            rpc.removeCheckout({
+                                              headers: headers(),
+                                              input: { checkoutId: dir.id },
+                                            }),
+                                          ),
+                                        "Checkout removed",
+                                      )
+                                    }
+                                  />
+                                </>
                               )
                             }
                             link={
@@ -5005,35 +5021,6 @@ function App() {
                                   }
                             }
                           />
-                          {view === "checkouts" && (
-                            <button
-                              id={`remove-checkout-${dir.id}`}
-                              className="secondary small"
-                              type="button"
-                              aria-busy={busy}
-                              disabled={busy || !!active}
-                              title={
-                                active
-                                  ? "Unreserve this checkout before removing it"
-                                  : "Hide this checkout; history is retained"
-                              }
-                              aria-label={`Remove ${dir.checkoutName}`}
-                              onClick={() =>
-                                void run(
-                                  () =>
-                                    unwrap(
-                                      rpc.removeCheckout({
-                                        headers: headers(),
-                                        input: { checkoutId: dir.id },
-                                      }),
-                                    ),
-                                  "Checkout removed",
-                                )
-                              }
-                            >
-                              Remove
-                            </button>
-                          )}
                           {dir.error && (
                             <small className="error">{dir.error}</small>
                           )}
@@ -5457,11 +5444,12 @@ function App() {
               </button>
             </div>
             {ticket.id !== item.ticketId && (
-              <button
-                className="secondary small"
-                aria-busy={busy}
+              <IconButton
+                icon="hero-trash"
+                danger
+                busy={busy}
                 disabled={busy}
-                aria-label={`Remove ${ticket.identifier} from work item`}
+                label={`Remove ${ticket.identifier} from work item`}
                 onClick={() =>
                   void run(
                     () =>
@@ -5474,9 +5462,7 @@ function App() {
                     "Ticket removed from work item",
                   )
                 }
-              >
-                Remove
-              </button>
+              />
             )}
           </div>
         ))}
@@ -6292,6 +6278,8 @@ function App() {
                   tab={directoriesTab}
                   onTab={(tab) => go({ view: "directories", tab })}
                   bar={directoriesBar}
+                  nameFilter={directoriesNameFilter}
+                  onNameFilter={setDirectoriesNameFilter}
                   sessionsFilter={directoriesSessionsFilter}
                   onSessionsFilter={setDirectoriesSessionsFilter}
                   removed={
@@ -6427,14 +6415,20 @@ function App() {
                 ) : (
                   <DocumentsView />
                 ))}
-              {view === "plans" && (
-                <PlansView
+              {route.view === "plans" && route.planId && (
+                <PlanView
+                  key={route.planId}
                   dashboard={d}
-                  tab={(route.view === "plans" && route.tab) || "queue"}
-                  planId={route.view === "plans" ? route.planId : undefined}
-                  onRoute={(next, options) =>
-                    navigate(routePath({ view: "plans", ...next }), options)
+                  tab={route.tab ?? "queue"}
+                  planId={route.planId}
+                  onTab={(tab) =>
+                    go({ view: "plans", tab, planId: route.planId })
                   }
+                />
+              )}
+              {route.view === "plans" && !route.planId && (
+                <PlansList
+                  onOpen={(planId) => go({ view: "plans", planId })}
                   summary={
                     <div className="stats plan-stats">
                       <div>
@@ -7168,7 +7162,7 @@ function App() {
                             ticketSessions ||
                             ticketMetadata.data?.total
                               ? "Try another search or adjust the filters."
-                              : "Connect a ticket system in Settings → Tickets, then search for tickets to track. Add directories in Settings to discover your repositories."}
+                              : "Connect a ticket system in Settings → Tickets, then search for tickets to track. To discover your repositories, add their folders on the Directories page."}
                           </p>
                           {!search &&
                             !ticketIdentifier &&
@@ -7178,14 +7172,26 @@ function App() {
                             !ticketHasCheckout &&
                             !ticketSessions &&
                             !ticketMetadata.data?.total && (
-                              <button
-                                className="secondary"
-                                onClick={() => {
-                                  setSettingsTab("tickets");
-                                }}
-                              >
-                                Set up tickets →
-                              </button>
+                              <div className="actions empty-actions">
+                                <button
+                                  className="secondary"
+                                  onClick={() => {
+                                    setSettingsTab("tickets");
+                                  }}
+                                >
+                                  Set up tickets →
+                                </button>
+                                {!hasDirectories && (
+                                  <button
+                                    id="tickets-add-directories"
+                                    type="button"
+                                    className="secondary"
+                                    onClick={() => setView("directories")}
+                                  >
+                                    Add directories →
+                                  </button>
+                                )}
+                              </div>
                             )}
                         </div>
                       )}

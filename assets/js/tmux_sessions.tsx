@@ -15,6 +15,7 @@ import { FilterCountChip } from "./filter_count_chip";
 import { useOpenSession } from "./terminal_history_menu";
 import { BranchName } from "./branch_name";
 import { IconLabeled } from "./link_icons";
+import { useStoredFilter } from "./use_stored_filter";
 import { StopSessionDialog } from "./stop_session_dialog";
 import { useTerminalPreview } from "./terminal_preview";
 import { CheckoutPath } from "./checkout_path";
@@ -78,26 +79,6 @@ const pullRequestFilterKey = "minions.tmux-sessions-filter.pull-request";
 const scopeFilterKey = "minions.tmux-sessions-filter.scope";
 const statusFilterKey = "minions.tmux-sessions-filter.status";
 
-// A text filter remembered in this browser.
-function useStoredFilter(key: string) {
-  const [value, setValue] = useState(() => {
-    try {
-      return localStorage.getItem(key) || "";
-    } catch {
-      return "";
-    }
-  });
-  const change = (next: string) => {
-    setValue(next);
-    try {
-      if (next) localStorage.setItem(key, next);
-      else localStorage.removeItem(key);
-    } catch {
-      /* Filtering still works when browser storage is unavailable. */
-    }
-  };
-  return [value, change] as const;
-}
 const sessionColumns: [SessionSortKey, string][] = [
   ["checkout", "Checkout"],
   ["terminal", "Name"],

@@ -487,6 +487,7 @@ export type PlanResourceSchema = {
   version: number;
   entries: { __type: "Relationship"; __array: true; __resource: PlanEntryResourceSchema; };
   queue: { __type: "Relationship"; __array: true; __resource: PlanQueueRowResourceSchema | null; };
+  tickets: { __type: "Relationship"; __array: true; __resource: PlanTicketSummaryResourceSchema | null; };
   unplanned: { __type: "Relationship"; __array: true; __resource: PlanTicketSummaryResourceSchema | null; };
 };
 

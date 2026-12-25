@@ -1336,18 +1336,17 @@ function SkillEditor({
                   >
                     ↓
                   </button>
-                  <button
-                    type="button"
-                    className="secondary"
+                  <IconButton
+                    icon="hero-trash"
+                    danger
+                    label={`Remove ${field.label || "field"}`}
                     onClick={() =>
                       set(
                         "fields",
                         draft.fields.filter((_, i) => i !== index),
                       )
                     }
-                  >
-                    Remove field
-                  </button>
+                  />
                 </div>
               </fieldset>
             );
