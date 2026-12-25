@@ -2623,10 +2623,17 @@ dialog pre {
   padding: 18px 24px;
   border-bottom: 1px solid #e7ece1;
 }
+/* Settings cards sit in two columns where each gets about 360px, and stack
+   otherwise. minmax(0, …) keeps the columns equal whatever the cards hold. */
 .settings-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 22px;
+}
+@media (min-width: 981px) {
+  .settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .integration-card {
   padding: 26px;
@@ -2834,9 +2841,6 @@ dialog label.checkout-conversations-toggle input {
   .app-shell td,
   .app-shell th {
     padding: 16px;
-  }
-  .settings-grid {
-    grid-template-columns: 1fr;
   }
 }
 @media (max-width: 760px) {
@@ -4557,11 +4561,27 @@ html:has(.agent-overlay) {
   color: #fff;
 }
 
-.prompt-settings {
-  display: grid;
+/* The card fits the window below the sticky tabs, so its buttons stay in view:
+   the prompt takes the height that's left and scrolls. 60px is the page's
+   spacing around the tabs and under the card. */
+.prompt-settings,
+.prompt-settings form {
+  display: flex;
+  flex-direction: column;
   gap: 16px;
+  min-height: 0;
+}
+.prompt-settings {
+  max-height: calc(
+    100dvh - var(--topbar-height, 70px) - var(--settings-tabs-height, 50px) -
+      60px
+  );
   margin: 0;
   padding: 24px;
+}
+.prompt-settings > :not(form),
+.prompt-settings form > :not(.prompt-editor-host) {
+  flex: none;
 }
 .prompt-settings :is(h2, p) {
   margin: 0;
@@ -4572,20 +4592,22 @@ html:has(.agent-overlay) {
 .prompt-settings #restore-default-pr-assessment {
   margin-right: auto;
 }
-.prompt-settings form {
-  display: grid;
-  gap: 16px;
-}
-.prompt-editor-host .ql-container.ql-snow {
+.prompt-editor-host {
+  min-height: 96px;
+  overflow-y: auto;
   border: 1px solid #c4d9f1;
   border-radius: 10px;
-  font: inherit;
   background: #fafcf9;
 }
+.prompt-editor-host .ql-container.ql-snow {
+  height: auto;
+  border: 0;
+  font: inherit;
+}
 .prompt-editor-host .ql-editor {
+  height: auto;
   min-height: 260px;
-  max-height: 60vh;
-  overflow-y: auto;
+  overflow-y: visible;
   padding: 18px;
   line-height: 1.65;
 }
@@ -5256,30 +5278,32 @@ html:has(.agent-overlay) {
   border-bottom: 0;
   background: #fffdf2;
 }
-/* Settings' tabs look like tabs: joined, rounded on top and standing on a
-   line, with the selected tab's border on top. */
-.settings-page > .settings-tabs {
+/* Settings' and a plan's tabs look like tabs: joined, rounded on top and
+   standing on a line, with the selected tab's border on top. */
+.settings-page > .settings-tabs,
+.settings-tabs.plan-tabs {
   align-items: flex-end;
   gap: 0;
   padding-bottom: 0;
   box-shadow: inset 0 -1px 0 #c4d9f1;
 }
-.app-shell .settings-page > .settings-tabs button {
+.app-shell :is(.settings-page > .settings-tabs, .plan-tabs) button {
   border-radius: 8px 8px 0 0;
   transition:
     background-color 0.15s ease,
     color 0.15s ease;
 }
-.app-shell .settings-page > .settings-tabs button + button {
+.app-shell :is(.settings-page > .settings-tabs, .plan-tabs) button + button {
   margin-left: -1px;
 }
 .app-shell
-  .settings-page
-  > .settings-tabs
+  :is(.settings-page > .settings-tabs, .plan-tabs)
   button:not([aria-selected="true"]):hover {
   background: #dbe9fb;
 }
-.app-shell .settings-page > .settings-tabs button[aria-selected="true"] {
+.app-shell
+  :is(.settings-page > .settings-tabs, .plan-tabs)
+  button[aria-selected="true"] {
   position: relative;
   z-index: 1;
 }
@@ -5383,11 +5407,11 @@ html:has(.agent-overlay) {
 .checkouts-button-bar .checkout-picker-actions {
   margin-left: auto;
 }
-.settings-panel > .settings-note {
+:is(.settings-panel, .settings-grid) > .settings-note {
   margin-top: 0;
   padding: 24px;
 }
-.settings-panel > .settings-note > p {
+:is(.settings-panel, .settings-grid) > .settings-note > p {
   font-size: inherit;
 }
 .terminal-settings {
@@ -5403,8 +5427,13 @@ html:has(.agent-overlay) {
   max-width: 720px;
 }
 /* In the grid, the panel fills its column like the cards beside it. */
-.settings-grid > .terminal-settings {
+.settings-grid
+  > :is(.terminal-settings, #pr-assessment-agent, .prompt-settings) {
   max-width: none;
+}
+/* The short harness card keeps its own height beside the long prompt. */
+.settings-grid:has(> #pr-assessment-prompt) {
+  align-items: start;
 }
 .terminal-settings h2,
 .terminal-settings p {
@@ -7656,6 +7685,9 @@ input[id^="rename-terminal-name-"]::selection {
   border-radius: 50%;
   background: #d9ebff;
   color: #25466b;
+  transition:
+    background 0.15s,
+    box-shadow 0.15s;
 }
 /* Settings, beside the reminders bell: a gear in the same circle. */
 .app-shell .header-settings-button {
@@ -7700,8 +7732,22 @@ input[id^="rename-terminal-name-"]::selection {
 .app-shell a.header-settings-button:hover > span {
   transform: rotate(-12deg) scale(1.1);
 }
+/* The bell swings from its top, and the inbox tray lifts. */
+.app-shell button:is(.reminders-button, .agent-inbox-button) svg {
+  transition: transform 0.3s ease;
+}
+.app-shell button.reminders-button svg {
+  transform-origin: 50% 10%;
+}
+.app-shell button.reminders-button:hover svg {
+  transform: rotate(18deg) scale(1.1);
+}
+.app-shell button.agent-inbox-button:hover svg {
+  transform: translateY(-2px) scale(1.12);
+}
 @media (prefers-reduced-motion: reduce) {
-  .app-shell .header-settings-button > span {
+  .app-shell .header-settings-button > span,
+  .app-shell button:is(.reminders-button, .agent-inbox-button) svg {
     transition: none;
   }
 }
@@ -8314,26 +8360,19 @@ dialog button.reminder-dismiss {
 .repository-identities h2 {
   margin: 0;
 }
-/* GitHub tab: Connection, Pull Request Assessment and GitHub refresh stack on
-   the left, at their own heights; the long identities list fills the right. */
-.settings-grid:has(> .repository-identities) {
-  grid-template-rows: auto auto 1fr;
-}
-.settings-grid:has(> .repository-identities) > * {
-  grid-column: 1;
-  align-self: start;
-}
-.settings-grid:has(> .repository-identities) > .repository-identities {
-  grid-column: 2;
-  grid-row: 1 / -1;
-}
-@media (max-width: 1100px) {
+/* GitHub tab, in two columns: Connection and Refresh stack on the left, at
+   their own heights; the long identities list fills the right. */
+@media (min-width: 981px) {
   .settings-grid:has(> .repository-identities) {
-    grid-template-rows: none;
+    grid-template-rows: auto 1fr;
   }
   .settings-grid:has(> .repository-identities) > * {
-    grid-column: auto;
-    grid-row: auto;
+    grid-column: 1;
+    align-self: start;
+  }
+  .settings-grid:has(> .repository-identities) > .repository-identities {
+    grid-column: 2;
+    grid-row: 1 / -1;
   }
 }
 .repository-identities .muted {
@@ -9758,8 +9797,39 @@ a.plan-state:focus-visible {
   background: #eef3f9;
   color: #34495e;
 }
-.plan-entry-repository {
-  max-width: 14rem;
+/* Where an item's ticket is changed: its repository, then its checkout. */
+.plan-entry-places {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 14px;
+}
+.plan-entry-places > label,
+.plan-place {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: #5b6875;
+  font-weight: normal;
+}
+.plan-place-arrow {
+  color: #7b8794;
+}
+/* The checkout wraps under the repository, so the arrow would point nowhere. */
+@media (max-width: 600px) {
+  .plan-place-arrow {
+    display: none;
+  }
+}
+.plan-entry-repository,
+.plan-entry-checkout {
+  max-width: min(20rem, 100%);
+}
+.plan-unassigned {
+  margin-right: auto;
 }
 .plan-ticket-picker {
   display: flex;
@@ -9880,10 +9950,8 @@ dialog label:has(#reserve-ticket-search) {
 .plans-form input[list] {
   flex: 0 1 220px;
 }
-/* The plan's line sits under its cycles, not under the Queue/Edit tabs. */
 .settings-tabs.plan-tabs {
   margin-bottom: 16px;
-  padding-bottom: 0;
   border-bottom: 0;
 }
 #plan-cycles-form {

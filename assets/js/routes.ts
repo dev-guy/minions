@@ -292,6 +292,8 @@ export function legacyPath(path: string): string | null {
   // Linear became Tickets, and Refresh's intervals moved to the tabs they belong to.
   if (first === "settings" && (second === "linear" || second === "refresh"))
     return "/settings";
+  // The guide was also a Settings tab.
+  if (first === "settings" && second === "guide") return "/guide";
   return null;
 }
 

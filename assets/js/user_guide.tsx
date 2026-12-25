@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect } from "react";
+import React, { useEffect } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeSlug from "rehype-slug";
@@ -18,22 +18,13 @@ const source = guide.replace(
   (_, kind: string) => `> **${alertTitles[kind]}**\n>\n`,
 );
 
-// Whether this copy of the guide is the /guide page, whose sections have paths.
-const SectionPaths = createContext(false);
-
-const scrollToSection = (id: string, behavior: ScrollBehavior = "smooth") =>
-  document.getElementById(id)?.scrollIntoView({ behavior, block: "start" });
-
-// Links to a heading point at its /guide/<section> path. On the guide page a
-// click follows it; elsewhere, as in Settings, it just scrolls to the heading.
+// Links to a heading go to its /guide/<section> path.
 function GuideLink({
   href = "",
   children,
 }: React.AnchorHTMLAttributes<HTMLAnchorElement>) {
-  const sectionPaths = useContext(SectionPaths);
   if (href.startsWith("#")) {
-    const id = decodeURIComponent(href.slice(1));
-    const path = `/guide/${encodeURIComponent(id)}`;
+    const path = `/guide/${encodeURIComponent(decodeURIComponent(href.slice(1)))}`;
     return (
       <a
         href={path}
@@ -47,8 +38,7 @@ function GuideLink({
           )
             return;
           event.preventDefault();
-          if (sectionPaths) navigate(path);
-          else scrollToSection(id);
+          navigate(path);
         }}
       >
         {children}
@@ -101,35 +91,29 @@ const components: Components = {
   ),
 };
 
-// With `sectionPaths`, the guide is the /guide page: /guide/<section> scrolls
-// to that heading, on load and after a link, Back or Forward.
-export default function UserGuide({
-  sectionPaths = false,
-}: {
-  sectionPaths?: boolean;
-}) {
+// The /guide page. /guide/<section> scrolls to that heading, on load and after a
+// link, Back or Forward.
+export default function UserGuide() {
   const here = useLocationPath();
-  const section = sectionPaths
-    ? here.path.match(/^\/guide\/([^/]+)/)?.[1]
-    : undefined;
+  const section = here.path.match(/^\/guide\/([^/]+)/)?.[1];
   useEffect(() => {
     if (!section) return;
     const frame = requestAnimationFrame(() =>
-      scrollToSection(decodeURIComponent(section), "instant"),
+      document
+        .getElementById(decodeURIComponent(section))
+        ?.scrollIntoView({ behavior: "instant", block: "start" }),
     );
     return () => cancelAnimationFrame(frame);
   }, [here, section]);
   return (
-    <SectionPaths.Provider value={sectionPaths}>
-      <article id="user-guide" className="panel user-guide">
-        <Markdown
-          remarkPlugins={[remarkGfm]}
-          rehypePlugins={[rehypeSlug]}
-          components={components}
-        >
-          {source}
-        </Markdown>
-      </article>
-    </SectionPaths.Provider>
+    <article id="user-guide" className="panel user-guide">
+      <Markdown
+        remarkPlugins={[remarkGfm]}
+        rehypePlugins={[rehypeSlug]}
+        components={components}
+      >
+        {source}
+      </Markdown>
+    </article>
   );
 }

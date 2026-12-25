@@ -266,6 +266,59 @@ defmodule Minions.Agents.TerminalTest do
     assert_output("TEST_AGENT_REPLY:after-search")
   end
 
+  test "Enter and Esc answer a copy-mode prompt first, and otherwise return to live output",
+       ctx do
+    terminal = start_supervised!({Terminal, ctx.session})
+    Terminal.subscribe(terminal)
+    assert :ok = Terminal.control(terminal)
+    assert_output("TEST_AGENT_READY", "", ctx.session.tmux_name)
+    assert :ok = Terminal.resize(terminal, 90, 28)
+    lines = Enum.map_join(1..80, "", &"history#{&1}\r")
+    assert :ok = Terminal.input(terminal, lines)
+    assert_output("TEST_AGENT_REPLY:history80")
+
+    for {mode_keys, go_to_line} <- [{"emacs", "g"}, {"vi", ":"}] do
+      copy_mode = fn ->
+        assert {_, 0} =
+                 Minions.LocalGit.Command.run(
+                   Runtime.executable!("tmux"),
+                   ["-L", Runtime.socket(), "set-option", "-w", "-t", ctx.session.tmux_name] ++
+                     ["mode-keys", mode_keys, ";", "copy-mode", "-t", ctx.session.tmux_name]
+                 )
+
+        drain_output()
+      end
+
+      copy_mode.()
+      assert :ok = Terminal.input(terminal, go_to_line <> "40")
+      assert_output("(goto line) 40")
+      assert :ok = Terminal.input(terminal, "\r")
+      assert_scroll_position(ctx.session, "40")
+
+      # Esc closes the prompt and keeps the place; a second one returns to live.
+      assert :ok = Terminal.input(terminal, go_to_line <> "50")
+      assert_output("(goto line) 50")
+      assert :ok = Terminal.input(terminal, "\eO[")
+      drain_output()
+      assert scroll_position(ctx.session) == "40"
+      assert :ok = Terminal.input(terminal, "\eO[")
+      assert_scroll_position(ctx.session, "")
+
+      copy_mode.()
+      assert :ok = Terminal.input(terminal, "\r")
+      assert_scroll_position(ctx.session, "")
+
+      # Jump to bottom closes an open prompt, so the next keys reach the program.
+      copy_mode.()
+      assert :ok = Terminal.input(terminal, go_to_line <> "60")
+      assert_output("(goto line) 60")
+      assert :ok = Terminal.clear_selection(terminal, true)
+      assert scroll_position(ctx.session) == ""
+      assert :ok = Terminal.input(terminal, "after-#{mode_keys}\r")
+      assert_output("TEST_AGENT_REPLY:after-#{mode_keys}")
+    end
+  end
+
   test "an attached viewer can explicitly take control from another connection", ctx do
     terminal = start_supervised!({Terminal, ctx.session})
     Terminal.subscribe(terminal)
@@ -552,6 +605,19 @@ defmodule Minions.Agents.TerminalTest do
       )
 
     position
+  end
+
+  # tmux handles keys after input returns, then repaints, so check again on output.
+  defp assert_scroll_position(session, expected) do
+    position = scroll_position(session)
+
+    if position != expected do
+      receive do
+        {:terminal_output, _} -> assert_scroll_position(session, expected)
+      after
+        5000 -> flunk("Scroll position is #{inspect(position)}, not #{inspect(expected)}.")
+      end
+    end
   end
 
   defp assert_stopped_scrolling(session, position, deadline) do

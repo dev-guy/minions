@@ -39,7 +39,7 @@ export function PrAssessmentSettings({
   const prompts = usePromptSettings();
 
   return (
-    <>
+    <div className="settings-grid">
       {harnesses.isPending && <p role="status">Loading harnesses…</p>}
       {harnesses.error && (
         <p role="alert" className="error">
@@ -72,7 +72,7 @@ export function PrAssessmentSettings({
           }
         />
       )}
-    </>
+    </div>
   );
 }
 

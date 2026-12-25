@@ -33,7 +33,13 @@ import {
   hasActiveSessions,
   workspaceSessionsKey,
 } from "./workspace_sessions";
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { IconButton } from "./icon_button";
 import { createRoot } from "react-dom/client";
 import { setIdleTimeoutMinutes, startIdleLogout } from "./idle_logout";
@@ -1863,7 +1869,6 @@ function CheckoutJumpBar({
 }
 
 const settingsTabs = [
-  { id: "guide", label: "User guide" },
   { id: "general", label: "General" },
   { id: "roots", label: "Checkouts" },
   { id: "git", label: "GitHub" },
@@ -1883,11 +1888,11 @@ const SETTINGS_TAB_IDS = settingsTabs.map((tab) => tab.id);
 
 const checkoutTabs: { id: CheckoutsTab; label: string }[] = [
   { id: "checkouts", label: "Active" },
-  { id: "removed", label: "Removed" },
+  { id: "removed", label: "Removed directories" },
 ];
 const ticketTabLabels: Record<TicketsTab, string> = {
   tracked: "Tracked",
-  search: "Find tickets to track",
+  search: "Find tickets",
 };
 
 // What the top bar's title and the sidebar call each view.
@@ -2042,6 +2047,22 @@ function App() {
   const checkoutsBar = useRef<HTMLDivElement>(null);
   usePanelCap(checkoutsBar, view === "checkouts", checkoutsTab);
   const settingsBar = useRef<HTMLDivElement>(null);
+  // The prompt cards size themselves to the window below the tabs, which wrap
+  // onto more lines in a narrow one.
+  const measureSettingsBar = useCallback((bar: HTMLDivElement) => {
+    settingsBar.current = bar;
+    const observer = new ResizeObserver(() =>
+      bar.parentElement?.style.setProperty(
+        "--settings-tabs-height",
+        `${bar.offsetHeight}px`,
+      ),
+    );
+    observer.observe(bar);
+    return () => {
+      observer.disconnect();
+      settingsBar.current = null;
+    };
+  }, []);
   usePanelCap(settingsBar, view === "settings", settingsTab);
   // Pull Requests and Workspace have no tab bar: their panels scroll up under
   // the app header, so the header draws the cap. An open session covers the
@@ -6089,6 +6110,22 @@ function App() {
               )}
             <AgentInbox />
             <RemindersButton />
+            <button
+              id="nav-settings"
+              type="button"
+              className="header-settings-button"
+              aria-label="Settings"
+              title="Settings"
+              aria-current={
+                view === "settings" && !sessionOpen ? "page" : undefined
+              }
+              onClick={() => {
+                closeSessionPanels();
+                setView("settings");
+              }}
+            >
+              <span className="hero-cog-6-tooth size-5" aria-hidden="true" />
+            </button>
             <a
               id="nav-user-guide"
               className="header-settings-button"
@@ -6109,22 +6146,6 @@ function App() {
                 ?
               </span>
             </a>
-            <button
-              id="nav-settings"
-              type="button"
-              className="header-settings-button"
-              aria-label="Settings"
-              title="Settings"
-              aria-current={
-                view === "settings" && !sessionOpen ? "page" : undefined
-              }
-              onClick={() => {
-                closeSessionPanels();
-                setView("settings");
-              }}
-            >
-              <span className="hero-cog-6-tooth size-5" aria-hidden="true" />
-            </button>
             {(d?.session.username || d?.session.email) && (
               <UserMenu
                 username={d.session.username || d.session.email}
@@ -6175,6 +6196,7 @@ function App() {
                 ))}
               {view === "plans" && (
                 <PlansView
+                  dashboard={d}
                   tab={(route.view === "plans" && route.tab) || "queue"}
                   planId={route.view === "plans" ? route.planId : undefined}
                   onRoute={(next, options) =>
@@ -6227,7 +6249,7 @@ function App() {
                 <React.Suspense
                   fallback={<p role="status">Loading the user guide…</p>}
                 >
-                  <UserGuide sectionPaths />
+                  <UserGuide />
                 </React.Suspense>
               )}
               {view === "tickets" && (
@@ -7088,7 +7110,7 @@ function App() {
               {view === "settings" && (
                 <div className="settings-page">
                   <div
-                    ref={settingsBar}
+                    ref={measureSettingsBar}
                     className="terminal-view-tabs settings-tabs sticky-tab-bar"
                     role="tablist"
                     aria-label="Settings"
@@ -7231,22 +7253,6 @@ function App() {
                         </div>
                       )}
                     </section>
-                  </div>
-                  <div
-                    id="settings-guide-panel"
-                    className="settings-panel"
-                    role="tabpanel"
-                    aria-labelledby="settings-guide-tab"
-                    hidden={settingsTab !== "guide"}
-                    tabIndex={0}
-                  >
-                    {settingsTab === "guide" && (
-                      <React.Suspense
-                        fallback={<p role="status">Loading the user guide…</p>}
-                      >
-                        <UserGuide />
-                      </React.Suspense>
-                    )}
                   </div>
                   <div
                     id="settings-prompt-panel"

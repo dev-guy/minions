@@ -448,6 +448,22 @@ export async function loadDashboard(
 export type Dashboard = Awaited<ReturnType<typeof loadDashboard>>;
 export type Ticket = Dashboard["tickets"][number];
 export type WorkItem = Dashboard["items"][number];
+
+// The ticket a checkout is reserved for, or null when it's free.
+export function reservationTicket(
+  dashboard: Pick<Dashboard, "reservations" | "items" | "tickets">,
+  checkoutId: string,
+) {
+  const reservation = dashboard.reservations.find(
+    (r) => r.checkoutId === checkoutId && !r.releasedAt,
+  );
+  if (!reservation) return null;
+  const item = dashboard.items.find((i) => i.id === reservation.workItemId);
+  return (
+    dashboard.tickets.find((t) => t.id === item?.ticketId)?.identifier ??
+    "another work item"
+  );
+}
 // A work item's or checkout's view of its PR's report. `id` is the subject's, so
 // DOM ids stay unique; the URL fields say which PR the report describes.
 export type ReviewSubject = Partial<Omit<PrReport, "id" | "url">> & {

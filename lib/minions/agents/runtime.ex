@@ -609,6 +609,16 @@ defmodule Minions.Agents.Runtime do
               ["-T", "search", "-p", label, ~s(send-keys -X #{command} -- "%%"), ";"],
           do: arg
 
+    # The browser sends Esc and Enter here while scrolled up, so an open prompt,
+    # such as go to line, gets them first. With none open, both return to live
+    # output: tmux leaves Enter unbound with emacs keys, and Esc only clears the
+    # selection with vi keys.
+    leave =
+      for table <- ["copy-mode", "copy-mode-vi"],
+          key <- ["Escape", "Enter"],
+          arg <- ["bind-key", "-T", table, key, "send-keys", "-X", "cancel", ";"],
+          do: arg
+
     scrollbars =
       for {option, value} <- [
             {"pane-scrollbars", if(scrollbars?, do: "on", else: "off")},
@@ -637,6 +647,7 @@ defmodule Minions.Agents.Runtime do
       drag_end ++
       extend ++
       search ++
+      leave ++
       ["set-option", "-t", name, "mouse", "on", ";"] ++
       scrollbars ++ no_double_click ++ selection ++ ["attach-session", "-t", name]
   end

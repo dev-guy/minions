@@ -182,9 +182,9 @@ The sidebar has a page for each kind of thing minions tracks:
   didn't start, and lets you stop sessions and remove stopped ones. Your open
   sessions are also listed beneath it in the sidebar.
 
-The top bar has the [inbox](#inbox), your [reminders](#reminders), this guide
-(**?**), [Settings](#settings) (the gear) and your account menu. Every page except
-Documents, Plans and Settings also has a refresh button there.
+The top bar has the [inbox](#inbox), your [reminders](#reminders),
+[Settings](#settings) (the gear), this guide (**?**) and your account menu.
+Every page except Documents, Plans and Settings also has a refresh button there.
 
 ### A quick tour
 
@@ -196,10 +196,10 @@ The row of checkout names below the filters jumps to that checkout.
 
 ![A Workspace card: ticket, actions, notes, workflow status, next step, branch, pull request, checks and PR assessment](images/workspace-cards.webp)
 
-**Tickets → Tracked** shows the tickets you track, and **Find tickets to track**
-searches for more. The eye opens a ticket's description; rest the pointer on it
-for two seconds to preview the description without opening it. The same eye sits
-beside tickets in Workspace, Checkouts and Pull Requests.
+**Tickets → Tracked** shows the tickets you track, and **Find tickets** searches
+for more. The eye opens a ticket's description; rest the pointer on it for two
+seconds to preview the description without opening it. The same eye sits beside
+tickets in Workspace, Checkouts and Pull Requests.
 
 ![The Tickets page: tracked tickets with their actions, title, description, checkout, notes and pull request](images/tickets.webp)
 
@@ -209,7 +209,8 @@ beside tickets in Workspace, Checkouts and Pull Requests.
 its folder, notes, tickets, Git state and workflow status. **Add** registers a
 folder the scan didn't find, and **Clone repository** makes a new checkout.
 **Remove** hides a checkout you no longer use, once it's unreserved. Its files
-and history are kept, and **Restore** on the **Removed** tab brings it back.
+and history are kept, and **Restore** on the **Removed directories** tab brings
+it back.
 
 ![The Checkouts page: checkouts with their directory, notes, tickets, Git status and workflow status](images/checkouts.webp)
 
@@ -328,7 +329,6 @@ as `/settings/pr-assessment`, so you can bookmark it or share a link to it.
 
 | Tab | What it holds |
 | --- | --- |
-| User guide | This guide, also under **?** in the top bar |
 | General | **Minion animations**, on by default. Off, the sidebar logo animates only when clicked; the sign-in page's always animates |
 | Checkouts | The directories scanned for Git repositories, **Start scan**, and [refresh intervals](#refresh-intervals) for Git state and scans |
 | GitHub | The `gh` connection, the [account each repository uses](#github-identities), and the pull request refresh interval |
@@ -407,7 +407,7 @@ Open **Settings → Tickets** to connect one or more sources.
   login. An administrator adds each `owner/repository`. Everyone on this
   installation can search those repositories. Pull requests stay in Git.
 
-In **Tickets → Find tickets to track**, choose the systems to search under
+In **Tickets → Find tickets**, choose the systems to search under
 **System** and enter an ID or keywords. All enabled systems available to you are
 selected initially. **Tracked** lists matches you already track, and **Live
 results** lists what each system returns, with its own **Next results**. The
@@ -464,8 +464,8 @@ setting is shared by everyone using this installation and takes effect right
 away. Leave the field blank and save to clear it; without a workspace, such
 ticket IDs stay plain text.
 
-**Team filter.** In **Tickets → Find tickets to track**, the **Team** filter
-narrows Linear searches to the teams you choose, by ticket prefix (the `ENG` in
+**Team filter.** In **Tickets → Find tickets**, the **Team** filter narrows
+Linear searches to the teams you choose, by ticket prefix (the `ENG` in
 `ENG-123`). Changing it clears the Cycle and Status filters, since each team has
 its own.
 
@@ -634,6 +634,14 @@ opens the menu. It offers split, zoom, float, copy line and more; **Kill** and
 **Ctrl-S** searches down (**?** and **/** with vi keys). The search prompt sits
 on the bottom line, and you can still drag to select and copy text while it's
 open. **Enter** keeps the match; **Esc** closes the prompt.
+
+**Going to a line.** After scrolling up, press **g** (**:** with vi keys), type a
+line number and press **Enter**. Lines count back from the latest output, like
+the `[120/477]` marker in the upper-right corner: 120 is 120 lines up. **Esc**
+closes the prompt and keeps your place.
+
+**Leaving scrollback.** With no prompt open, **Enter**, **Esc** or **q** returns
+to live output, as does **Jump to bottom**.
 
 **Dropping files** on a terminal you control pastes their paths at the prompt,
 quoted for the shell, instead of the browser opening them. A dashed outline
@@ -866,9 +874,9 @@ this installation (see [Known issues and caveats](#known-issues-and-caveats)).
 ## Plans
 
 **Plans** keeps ordered lists of plan items, usually the work for a release
-or a sprint. A plan item is a ticket's change in one repository: a ticket that
-changes several repositories has one item per repository, each with its own
-status. Each plan has its own address, `/plans/<id>`, so you can
+or a sprint. A plan item is a ticket's change in one repository, made in one
+checkout: a ticket that changes several repositories has one item per
+repository, each with its own checkout and status. Each plan has its own address, `/plans/<id>`, so you can
 bookmark or share it; `/plans/<id>/tickets` opens it on its **Tickets** tab.
 
 ### Configuring a plan
@@ -884,23 +892,34 @@ bookmark or share it; `/plans/<id>/tickets` opens it on its **Tickets** tab.
    matches that cycle name on every team. To change the cycles later, edit them
    above the queue and choose **Save**; an edit in progress isn't
    disturbed.
-3. **Choose its tickets and repositories.** Open the plan's **Tickets** tab and
-   choose a **Repository**. Search by ticket ID or keywords and choose
-   **Add** to add the ticket's change in that repository; choose another
-   repository and add the same ticket again for each repository it changes. A
-   ticket minions doesn't track yet is tracked when you add it, and one you
-   archived in minions shows **Unarchive and add**. **Linear only ·** *cycle*
-   limits the Linear search to the plan's cycles; clear it to carry over a ticket
-   from another cycle. Each item's repository can be changed in its row. A plan
-   holds at most 100 items.
-4. **Order them.** Use the arrows to set the order. **Add…** under an item
+3. **Choose its tickets.** Open the plan's **Tickets** tab, search by ticket ID
+   or keywords and choose **Add**. A ticket minions doesn't track yet is
+   tracked when you add it, and one you archived in minions shows **Unarchive
+   and add**. **Linear only ·** *cycle* limits the Linear search to the plan's
+   cycles; clear it to carry over a ticket from another cycle. A plan holds at
+   most 100 items.
+4. **Give each ticket its repository.** Choose it in the item's row. minions
+   fills it in when the ticket already has work in a repository, or when there's
+   only one. To add many tickets to the same repository, choose it under
+   **Repository for added tickets** first. If a ticket changes several
+   repositories, choose **Add another repository** next to it in the search
+   results. You can't save until every item has a repository.
+5. **Give each repository its checkout.** **Checkout**, next to the repository,
+   lists that repository's checkouts. It also lists folders that don't have Git
+   yet, under **No Git yet (any repository)**, because any repository can be
+   cloned into them. Leave it on **Choose later** if you don't know yet. A
+   checkout that's reserved for other work can still be planned. Planning a
+   checkout doesn't reserve it or clone anything; you do that from the
+   ticket's row. Once saved, an item whose work already has a reserved checkout
+   shows that one instead.
+6. **Order them.** Use the arrows to set the order. **Add…** under an item
    makes it wait for another item in the same plan, for example a ticket's web
    change waiting for its API change. An item can't be removed while another
    item waits for it, and prerequisites can't form a loop.
-5. **Save.** **Save tickets** keeps the changes; **Cancel** drops them. Your
-   changes stay in the editor while you switch tabs, until you save or cancel.
-   You can't switch plans while editing.
-6. **Mark it inactive when it's over.** **Mark inactive**, next to the plan
+7. **Keep your changes.** **Save** keeps them; **Cancel** drops them. They stay
+   in the editor while you switch tabs, until you save or cancel. You can't
+   switch plans while editing.
+8. **Mark it inactive when it's over.** **Mark inactive**, next to the plan
    menu, moves a finished or parked plan under **Inactive** at the end of the
    menu. It keeps its tickets and queue, and **Mark active** brings it back.
    Opening **Plans** without a plan in the address shows the newest active
@@ -913,13 +932,22 @@ bookmark or share it; `/plans/<id>/tickets` opens it on its **Tickets** tab.
   just this plan.
 - **Tickets in the plan's cycles that the plan leaves out** are counted above
   the queue, so nothing in a cycle goes unnoticed. Open that line to list them.
-- **Each row is one item**: the ticket, its repository, whether the item is
-  Ready, Waiting or Done and why, and the ticket's work item in that
+- **Each row is one item**: the ticket, its repository and checkout, whether
+  the item is Ready, Waiting or Done and why, and the ticket's work item in that
   repository, whether it's the ticket's own or linked from another ticket,
   with its status, branch and next step. Change the item's status right in the
-  row. An item without a work item yet is **Ready: Choose a checkout**. **Ready:
-  Next step available** links to the work item's row in **Workspace**, where
-  the **Recommended next step** column says what to do.
+  row.
+- **The checkout** is the one reserved for the work item, or else the planned
+  one, with a note such as *Planned, not reserved* or *Reserved for other
+  work*. Its name links to its row in **Checkouts**.
+- **What a Ready item needs next** is a link:
+  - **Choose a checkout** opens the plan's **Tickets** tab.
+  - **Reserve its checkout** opens the ticket's row in **Tickets**, where you
+    reserve one.
+  - **Next step available** opens the work item's row in **Workspace**, where
+    the **Recommended next step** column says what to do.
+- **Waiting: Checkout reserved for other work** means another ticket has the
+  planned checkout. Unreserve it there, or plan a different one.
 - **Ready is a suggestion.** The queue doesn't reserve a checkout, start an
   agent or deploy anything. A merged pull request doesn't count as shipped,
   and an item with prerequisites stays waiting, until minions can confirm
@@ -1289,7 +1317,7 @@ background. Saving one tab's intervals leaves the others as they were.
 
 ## Typical workflow
 
-1. Find a ticket in **Tickets → Find tickets to track** and choose **Track**.
+1. Find a ticket in **Tickets → Find tickets** and choose **Track**.
 2. On its row, choose **Choose a repository or checkout**. Then either:
    - **use a checkout you already have:** pick a free one and reserve it; or
    - **clone a repository:** pick the repository and a folder under one of your

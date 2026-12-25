@@ -505,10 +505,42 @@ export type PlanAttributesOnlySchema = {
 };
 
 
+// PlanQueueCheckout Schema
+export type PlanQueueCheckoutResourceSchema = {
+  __type: "Resource";
+  __primitiveFields: "id" | "path" | "repositoryId" | "title";
+  id: UUID;
+  path: string;
+  repositoryId: UUID | null;
+  title: string | null;
+};
+
+
+
+export type PlanQueueCheckoutAttributesOnlySchema = {
+  __type: "Resource";
+  __primitiveFields: "id" | "path" | "repositoryId" | "title";
+  id: UUID;
+  path: string;
+  repositoryId: UUID | null;
+  title: string | null;
+};
+
+
+export type PlanQueueCheckoutInputSchema = {
+  id: UUID;
+  path: string;
+  repositoryId?: UUID | null | undefined;
+  title?: string | null | undefined;
+};
+
+
 // PlanQueueRow Schema
 export type PlanQueueRowResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "dependsOn" | "id" | "identifier" | "reason" | "repository" | "repositoryId" | "state" | "ticketId" | "title" | "url";
+  __primitiveFields: "checkoutId" | "checkoutStatus" | "dependsOn" | "id" | "identifier" | "reason" | "repository" | "repositoryId" | "state" | "ticketId" | "title" | "url";
+  checkoutId: UUID | null;
+  checkoutStatus: "in_use" | "other_repository" | "planned" | "reserved" | "unavailable" | null;
   dependsOn: Array<UUID>;
   id: UUID;
   identifier: string | null;
@@ -519,6 +551,7 @@ export type PlanQueueRowResourceSchema = {
   ticketId: UUID;
   title: string | null;
   url: string | null;
+  checkout: { __type: "Relationship"; __resource: PlanQueueCheckoutResourceSchema | null; };
   workItem: { __type: "Relationship"; __resource: PlanQueueWorkItemResourceSchema | null; };
 };
 
@@ -526,7 +559,9 @@ export type PlanQueueRowResourceSchema = {
 
 export type PlanQueueRowAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "dependsOn" | "id" | "identifier" | "reason" | "repository" | "repositoryId" | "state" | "ticketId" | "title" | "url";
+  __primitiveFields: "checkoutId" | "checkoutStatus" | "dependsOn" | "id" | "identifier" | "reason" | "repository" | "repositoryId" | "state" | "ticketId" | "title" | "url";
+  checkoutId: UUID | null;
+  checkoutStatus: "in_use" | "other_repository" | "planned" | "reserved" | "unavailable" | null;
   dependsOn: Array<UUID>;
   id: UUID;
   identifier: string | null;
@@ -537,11 +572,15 @@ export type PlanQueueRowAttributesOnlySchema = {
   ticketId: UUID;
   title: string | null;
   url: string | null;
+  checkout: { __type: "Relationship"; __resource: PlanQueueCheckoutAttributesOnlySchema | null; };
   workItem: { __type: "Relationship"; __resource: PlanQueueWorkItemAttributesOnlySchema | null; };
 };
 
 
 export type PlanQueueRowInputSchema = {
+  checkout?: PlanQueueCheckoutInputSchema | null | undefined;
+  checkoutId?: UUID | null | undefined;
+  checkoutStatus?: "in_use" | "other_repository" | "planned" | "reserved" | "unavailable" | null | undefined;
   dependsOn?: Array<UUID> | undefined;
   id: UUID;
   identifier?: string | null | undefined;
@@ -625,7 +664,8 @@ export type PlanTicketSummaryInputSchema = {
 // PlanEntry Schema
 export type PlanEntryResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "dependsOn" | "id" | "repositoryId" | "ticketId";
+  __primitiveFields: "checkoutId" | "dependsOn" | "id" | "repositoryId" | "ticketId";
+  checkoutId: UUID | null;
   dependsOn: Array<UUID>;
   id: UUID;
   repositoryId: UUID;
@@ -636,7 +676,8 @@ export type PlanEntryResourceSchema = {
 
 export type PlanEntryAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "dependsOn" | "id" | "repositoryId" | "ticketId";
+  __primitiveFields: "checkoutId" | "dependsOn" | "id" | "repositoryId" | "ticketId";
+  checkoutId: UUID | null;
   dependsOn: Array<UUID>;
   id: UUID;
   repositoryId: UUID;
@@ -645,6 +686,7 @@ export type PlanEntryAttributesOnlySchema = {
 
 
 export type PlanEntryInputSchema = {
+  checkoutId?: UUID | null | undefined;
   dependsOn?: Array<UUID> | undefined;
   id: UUID;
   repositoryId: UUID;
@@ -2656,10 +2698,91 @@ export type PlanFilterInput = {
 
 
 };
+export type PlanQueueCheckoutFilterInput = {
+  and?: Array<PlanQueueCheckoutFilterInput>;
+  or?: Array<PlanQueueCheckoutFilterInput>;
+  not?: Array<PlanQueueCheckoutFilterInput>;
+
+  id?: {
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
+
+  path?: {
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  repositoryId?: {
+    isNil?: boolean;
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
+
+  title?: {
+    isNil?: boolean;
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+
+};
 export type PlanQueueRowFilterInput = {
   and?: Array<PlanQueueRowFilterInput>;
   or?: Array<PlanQueueRowFilterInput>;
   not?: Array<PlanQueueRowFilterInput>;
+
+  checkout?: {
+    isNil?: boolean;
+  };
+
+  checkoutId?: {
+    isNil?: boolean;
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
+
+  checkoutStatus?: {
+    isNil?: boolean;
+    eq?: "in_use" | "other_repository" | "planned" | "reserved" | "unavailable";
+    notEq?: "in_use" | "other_repository" | "planned" | "reserved" | "unavailable";
+    in?: Array<"in_use" | "other_repository" | "planned" | "reserved" | "unavailable">;
+    lessThan?: "in_use" | "other_repository" | "planned" | "reserved" | "unavailable";
+    greaterThan?: "in_use" | "other_repository" | "planned" | "reserved" | "unavailable";
+    lessThanOrEqual?: "in_use" | "other_repository" | "planned" | "reserved" | "unavailable";
+    greaterThanOrEqual?: "in_use" | "other_repository" | "planned" | "reserved" | "unavailable";
+  };
 
   dependsOn?: {
     eq?: Array<UUID>;
@@ -2926,6 +3049,17 @@ export type PlanEntryFilterInput = {
   and?: Array<PlanEntryFilterInput>;
   or?: Array<PlanEntryFilterInput>;
   not?: Array<PlanEntryFilterInput>;
+
+  checkoutId?: {
+    isNil?: boolean;
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
 
   dependsOn?: {
     eq?: Array<UUID>;
@@ -4370,7 +4504,10 @@ export type ModelFilterField = (typeof modelFilterFields)[number];
 export const planFilterFields = ["active", "cycles", "entries", "id", "insertedAt", "name", "updatedAt", "version"] as const;
 export type PlanFilterField = (typeof planFilterFields)[number];
 
-export const planQueueRowFilterFields = ["dependsOn", "id", "identifier", "reason", "repository", "repositoryId", "state", "ticketId", "title", "url", "workItem"] as const;
+export const planQueueCheckoutFilterFields = ["id", "path", "repositoryId", "title"] as const;
+export type PlanQueueCheckoutFilterField = (typeof planQueueCheckoutFilterFields)[number];
+
+export const planQueueRowFilterFields = ["checkout", "checkoutId", "checkoutStatus", "dependsOn", "id", "identifier", "reason", "repository", "repositoryId", "state", "ticketId", "title", "url", "workItem"] as const;
 export type PlanQueueRowFilterField = (typeof planQueueRowFilterFields)[number];
 
 export const planQueueWorkItemFilterFields = ["branch", "checkoutId", "id", "nextStep", "status", "testing"] as const;
@@ -4379,7 +4516,7 @@ export type PlanQueueWorkItemFilterField = (typeof planQueueWorkItemFilterFields
 export const planTicketSummaryFilterFields = ["id", "identifier", "title", "url"] as const;
 export type PlanTicketSummaryFilterField = (typeof planTicketSummaryFilterFields)[number];
 
-export const planEntryFilterFields = ["dependsOn", "id", "repositoryId", "ticketId"] as const;
+export const planEntryFilterFields = ["checkoutId", "dependsOn", "id", "repositoryId", "ticketId"] as const;
 export type PlanEntryFilterField = (typeof planEntryFilterFields)[number];
 
 export const prReportFilterFields = ["id", "insertedAt", "prHealthCheckedAt", "prHealthHeadSha", "reviewCheckActionable", "reviewCheckChecksPassed", "reviewCheckError", "reviewCheckFailedChecks", "reviewCheckHasMergeConflicts", "reviewCheckHeadSha", "reviewCheckLogin", "reviewCheckOutput", "reviewCheckReviewers", "reviewCheckStartedAt", "reviewCheckStatus", "reviewCheckText", "reviewCheckToken", "reviewCheckedAt", "updatedAt", "url"] as const;
@@ -4456,7 +4593,10 @@ export type ModelSortField = (typeof modelSortFields)[number];
 export const planSortFields = ["active", "cycles", "entries", "id", "insertedAt", "name", "updatedAt", "version"] as const;
 export type PlanSortField = (typeof planSortFields)[number];
 
-export const planQueueRowSortFields = ["dependsOn", "id", "identifier", "reason", "repository", "repositoryId", "state", "ticketId", "title", "url", "workItem"] as const;
+export const planQueueCheckoutSortFields = ["id", "path", "repositoryId", "title"] as const;
+export type PlanQueueCheckoutSortField = (typeof planQueueCheckoutSortFields)[number];
+
+export const planQueueRowSortFields = ["checkout", "checkoutId", "checkoutStatus", "dependsOn", "id", "identifier", "reason", "repository", "repositoryId", "state", "ticketId", "title", "url", "workItem"] as const;
 export type PlanQueueRowSortField = (typeof planQueueRowSortFields)[number];
 
 export const planQueueWorkItemSortFields = ["branch", "checkoutId", "id", "nextStep", "status", "testing"] as const;
@@ -4465,7 +4605,7 @@ export type PlanQueueWorkItemSortField = (typeof planQueueWorkItemSortFields)[nu
 export const planTicketSummarySortFields = ["id", "identifier", "title", "url"] as const;
 export type PlanTicketSummarySortField = (typeof planTicketSummarySortFields)[number];
 
-export const planEntrySortFields = ["dependsOn", "id", "repositoryId", "ticketId"] as const;
+export const planEntrySortFields = ["checkoutId", "dependsOn", "id", "repositoryId", "ticketId"] as const;
 export type PlanEntrySortField = (typeof planEntrySortFields)[number];
 
 export const prReportSortFields = ["id", "insertedAt", "prHealthCheckedAt", "prHealthHeadSha", "reviewCheckActionable", "reviewCheckChecksPassed", "reviewCheckError", "reviewCheckFailedChecks", "reviewCheckHasMergeConflicts", "reviewCheckHeadSha", "reviewCheckLogin", "reviewCheckOutput", "reviewCheckReviewers", "reviewCheckStartedAt", "reviewCheckStatus", "reviewCheckText", "reviewCheckToken", "reviewCheckedAt", "updatedAt", "url"] as const;

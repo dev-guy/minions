@@ -2,7 +2,14 @@ import React, { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Tree, type NodeRendererProps, type TreeApi } from "react-arborist";
 import { TicketLink } from "./ticket_link";
-import { rpc, headers, unwrap, type Dashboard, type Ticket } from "./api";
+import {
+  reservationTicket,
+  rpc,
+  headers,
+  unwrap,
+  type Dashboard,
+  type Ticket,
+} from "./api";
 
 type Folder = {
   id: string;
@@ -122,19 +129,8 @@ export function TicketWorkspace({
   const repositoryCheckouts = dashboard.checkouts
     .filter((c) => !c.removedAt)
     .sort((a, b) => a.path.localeCompare(b.path));
-  const reservationTicket = (checkoutId: string) => {
-    const reservation = dashboard.reservations.find(
-      (r) => r.checkoutId === checkoutId && !r.releasedAt,
-    );
-    if (!reservation) return null;
-    const item = dashboard.items.find((i) => i.id === reservation.workItemId);
-    return (
-      dashboard.tickets.find((t) => t.id === item?.ticketId)?.identifier ??
-      "another work item"
-    );
-  };
   const checkoutUnavailable = (c: Dashboard["checkouts"][number]) => {
-    const reservedBy = reservationTicket(c.id);
+    const reservedBy = reservationTicket(dashboard, c.id);
     if (reservedBy) return `Reserved by ${reservedBy}`;
     if (!c.available) return c.error || "Unavailable";
     return null;
@@ -162,7 +158,7 @@ export function TicketWorkspace({
   const pickingCloneParent = cloning || ticketCloning;
   const reservedPaths = new Set(
     dashboard.checkouts
-      .filter((item) => reservationTicket(item.id))
+      .filter((item) => reservationTicket(dashboard, item.id))
       .map((item) => item.path),
   );
   const gitPaths = dashboard.checkouts
@@ -528,7 +524,7 @@ export function TicketWorkspace({
               </legend>
               {listedCheckouts.map((c) => {
                 const unavailable = checkoutUnavailable(c);
-                const reservedBy = reservationTicket(c.id);
+                const reservedBy = reservationTicket(dashboard, c.id);
                 return (
                   <label
                     key={c.id}

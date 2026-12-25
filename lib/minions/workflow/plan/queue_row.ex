@@ -1,7 +1,7 @@
 defmodule Minions.Workflow.Plan.QueueRow do
   @moduledoc """
   One item of `Minions.Workflow.Plan.Queue`: a ticket's change in one
-  repository, its readiness, and the work item carrying it.
+  repository, its checkout and readiness, and the work item carrying it.
   """
 
   use Ash.Resource, data_layer: :embedded, extensions: [AshTypescript.Resource]
@@ -20,6 +20,18 @@ defmodule Minions.Workflow.Plan.QueueRow do
     attribute :repository_id, :uuid, public?: true, allow_nil?: false
     # Nil once the repository is gone.
     attribute :repository, :string, public?: true
+    # The checkout the plan names. `checkout` is the one to show: the work
+    # item's reserved checkout replaces the planned one.
+    attribute :checkout_id, :uuid, public?: true
+    attribute :checkout, Minions.Workflow.Plan.QueueCheckout, public?: true
+
+    # reserved: for this item's work item; the rest describe a planned one.
+    # in_use: reserved for other work. unavailable: removed or missing on disk.
+    # other_repository: it became a checkout of another repository.
+    attribute :checkout_status, :atom,
+      public?: true,
+      constraints: [one_of: [:reserved, :planned, :in_use, :unavailable, :other_repository]]
+
     attribute :depends_on, {:array, :uuid}, public?: true, allow_nil?: false, default: []
 
     attribute :state, :atom,
