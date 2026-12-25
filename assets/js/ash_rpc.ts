@@ -920,7 +920,7 @@ export type CreateSkillDefinitionInput = {
   skill?: string | undefined;
   template?: string | undefined;
   fields?: Array<SkillFieldInputSchema> | undefined;
-  requires?: Array<"pr" | "ticket"> | undefined;
+  requires?: Array<"git" | "pr" | "ticket"> | undefined;
   branchNot?: Array<string> | undefined;
   samplePrompts?: Array<string> | undefined;
   harnesses?: Array<string> | undefined;
@@ -1130,7 +1130,7 @@ export type UpdateSkillDefinitionInput = {
   skill?: string | undefined;
   template?: string | undefined;
   fields?: Array<SkillFieldInputSchema> | undefined;
-  requires?: Array<"pr" | "ticket"> | undefined;
+  requires?: Array<"git" | "pr" | "ticket"> | undefined;
   branchNot?: Array<string> | undefined;
   samplePrompts?: Array<string> | undefined;
   harnesses?: Array<string> | undefined;

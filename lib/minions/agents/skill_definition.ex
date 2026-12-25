@@ -97,7 +97,7 @@ defmodule Minions.Agents.SkillDefinition do
       public?: true,
       allow_nil?: false,
       default: [],
-      constraints: [items: [one_of: [:pr, :ticket]]]
+      constraints: [items: [one_of: [:git, :pr, :ticket]]]
 
     attribute :branch_not, {:array, :string},
       public?: true,

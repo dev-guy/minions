@@ -22,7 +22,7 @@ import { rpc, headers, unwrap, type Dashboard } from "./api";
 
 type CheckoutLabel = Pick<
   Dashboard["checkouts"][number],
-  "id" | "title" | "path" | "prUrl"
+  "id" | "title" | "path" | "prUrl" | "hasGit"
 > &
   Partial<
     Pick<Dashboard["checkouts"][number], "branch" | "repositoryId" | "kind">
@@ -201,22 +201,24 @@ export function AgentActions({
         </option>
         <option value="skill-settings">Skill settings…</option>
         <hr />
-        {sessionTypes({ harnesses: harnesses.data, skills: skills.data }).map(
-          (type) => (
-            <option
-              key={type.id}
-              value={type.id}
-              title={type.disabledReason}
-              disabled={
-                type.id === "shell"
-                  ? disabled
-                  : !!type.disabledReason || agentUnavailable
-              }
-            >
-              {type.label}
-            </option>
-          ),
-        )}
+        {sessionTypes({
+          harnesses: harnesses.data,
+          skills: skills.data,
+          hasGit: checkout.hasGit,
+        }).map((type) => (
+          <option
+            key={type.id}
+            value={type.id}
+            title={type.disabledReason}
+            disabled={
+              type.id === "shell"
+                ? disabled
+                : !!type.disabledReason || agentUnavailable
+            }
+          >
+            {type.label}
+          </option>
+        ))}
       </select>
     </>
   );

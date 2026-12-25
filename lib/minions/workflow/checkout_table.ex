@@ -12,7 +12,7 @@ defmodule Minions.Workflow.CheckoutTable do
   @pr_sorts ~w(number title checkout branch gitStatus status ticket repository approval checks conflicts)a
   @fields ~w(id path title comment kind branch dirty local_commits upstream_gone available pr_url pr_number pr_title
     pr_error pr_review_decision pr_approvals pr_approval_synced_at repository_id error
-    observed_at last_terminal_used_at removed_at)a
+    observed_at last_terminal_used_at removed_at has_git)a
 
   @report_fields ~w(id url pr_health_checked_at pr_health_head_sha review_check_has_merge_conflicts
     review_check_checks_passed review_check_failed_checks review_check_status review_check_started_at
@@ -96,7 +96,7 @@ defmodule Minions.Workflow.CheckoutTable do
   end
 
   defp read(actor) do
-    checkouts = Ash.read!(Checkout, actor: actor)
+    checkouts = Ash.read!(Checkout, actor: actor, load: [:has_git])
 
     reservations =
       Reservation

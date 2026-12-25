@@ -30,7 +30,7 @@ export type SkillDefinition = {
   skill: string;
   template: string;
   fields: SkillField[];
-  requires: ("pr" | "ticket")[];
+  requires: ("git" | "pr" | "ticket")[];
   branchNot: string[];
   samplePrompts: string[];
   // Harness keys it runs on; empty means every harness that runs skills.

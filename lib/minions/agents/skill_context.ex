@@ -10,6 +10,7 @@ defmodule Minions.Agents.SkillContext do
   import Minions.Workflow.Store
   alias Minions.Agents.{SkillSources, SkillTemplate}
   alias Minions.Workflow.{ReviewCheck, Repository, Ticket, Checkout, WorkItem}
+  alias Minions.Workflow.Checkout.HasGit
 
   @eager ~w(ticket.identifier ticket.url ticket.title pr.url pr.branch branch repository checkout.path)
   @release ~w(release.latest.tag release.latest.name release.latest.url)
@@ -191,6 +192,9 @@ defmodule Minions.Agents.SkillContext do
   end
 
   def check_requirements!(definition, context) do
+    if :git in definition.requires and not HasGit.git?(context["checkout.path"]),
+      do: fail("git_required", "#{definition.label} needs a folder with a Git repository.")
+
     if :pr in definition.requires do
       if is_nil(context["pr.url"]),
         do:
@@ -231,6 +235,7 @@ defmodule Minions.Agents.SkillContext do
       Enum.flat_map(definition.requires, fn
         :pr -> ["pr.url", "pr.branch", "branch"]
         :ticket -> ["ticket.identifier"]
+        :git -> []
       end)
 
     branch = if definition.branch_not == [], do: [], else: ["branch"]

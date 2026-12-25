@@ -54,6 +54,10 @@ defmodule Minions.Accounts.User do
       ]
     end
 
+    update :update_general_settings do
+      accept [:animate_logo]
+    end
+
     update :update_fullscreen do
       accept [:fullscreen_harnesses]
     end
@@ -106,7 +110,13 @@ defmodule Minions.Accounts.User do
       authorize_if actor_attribute_equals(:admin, true)
     end
 
-    policy action([:update_profile, :update_terminal_settings, :update_fullscreen, :update_fast]) do
+    policy action([
+             :update_profile,
+             :update_terminal_settings,
+             :update_general_settings,
+             :update_fullscreen,
+             :update_fast
+           ]) do
       authorize_if expr(id == ^actor(:id))
     end
 
@@ -126,6 +136,9 @@ defmodule Minions.Accounts.User do
     attribute :admin, :boolean, allow_nil?: false, default: false, public?: true
     attribute :first_name, :string, public?: true, constraints: [max_length: 80]
     attribute :last_name, :string, public?: true, constraints: [max_length: 80]
+
+    # Whether the sidebar's minion logo animates on its own.
+    attribute :animate_logo, :boolean, allow_nil?: false, default: true
 
     attribute :terminal_font_family, :string,
       allow_nil?: false,

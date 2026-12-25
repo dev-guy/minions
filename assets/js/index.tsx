@@ -7177,12 +7177,11 @@ function App() {
                         "checkout_scan_minutes",
                       ]}
                     >
-                      Applies to everyone using this application. Git state
-                      refreshes while Workspace or Checkouts is visible and
-                      pauses when the browser tab is in the background. Full
-                      scans of the directories you chose to scan run in the
-                      background while someone is signed in and use a new
-                      interval within a minute.
+                      Git state refreshes while Workspace or Checkouts is
+                      visible and pauses when the browser tab is in the
+                      background. Full scans of the directories you chose to
+                      scan run in the background while someone is signed in and
+                      use a new interval within a minute.
                     </RefreshIntervals>
                   </div>
                   <div
@@ -7218,11 +7217,10 @@ function App() {
                       title="Usage checks"
                       fields={["harness_usage_minutes"]}
                     >
-                      Applies to everyone using this application. Each check
-                      starts every enabled harness briefly to read its usage
-                      command, such as <code>/usage</code>, and shows the result
-                      in its Usage box below. Checks run while someone is signed
-                      in.
+                      Each check starts every enabled harness briefly to read
+                      its usage command, such as <code>/usage</code>, and shows
+                      the result in its Usage box below. Checks run while
+                      someone is signed in.
                     </RefreshIntervals>
                     <HarnessSettings />
                   </div>
@@ -7325,13 +7323,12 @@ function App() {
                             title="Refresh"
                             fields={["ticket_minutes"]}
                           >
-                            Applies to everyone using this application and to
-                            every enabled ticket system. Each tracked ticket
-                            refreshes its title, description, status, assignee
-                            and cycle where available until it is completed or
-                            canceled. Refreshes run in the background while
-                            someone is signed in and use a new interval within a
-                            minute.
+                            Applies to every enabled ticket system. Each tracked
+                            ticket refreshes its title, description, status,
+                            assignee and cycle where available until it is
+                            completed or canceled. Refreshes run in the
+                            background while someone is signed in and use a new
+                            interval within a minute.
                           </RefreshIntervals>
                         )}
                         {(() => {
@@ -7602,8 +7599,7 @@ function App() {
                               </small>
                             }
                           >
-                            Applies to everyone using this application. Pull
-                            request, review and merge checks run in the
+                            Pull request, review and merge checks run in the
                             background while someone is signed in and use a new
                             interval within a minute.
                           </RefreshIntervals>

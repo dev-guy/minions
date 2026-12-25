@@ -80,6 +80,12 @@ defmodule Minions.Workflow.Checkout do
   end
 
   calculations do
+    calculate :has_git, :boolean, Minions.Workflow.Checkout.HasGit,
+      public?: true,
+      allow_nil?: false,
+      filterable?: false,
+      sortable?: false
+
     calculate :checkout_sort_name,
               :string,
               expr(

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { skillKind, type ActionKind, type SkillDefinition } from "./skills";
+import { skillFitsFolder } from "./skill_git";
 import type { Harness } from "./harnesses";
 import { followLink, routePath } from "./routes";
 
@@ -30,16 +31,19 @@ export function isNewShellShortcut(event: KeyboardEvent): boolean {
 }
 
 // Shell, Harness, then each enabled skill in its Settings order. Harness is
-// greyed out when no enabled harness has its CLI installed.
+// greyed out when no enabled harness has its CLI installed. A folder without
+// Git leaves out the skills that need it.
 export function sessionTypes({
   harnesses = [],
   skills = [],
+  hasGit,
   disabledReason,
 }: {
   harnesses?: Harness[];
   skills?: SkillDefinition[];
+  hasGit: boolean;
   disabledReason?: string;
-} = {}): SessionType[] {
+}): SessionType[] {
   const enabled = harnesses.filter((harness) => harness.enabled);
   return [
     { id: "shell", label: `Shell (${newShellShortcut})` },
@@ -53,7 +57,7 @@ export function sessionTypes({
           : "Enable a harness in Settings → Harnesses",
     },
     ...skills
-      .filter((skill) => skill.enabled)
+      .filter((skill) => skill.enabled && skillFitsFolder(skill, hasGit))
       .map((skill) => ({
         id: skillKind(skill.key),
         label: skill.label,

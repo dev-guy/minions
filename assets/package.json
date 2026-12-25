@@ -34,7 +34,7 @@
     "format": "prettier --write js css",
     "format:check": "prettier --check js css",
     "test:queries": "node test/run_query_tests.mjs",
-    "test:js": "node --experimental-strip-types --test test/brand_mark_animation.test.mjs test/brand_mark_shuffle.test.mjs test/checkout_sort.test.mjs test/document_ticket_links.test.mjs test/fuzzy_match.test.mjs test/harnesses.test.mjs test/paging.test.mjs test/routes.test.mjs test/session_tab_close.test.mjs test/terminal_drop.test.mjs test/terminal_history.test.mjs test/terminal_keyboard.test.mjs test/terminal_mouse.test.mjs test/ticket_reference.test.mjs test/workflow_motion.test.mjs test/workspace_summary.test.mjs && npm run test:queries",
+    "test:js": "node --experimental-strip-types --test test/brand_mark_animation.test.mjs test/brand_mark_shuffle.test.mjs test/checkout_sort.test.mjs test/document_ticket_links.test.mjs test/fuzzy_match.test.mjs test/harnesses.test.mjs test/paging.test.mjs test/routes.test.mjs test/session_tab_close.test.mjs test/skill_git.test.mjs test/terminal_drop.test.mjs test/terminal_history.test.mjs test/terminal_keyboard.test.mjs test/terminal_mouse.test.mjs test/ticket_reference.test.mjs test/workflow_motion.test.mjs test/workspace_summary.test.mjs && npm run test:queries",
     "test:sessions": "node --experimental-strip-types --test test/session_tab_close.test.mjs",
     "test:harnesses": "node --experimental-strip-types --test test/harnesses.test.mjs",
     "test:routes": "node --experimental-strip-types --test test/routes.test.mjs test/paging.test.mjs"
