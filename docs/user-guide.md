@@ -955,10 +955,21 @@ address, `/plans/<id>`, so you can bookmark or share it; add `/tickets` or
    checkout doesn't reserve it or clone anything; you do that from the
    ticket's row. Once saved, an item whose work already has a reserved checkout
    shows that one instead.
-6. **Order them.** Use the arrows to set the order. **Add…** under an item
-   makes it wait for another item in the same plan, for example a ticket's web
-   change waiting for its API change. An item can't be removed while another
-   item waits for it, and prerequisites can't form a loop.
+6. **Order them and set prerequisites.** Use the arrows to set the order.
+   **Add…** under an item makes it wait for another item in the same plan, for
+   example a ticket's web change waiting for its API change. An item can't be
+   removed while another item waits for it, and prerequisites can't form a loop.
+   - **Choose what clears each prerequisite**: *branch ready* (same repository
+     only, for stacked work), *PR merged* (the default), *on beta*, *in
+     production* or *marked Done*. *Branch ready* means the pull request is open
+     or the work item is past **In development**. Setting the work item to
+     **Done** clears any of them.
+   - **Warnings** point out a ticket in the plan that Linear says blocks this
+     one, or that this ticket's title or description mentions. Choose **Add**,
+     or **Not a prerequisite** to dismiss it. Save the plan to get warnings for
+     tickets you just added. Linear's links arrive with the next ticket refresh.
+   - **Tick Checked** once you've looked for prerequisites. Until then, the
+     queue shows *Prerequisites not checked* instead of *No prerequisites*.
 7. **Keep your changes.** **Save** keeps them; **Cancel** drops them. They stay
    in the editor while you switch tabs, until you save or cancel. If you choose
    **← All plans** with unsaved changes, minions asks before dropping them.
@@ -987,16 +998,72 @@ address, `/plans/<id>`, so you can bookmark or share it; add `/tickets` or
     the **Recommended next step** column says what to do.
 - **Waiting: Checkout reserved for other work** means another ticket has the
   planned checkout. Unreserve it there, or plan a different one.
+- **Prerequisites** show what each one waits for, with a ✓ once it's cleared.
+  minions reads merges from GitHub but can't see deployments, so beta and
+  production clear only when you say so, in either of two ways:
+  - Set **Not deployed** next to the work item's status to **On beta** or **In
+    production**. This counts for every item and plan that waits for it.
+  - Choose **Mark cleared** on the prerequisite. This works for any
+    prerequisite, even one without a work item, and counts only there.
+    **Undo** takes it back. Changing what clears it asks again.
+- **Approved** holds what you've authorized for the ticket: implement, push,
+  request review or deploy to beta. Tick or clear each one; hover over it to see
+  who approved it and when. It applies to the ticket in every plan and
+  repository. It's a record for coordinators to follow: minions doesn't stop a
+  step that isn't ticked.
+- **Claimed by** shows the coordinator working on the item and when its claim
+  expires. **Release** takes the claim away.
+- **Test evidence** shows the latest test in each environment: its result,
+  commit, summary and links. It turns **Out of date** when the pull request's
+  head is no longer that commit. Without a pull request there's nothing to
+  compare with.
 - **Ready is a suggestion.** The queue doesn't reserve a checkout, start an
-  agent or deploy anything. A merged pull request doesn't count as shipped,
-  and an item with prerequisites stays waiting, until minions can confirm
-  production deployments.
-- **Done** means you set the item's work item to the **Done** workflow status.
-  Use it once the work has shipped.
+  agent or deploy anything. A merged pull request doesn't count as shipped.
+- **Done** means you set the item's work item to the **Done** workflow status,
+  or it's **Merged** and you set it to **In production**.
 - **To carry an item into another plan**, add the ticket there in the same
   repository. Its work item stays with the ticket, so nothing is copied.
 - **If someone else saves the same plan first**, your save is refused rather
   than overwriting theirs. Reload and make your changes again.
+
+### Letting a coordinator read a plan
+
+An agent that coordinates a plan can use a small JSON API instead of reading the
+screen. It works only from this machine.
+
+1. In **Settings → Agent access**, name a token and choose **Create token**.
+   Copy it then; minions doesn't show it again. It lasts 90 days, and
+   **Revoke** ends it sooner and releases what it claimed.
+2. Give it to the coordinator, for example as `MINIONS_TOKEN`. The plan's id is
+   in its address, `/plans/<id>`.
+
+```sh
+api=http://localhost:4107/api/plans
+auth="Authorization: Bearer $MINIONS_TOKEN"
+json="Content-Type: application/json"
+
+curl -H "$auth" $api          # active plans
+curl -H "$auth" $api/$PLAN    # one plan's queue, in order
+
+# Claim an item, or renew your claim. minutes is 1 to 240, 30 by default.
+curl -H "$auth" -H "$json" -d '{"holder":"Otter","minutes":30}' \
+  $api/$PLAN/items/$ITEM/claim
+curl -X DELETE -H "$auth" -H "$json" -d '{"holder":"Otter"}' \
+  $api/$PLAN/items/$ITEM/claim
+
+# Record a test. result is passed or failed; summary and links are optional.
+curl -H "$auth" -H "$json" $api/$PLAN/items/$ITEM/evidence -d '{
+  "commit": "3f2a9c1", "environment": "beta", "result": "passed",
+  "summary": "Signed in and saved a survey", "links": ["https://example.com/run/1"]}'
+```
+
+- **A claim covers the ticket's work in that repository**, in every plan. While
+  someone holds it, another claim is refused with status 409. Only the same
+  holder with the same token can renew or release it.
+- **Claims are cooperative.** They stop two coordinators that both claim, not
+  one that doesn't ask.
+- **The API can't approve a step, clear a prerequisite or say where something is
+  deployed.** A person does that in the queue.
 
 ## Idle sign-out
 

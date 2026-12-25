@@ -13,6 +13,8 @@ defmodule Minions.Workflow.Plan.QueueWorkItem do
     attribute :status, :string, public?: true, allow_nil?: false
     attribute :testing, :string, public?: true, allow_nil?: false
     attribute :next_step, :string, public?: true
+    # "beta" or "production", as last confirmed by someone.
+    attribute :deployed_to, :string, public?: true
     # The checkout reserved for this work item, if any.
     attribute :checkout_id, :uuid, public?: true
   end

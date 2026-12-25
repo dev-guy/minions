@@ -51,6 +51,7 @@ defmodule Minions.Workflow do
       rpc_action :configure_plan, :configure
       rpc_action :set_plan_cycles, :set_cycles
       rpc_action :set_plan_active, :set_active
+      rpc_action :clear_plan_prerequisite, :clear_prerequisite
     end
 
     resource Minions.Workflow.Repository do
@@ -195,6 +196,12 @@ defmodule Minions.Workflow do
       rpc_action :prepare_branch, :prepare_branch
       rpc_action :development_helper, :development_helper
       rpc_action :transition, :transition
+      rpc_action :confirm_deployment, :confirm_deployment
+      rpc_action :set_ticket_approval, :set_ticket_approval
+      rpc_action :release_claim, :release_claim
+      rpc_action :agent_tokens, :agent_tokens
+      rpc_action :create_agent_token, :create_agent_token
+      rpc_action :revoke_agent_token, :revoke_agent_token
       rpc_action :request_reviews, :request_reviews
       rpc_action :record_review, :record_review
       rpc_action :link_pull_request, :link_pull_request
@@ -238,6 +245,10 @@ defmodule Minions.Workflow do
     resource Minions.Workflow.Checkout
     resource Minions.Workflow.WorkItem
     resource Minions.Workflow.WorkItemTicket
+    resource Minions.Workflow.AgentToken
+    resource Minions.Workflow.Claim
+    resource Minions.Workflow.Evidence
+    resource Minions.Workflow.TicketApproval
 
     resource Minions.Workflow.Plan do
       define :list_plans, action: :list
@@ -246,6 +257,10 @@ defmodule Minions.Workflow do
       define :configure_plan, action: :configure, args: [:entries, :version]
       define :set_plan_cycles, action: :set_cycles, args: [:cycles]
       define :set_plan_active, action: :set_active, args: [:active]
+
+      define :clear_plan_prerequisite,
+        action: :clear_prerequisite,
+        args: [:item_id, :prerequisite_id, :cleared]
     end
 
     resource Minions.Workflow.Reservation

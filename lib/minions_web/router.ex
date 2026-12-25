@@ -33,6 +33,23 @@ defmodule MinionsWeb.Router do
     plug :set_actor, :user
   end
 
+  # No session: a request here carries an agent token and nothing else.
+  pipeline :agent_api do
+    plug MinionsWeb.LocalOnly
+    plug :accepts, ["json"]
+    plug MinionsWeb.AgentAuth
+  end
+
+  scope "/api", MinionsWeb do
+    pipe_through :agent_api
+
+    get "/plans", AgentPlanController, :index
+    get "/plans/:id", AgentPlanController, :show
+    post "/plans/:id/items/:item_id/claim", AgentPlanController, :claim
+    delete "/plans/:id/items/:item_id/claim", AgentPlanController, :release
+    post "/plans/:id/items/:item_id/evidence", AgentPlanController, :record_evidence
+  end
+
   scope "/", MinionsWeb do
     pipe_through :browser
 

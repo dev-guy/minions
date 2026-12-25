@@ -681,6 +681,62 @@ defmodule Minions.Workflow.Commands do
       end
     end
 
+    action :set_ticket_approval, :map do
+      argument :ticket_id, :uuid, allow_nil?: false
+
+      argument :step, :atom,
+        allow_nil?: false,
+        constraints: [one_of: [:implement, :push, :request_review, :deploy_beta]]
+
+      argument :granted, :boolean, allow_nil?: false
+
+      run fn input, context ->
+        Minions.Workflow.Actions.run(:set_ticket_approval, input.arguments, context.actor)
+      end
+    end
+
+    # Takes a coordinator's claim away, whoever holds it.
+    action :release_claim, :map do
+      argument :ticket_id, :uuid, allow_nil?: false
+      argument :repository_id, :uuid, allow_nil?: false
+
+      run fn input, context ->
+        Minions.Workflow.Actions.run(:release_claim, input.arguments, context.actor)
+      end
+    end
+
+    action :agent_tokens, :map do
+      run fn input, context ->
+        Minions.Workflow.Actions.run(:agent_tokens, input.arguments, context.actor)
+      end
+    end
+
+    action :create_agent_token, :map do
+      argument :name, :string, allow_nil?: false, constraints: [min_length: 1, max_length: 60]
+
+      run fn input, context ->
+        Minions.Workflow.Actions.run(:create_agent_token, input.arguments, context.actor)
+      end
+    end
+
+    action :revoke_agent_token, :map do
+      argument :id, :uuid, allow_nil?: false
+
+      run fn input, context ->
+        Minions.Workflow.Actions.run(:revoke_agent_token, input.arguments, context.actor)
+      end
+    end
+
+    # Records where a work item is deployed; without an environment, nowhere.
+    action :confirm_deployment, :map do
+      argument :work_item_id, :uuid, allow_nil?: false
+      argument :environment, :string
+
+      run fn input, context ->
+        Minions.Workflow.Actions.run(:confirm_deployment, input.arguments, context.actor)
+      end
+    end
+
     action :request_reviews, :map do
       argument :work_item_id, :uuid, allow_nil?: false
       argument :reviewers, {:array, :string}, allow_nil?: false

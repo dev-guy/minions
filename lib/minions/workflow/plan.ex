@@ -72,6 +72,18 @@ defmodule Minions.Workflow.Plan do
       accept [:active]
     end
 
+    # Separate from :configure so clearing from the queue doesn't refuse an open
+    # edit.
+    update :clear_prerequisite do
+      accept []
+      argument :item_id, :uuid, allow_nil?: false
+      argument :prerequisite_id, :uuid, allow_nil?: false
+      argument :cleared, :boolean, allow_nil?: false, default: true
+      require_atomic? false
+      change get_and_lock_for_update()
+      change {Minions.Workflow.Plan.SetClearance, []}
+    end
+
     update :configure do
       accept [:entries]
       argument :version, :integer, allow_nil?: false
@@ -112,6 +124,12 @@ defmodule Minions.Workflow.Plan do
       allow_nil?: false,
       default: [],
       constraints: [max_length: 100]
+
+    # Prerequisites cleared by hand.
+    attribute :clearances, {:array, Minions.Workflow.Plan.Clearance},
+      public?: true,
+      allow_nil?: false,
+      default: []
 
     attribute :active, :boolean, public?: true, allow_nil?: false, default: true
 

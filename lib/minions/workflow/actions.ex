@@ -6,6 +6,8 @@ defmodule Minions.Workflow.Actions do
   alias Minions.Workflow.TicketSystem
 
   alias Minions.Workflow.{
+    AgentTokens,
+    Coordination,
     Ticket,
     Repository,
     ScanRoot,
@@ -121,6 +123,21 @@ defmodule Minions.Workflow.Actions do
       })
     end)
   end
+
+  def run(:set_ticket_approval, args, actor),
+    do:
+      safely(fn -> Coordination.set_approval(actor, args.ticket_id, args.step, args.granted) end)
+
+  def run(:release_claim, args, _actor),
+    do: safely(fn -> Coordination.force_release(args.ticket_id, args.repository_id) end)
+
+  def run(:agent_tokens, _args, actor), do: safely(fn -> AgentTokens.list(actor) end)
+
+  def run(:create_agent_token, args, actor),
+    do: safely(fn -> AgentTokens.create(actor, args.name) end)
+
+  def run(:revoke_agent_token, args, actor),
+    do: safely(fn -> AgentTokens.revoke(actor, args.id) end)
 
   def run(:set_ticket_system_enabled, args, actor) do
     safely(fn ->
@@ -278,6 +295,7 @@ defmodule Minions.Workflow.Actions do
   def run(action, args, actor)
       when action in [
              :transition,
+             :confirm_deployment,
              :request_reviews,
              :record_review,
              :reserve_checkout,
@@ -807,6 +825,30 @@ defmodule Minions.Workflow.Actions do
       rationale: Map.get(args, :rationale),
       evidence: %{pr_state: pr && pr.state, head_sha: pr && pr.head_sha, testing: testing}
     })
+
+    %{}
+  end
+
+  defp execute(:confirm_deployment, args) do
+    item = get(WorkItem, args.work_item_id)
+    environment = Map.get(args, :environment)
+
+    if environment not in [nil, "beta", "production"],
+      do: fail("invalid_environment", "Choose beta or production.")
+
+    if environment != item.deployed_to do
+      pr = find(PullRequest, work_item_id: item.id)
+      update(item, %{deployed_to: environment})
+
+      event(item, "deployment_confirmed", %{
+        actor: Map.get(args, :actor_id, "local_user"),
+        evidence: %{
+          environment: environment,
+          previous: item.deployed_to,
+          head_sha: pr && pr.head_sha
+        }
+      })
+    end
 
     %{}
   end

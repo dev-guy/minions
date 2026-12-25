@@ -34,6 +34,10 @@ defmodule Minions.Workflow.WorkItem do
     attribute :github_login, :string, public?: true, allow_nil?: true
     attribute :qa_resume_status, :string, public?: true
     attribute :testing, :string, public?: true, allow_nil?: false, default: "not_run"
+
+    # The furthest environment someone confirmed it's deployed to: "beta",
+    # "production" or nil. Minions can't see deployments itself.
+    attribute :deployed_to, :string, public?: true, allow_nil?: true
     attribute :preparation, :string, public?: true, allow_nil?: true
     attribute :preparation_error, :string, public?: true, allow_nil?: true
     create_timestamp :inserted_at, public?: true

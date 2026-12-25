@@ -23,8 +23,18 @@ defmodule Minions.Workflow.PlanEntry do
     # it here reserves nothing.
     attribute :checkout_id, :uuid, public?: true
 
-    # Ids of other items in the same plan.
-    attribute :depends_on, {:array, :uuid},
+    # Other items in the same plan.
+    attribute :prerequisites, {:array, Minions.Workflow.PlanPrerequisite},
+      public?: true,
+      allow_nil?: false,
+      default: [],
+      constraints: [max_length: 100]
+
+    # Someone looked for prerequisites, so an empty list means there are none.
+    attribute :prerequisites_checked, :boolean, public?: true, allow_nil?: false, default: false
+
+    # Items suggested as prerequisites that someone said aren't.
+    attribute :dismissed, {:array, :uuid},
       public?: true,
       allow_nil?: false,
       default: [],

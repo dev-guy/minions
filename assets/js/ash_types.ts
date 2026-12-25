@@ -485,6 +485,7 @@ export type PlanResourceSchema = {
   name: string;
   updatedAt: UtcDateTimeUsec;
   version: number;
+  clearances: { __type: "Relationship"; __array: true; __resource: PlanClearanceResourceSchema; };
   entries: { __type: "Relationship"; __array: true; __resource: PlanEntryResourceSchema; };
   queue: { __type: "Relationship"; __array: true; __resource: PlanQueueRowResourceSchema | null; };
   tickets: { __type: "Relationship"; __array: true; __resource: PlanTicketSummaryResourceSchema | null; };
@@ -503,7 +504,62 @@ export type PlanAttributesOnlySchema = {
   name: string;
   updatedAt: UtcDateTimeUsec;
   version: number;
+  clearances: { __type: "Relationship"; __array: true; __resource: PlanClearanceAttributesOnlySchema; };
   entries: { __type: "Relationship"; __array: true; __resource: PlanEntryAttributesOnlySchema; };
+};
+
+
+// PlanClearance Schema
+export type PlanClearanceResourceSchema = {
+  __type: "Resource";
+  __primitiveFields: "clearsOn" | "itemId" | "prerequisiteId";
+  clearsOn: "beta" | "branch" | "done" | "merged" | "production";
+  itemId: UUID;
+  prerequisiteId: UUID;
+};
+
+
+
+export type PlanClearanceAttributesOnlySchema = {
+  __type: "Resource";
+  __primitiveFields: "clearsOn" | "itemId" | "prerequisiteId";
+  clearsOn: "beta" | "branch" | "done" | "merged" | "production";
+  itemId: UUID;
+  prerequisiteId: UUID;
+};
+
+
+export type PlanClearanceInputSchema = {
+  clearsOn: "beta" | "branch" | "done" | "merged" | "production";
+  itemId: UUID;
+  prerequisiteId: UUID;
+};
+
+
+// PlanQueueApproval Schema
+export type PlanQueueApprovalResourceSchema = {
+  __type: "Resource";
+  __primitiveFields: "grantedAt" | "grantedBy" | "step";
+  grantedAt: UtcDateTimeUsec;
+  grantedBy: string;
+  step: "deploy_beta" | "implement" | "push" | "request_review";
+};
+
+
+
+export type PlanQueueApprovalAttributesOnlySchema = {
+  __type: "Resource";
+  __primitiveFields: "grantedAt" | "grantedBy" | "step";
+  grantedAt: UtcDateTimeUsec;
+  grantedBy: string;
+  step: "deploy_beta" | "implement" | "push" | "request_review";
+};
+
+
+export type PlanQueueApprovalInputSchema = {
+  grantedAt: UtcDateTimeUsec;
+  grantedBy: string;
+  step: "deploy_beta" | "implement" | "push" | "request_review";
 };
 
 
@@ -537,15 +593,112 @@ export type PlanQueueCheckoutInputSchema = {
 };
 
 
+// PlanQueueClaim Schema
+export type PlanQueueClaimResourceSchema = {
+  __type: "Resource";
+  __primitiveFields: "expiresAt" | "holder";
+  expiresAt: UtcDateTimeUsec;
+  holder: string;
+};
+
+
+
+export type PlanQueueClaimAttributesOnlySchema = {
+  __type: "Resource";
+  __primitiveFields: "expiresAt" | "holder";
+  expiresAt: UtcDateTimeUsec;
+  holder: string;
+};
+
+
+export type PlanQueueClaimInputSchema = {
+  expiresAt: UtcDateTimeUsec;
+  holder: string;
+};
+
+
+// PlanQueueEvidence Schema
+export type PlanQueueEvidenceResourceSchema = {
+  __type: "Resource";
+  __primitiveFields: "commit" | "current" | "environment" | "links" | "recordedAt" | "recordedBy" | "result" | "summary";
+  commit: string;
+  current: boolean | null;
+  environment: string;
+  links: Array<string>;
+  recordedAt: UtcDateTimeUsec;
+  recordedBy: string;
+  result: "failed" | "passed";
+  summary: string | null;
+};
+
+
+
+export type PlanQueueEvidenceAttributesOnlySchema = {
+  __type: "Resource";
+  __primitiveFields: "commit" | "current" | "environment" | "links" | "recordedAt" | "recordedBy" | "result" | "summary";
+  commit: string;
+  current: boolean | null;
+  environment: string;
+  links: Array<string>;
+  recordedAt: UtcDateTimeUsec;
+  recordedBy: string;
+  result: "failed" | "passed";
+  summary: string | null;
+};
+
+
+export type PlanQueueEvidenceInputSchema = {
+  commit: string;
+  current?: boolean | null | undefined;
+  environment: string;
+  links?: Array<string> | undefined;
+  recordedAt: UtcDateTimeUsec;
+  recordedBy: string;
+  result: "failed" | "passed";
+  summary?: string | null | undefined;
+};
+
+
+// PlanQueuePrerequisite Schema
+export type PlanQueuePrerequisiteResourceSchema = {
+  __type: "Resource";
+  __primitiveFields: "cleared" | "clearsOn" | "itemId" | "met";
+  cleared: boolean;
+  clearsOn: "beta" | "branch" | "done" | "merged" | "production";
+  itemId: UUID;
+  met: boolean;
+};
+
+
+
+export type PlanQueuePrerequisiteAttributesOnlySchema = {
+  __type: "Resource";
+  __primitiveFields: "cleared" | "clearsOn" | "itemId" | "met";
+  cleared: boolean;
+  clearsOn: "beta" | "branch" | "done" | "merged" | "production";
+  itemId: UUID;
+  met: boolean;
+};
+
+
+export type PlanQueuePrerequisiteInputSchema = {
+  cleared: boolean;
+  clearsOn: "beta" | "branch" | "done" | "merged" | "production";
+  itemId: UUID;
+  met: boolean;
+};
+
+
 // PlanQueueRow Schema
 export type PlanQueueRowResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "checkoutId" | "checkoutStatus" | "dependsOn" | "id" | "identifier" | "reason" | "repository" | "repositoryId" | "state" | "ticketId" | "title" | "url";
+  __primitiveFields: "checkoutId" | "checkoutStatus" | "dismissed" | "id" | "identifier" | "prerequisitesChecked" | "reason" | "repository" | "repositoryId" | "state" | "ticketId" | "title" | "url";
   checkoutId: UUID | null;
   checkoutStatus: "in_use" | "other_repository" | "planned" | "reserved" | "unavailable" | null;
-  dependsOn: Array<UUID>;
+  dismissed: Array<UUID>;
   id: UUID;
   identifier: string | null;
+  prerequisitesChecked: boolean;
   reason: string;
   repository: string | null;
   repositoryId: UUID;
@@ -553,7 +706,12 @@ export type PlanQueueRowResourceSchema = {
   ticketId: UUID;
   title: string | null;
   url: string | null;
+  approvals: { __type: "Relationship"; __array: true; __resource: PlanQueueApprovalResourceSchema; };
   checkout: { __type: "Relationship"; __resource: PlanQueueCheckoutResourceSchema | null; };
+  claim: { __type: "Relationship"; __resource: PlanQueueClaimResourceSchema | null; };
+  evidence: { __type: "Relationship"; __array: true; __resource: PlanQueueEvidenceResourceSchema; };
+  prerequisites: { __type: "Relationship"; __array: true; __resource: PlanQueuePrerequisiteResourceSchema; };
+  suggestions: { __type: "Relationship"; __array: true; __resource: PlanQueueSuggestionResourceSchema; };
   workItem: { __type: "Relationship"; __resource: PlanQueueWorkItemResourceSchema | null; };
 };
 
@@ -561,12 +719,13 @@ export type PlanQueueRowResourceSchema = {
 
 export type PlanQueueRowAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "checkoutId" | "checkoutStatus" | "dependsOn" | "id" | "identifier" | "reason" | "repository" | "repositoryId" | "state" | "ticketId" | "title" | "url";
+  __primitiveFields: "checkoutId" | "checkoutStatus" | "dismissed" | "id" | "identifier" | "prerequisitesChecked" | "reason" | "repository" | "repositoryId" | "state" | "ticketId" | "title" | "url";
   checkoutId: UUID | null;
   checkoutStatus: "in_use" | "other_repository" | "planned" | "reserved" | "unavailable" | null;
-  dependsOn: Array<UUID>;
+  dismissed: Array<UUID>;
   id: UUID;
   identifier: string | null;
+  prerequisitesChecked: boolean;
   reason: string;
   repository: string | null;
   repositoryId: UUID;
@@ -574,22 +733,33 @@ export type PlanQueueRowAttributesOnlySchema = {
   ticketId: UUID;
   title: string | null;
   url: string | null;
+  approvals: { __type: "Relationship"; __array: true; __resource: PlanQueueApprovalAttributesOnlySchema; };
   checkout: { __type: "Relationship"; __resource: PlanQueueCheckoutAttributesOnlySchema | null; };
+  claim: { __type: "Relationship"; __resource: PlanQueueClaimAttributesOnlySchema | null; };
+  evidence: { __type: "Relationship"; __array: true; __resource: PlanQueueEvidenceAttributesOnlySchema; };
+  prerequisites: { __type: "Relationship"; __array: true; __resource: PlanQueuePrerequisiteAttributesOnlySchema; };
+  suggestions: { __type: "Relationship"; __array: true; __resource: PlanQueueSuggestionAttributesOnlySchema; };
   workItem: { __type: "Relationship"; __resource: PlanQueueWorkItemAttributesOnlySchema | null; };
 };
 
 
 export type PlanQueueRowInputSchema = {
+  approvals?: Array<PlanQueueApprovalInputSchema> | undefined;
   checkout?: PlanQueueCheckoutInputSchema | null | undefined;
   checkoutId?: UUID | null | undefined;
   checkoutStatus?: "in_use" | "other_repository" | "planned" | "reserved" | "unavailable" | null | undefined;
-  dependsOn?: Array<UUID> | undefined;
+  claim?: PlanQueueClaimInputSchema | null | undefined;
+  dismissed?: Array<UUID> | undefined;
+  evidence?: Array<PlanQueueEvidenceInputSchema> | undefined;
   id: UUID;
   identifier?: string | null | undefined;
+  prerequisites?: Array<PlanQueuePrerequisiteInputSchema> | undefined;
+  prerequisitesChecked?: boolean | undefined;
   reason: string;
   repository?: string | null | undefined;
   repositoryId: UUID;
   state: "done" | "ready" | "waiting";
+  suggestions?: Array<PlanQueueSuggestionInputSchema> | undefined;
   ticketId: UUID;
   title?: string | null | undefined;
   url?: string | null | undefined;
@@ -597,12 +767,37 @@ export type PlanQueueRowInputSchema = {
 };
 
 
+// PlanQueueSuggestion Schema
+export type PlanQueueSuggestionResourceSchema = {
+  __type: "Resource";
+  __primitiveFields: "itemId" | "source";
+  itemId: UUID;
+  source: "blocked_by" | "mentioned";
+};
+
+
+
+export type PlanQueueSuggestionAttributesOnlySchema = {
+  __type: "Resource";
+  __primitiveFields: "itemId" | "source";
+  itemId: UUID;
+  source: "blocked_by" | "mentioned";
+};
+
+
+export type PlanQueueSuggestionInputSchema = {
+  itemId: UUID;
+  source: "blocked_by" | "mentioned";
+};
+
+
 // PlanQueueWorkItem Schema
 export type PlanQueueWorkItemResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "branch" | "checkoutId" | "id" | "nextStep" | "status" | "testing";
+  __primitiveFields: "branch" | "checkoutId" | "deployedTo" | "id" | "nextStep" | "status" | "testing";
   branch: string | null;
   checkoutId: UUID | null;
+  deployedTo: string | null;
   id: UUID;
   nextStep: string | null;
   status: string;
@@ -613,9 +808,10 @@ export type PlanQueueWorkItemResourceSchema = {
 
 export type PlanQueueWorkItemAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "branch" | "checkoutId" | "id" | "nextStep" | "status" | "testing";
+  __primitiveFields: "branch" | "checkoutId" | "deployedTo" | "id" | "nextStep" | "status" | "testing";
   branch: string | null;
   checkoutId: UUID | null;
+  deployedTo: string | null;
   id: UUID;
   nextStep: string | null;
   status: string;
@@ -626,6 +822,7 @@ export type PlanQueueWorkItemAttributesOnlySchema = {
 export type PlanQueueWorkItemInputSchema = {
   branch?: string | null | undefined;
   checkoutId?: UUID | null | undefined;
+  deployedTo?: string | null | undefined;
   id: UUID;
   nextStep?: string | null | undefined;
   status: string;
@@ -666,33 +863,63 @@ export type PlanTicketSummaryInputSchema = {
 // PlanEntry Schema
 export type PlanEntryResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "checkoutId" | "dependsOn" | "id" | "repositoryId" | "ticketId";
+  __primitiveFields: "checkoutId" | "dismissed" | "id" | "prerequisitesChecked" | "repositoryId" | "ticketId";
   checkoutId: UUID | null;
-  dependsOn: Array<UUID>;
+  dismissed: Array<UUID>;
   id: UUID;
+  prerequisitesChecked: boolean;
   repositoryId: UUID;
   ticketId: UUID;
+  prerequisites: { __type: "Relationship"; __array: true; __resource: PlanPrerequisiteResourceSchema; };
 };
 
 
 
 export type PlanEntryAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "checkoutId" | "dependsOn" | "id" | "repositoryId" | "ticketId";
+  __primitiveFields: "checkoutId" | "dismissed" | "id" | "prerequisitesChecked" | "repositoryId" | "ticketId";
   checkoutId: UUID | null;
-  dependsOn: Array<UUID>;
+  dismissed: Array<UUID>;
   id: UUID;
+  prerequisitesChecked: boolean;
   repositoryId: UUID;
   ticketId: UUID;
+  prerequisites: { __type: "Relationship"; __array: true; __resource: PlanPrerequisiteAttributesOnlySchema; };
 };
 
 
 export type PlanEntryInputSchema = {
   checkoutId?: UUID | null | undefined;
-  dependsOn?: Array<UUID> | undefined;
+  dismissed?: Array<UUID> | undefined;
   id: UUID;
+  prerequisites?: Array<PlanPrerequisiteInputSchema> | undefined;
+  prerequisitesChecked?: boolean | undefined;
   repositoryId: UUID;
   ticketId: UUID;
+};
+
+
+// PlanPrerequisite Schema
+export type PlanPrerequisiteResourceSchema = {
+  __type: "Resource";
+  __primitiveFields: "clearsOn" | "itemId";
+  clearsOn: "beta" | "branch" | "done" | "merged" | "production";
+  itemId: UUID;
+};
+
+
+
+export type PlanPrerequisiteAttributesOnlySchema = {
+  __type: "Resource";
+  __primitiveFields: "clearsOn" | "itemId";
+  clearsOn: "beta" | "branch" | "done" | "merged" | "production";
+  itemId: UUID;
+};
+
+
+export type PlanPrerequisiteInputSchema = {
+  clearsOn?: "beta" | "branch" | "done" | "merged" | "production" | undefined;
+  itemId: UUID;
 };
 
 
@@ -963,9 +1190,10 @@ export type ScanRootAttributesOnlySchema = {
 // Ticket Schema
 export type TicketResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "archived" | "assignee" | "cycle" | "cycleUrl" | "description" | "externalId" | "id" | "identifier" | "insertedAt" | "linearCreatedAt" | "linearId" | "linearStateType" | "linearStatus" | "parentIdentifier" | "parentTitle" | "syncedAt" | "teamKey" | "ticketNumber" | "ticketSystemId" | "title" | "updatedAt" | "url";
+  __primitiveFields: "archived" | "assignee" | "blockedBy" | "cycle" | "cycleUrl" | "description" | "externalId" | "id" | "identifier" | "insertedAt" | "linearCreatedAt" | "linearId" | "linearStateType" | "linearStatus" | "parentIdentifier" | "parentTitle" | "syncedAt" | "teamKey" | "ticketNumber" | "ticketSystemId" | "title" | "updatedAt" | "url";
   archived: boolean;
   assignee: string | null;
+  blockedBy: Array<string> | null;
   cycle: string | null;
   cycleUrl: string | null;
   description: string | null;
@@ -993,9 +1221,10 @@ export type TicketResourceSchema = {
 
 export type TicketAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "archived" | "assignee" | "cycle" | "cycleUrl" | "description" | "externalId" | "id" | "identifier" | "insertedAt" | "linearCreatedAt" | "linearId" | "linearStateType" | "linearStatus" | "parentIdentifier" | "parentTitle" | "syncedAt" | "teamKey" | "ticketNumber" | "ticketSystemId" | "title" | "updatedAt" | "url";
+  __primitiveFields: "archived" | "assignee" | "blockedBy" | "cycle" | "cycleUrl" | "description" | "externalId" | "id" | "identifier" | "insertedAt" | "linearCreatedAt" | "linearId" | "linearStateType" | "linearStatus" | "parentIdentifier" | "parentTitle" | "syncedAt" | "teamKey" | "ticketNumber" | "ticketSystemId" | "title" | "updatedAt" | "url";
   archived: boolean;
   assignee: string | null;
+  blockedBy: Array<string> | null;
   cycle: string | null;
   cycleUrl: string | null;
   description: string | null;
@@ -1044,8 +1273,9 @@ export type TicketSystemAttributesOnlySchema = {
 // WorkItem Schema
 export type WorkItemResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "branch" | "githubLogin" | "id" | "insertedAt" | "owner" | "preparation" | "preparationError" | "priority" | "qaResumeStatus" | "repositoryId" | "status" | "testing" | "ticketId" | "updatedAt";
+  __primitiveFields: "branch" | "deployedTo" | "githubLogin" | "id" | "insertedAt" | "owner" | "preparation" | "preparationError" | "priority" | "qaResumeStatus" | "repositoryId" | "status" | "testing" | "ticketId" | "updatedAt";
   branch: string | null;
+  deployedTo: string | null;
   githubLogin: string | null;
   id: UUID;
   insertedAt: UtcDateTimeUsec;
@@ -1068,8 +1298,9 @@ export type WorkItemResourceSchema = {
 
 export type WorkItemAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "branch" | "githubLogin" | "id" | "insertedAt" | "owner" | "preparation" | "preparationError" | "priority" | "qaResumeStatus" | "repositoryId" | "status" | "testing" | "ticketId" | "updatedAt";
+  __primitiveFields: "branch" | "deployedTo" | "githubLogin" | "id" | "insertedAt" | "owner" | "preparation" | "preparationError" | "priority" | "qaResumeStatus" | "repositoryId" | "status" | "testing" | "ticketId" | "updatedAt";
   branch: string | null;
+  deployedTo: string | null;
   githubLogin: string | null;
   id: UUID;
   insertedAt: UtcDateTimeUsec;
@@ -2638,6 +2869,10 @@ export type PlanFilterInput = {
     in?: Array<boolean>;
   };
 
+  clearances?: {
+
+  };
+
   cycles?: {
     eq?: Array<string>;
     notEq?: Array<string>;
@@ -2704,6 +2939,83 @@ export type PlanFilterInput = {
 
 
 };
+export type PlanClearanceFilterInput = {
+  and?: Array<PlanClearanceFilterInput>;
+  or?: Array<PlanClearanceFilterInput>;
+  not?: Array<PlanClearanceFilterInput>;
+
+  clearsOn?: {
+    eq?: "beta" | "branch" | "done" | "merged" | "production";
+    notEq?: "beta" | "branch" | "done" | "merged" | "production";
+    in?: Array<"beta" | "branch" | "done" | "merged" | "production">;
+    lessThan?: "beta" | "branch" | "done" | "merged" | "production";
+    greaterThan?: "beta" | "branch" | "done" | "merged" | "production";
+    lessThanOrEqual?: "beta" | "branch" | "done" | "merged" | "production";
+    greaterThanOrEqual?: "beta" | "branch" | "done" | "merged" | "production";
+  };
+
+  itemId?: {
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
+
+  prerequisiteId?: {
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
+
+
+};
+export type PlanQueueApprovalFilterInput = {
+  and?: Array<PlanQueueApprovalFilterInput>;
+  or?: Array<PlanQueueApprovalFilterInput>;
+  not?: Array<PlanQueueApprovalFilterInput>;
+
+  grantedAt?: {
+    eq?: UtcDateTimeUsec;
+    notEq?: UtcDateTimeUsec;
+    in?: Array<UtcDateTimeUsec>;
+    lessThan?: UtcDateTimeUsec;
+    greaterThan?: UtcDateTimeUsec;
+    lessThanOrEqual?: UtcDateTimeUsec;
+    greaterThanOrEqual?: UtcDateTimeUsec;
+  };
+
+  grantedBy?: {
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  step?: {
+    eq?: "deploy_beta" | "implement" | "push" | "request_review";
+    notEq?: "deploy_beta" | "implement" | "push" | "request_review";
+    in?: Array<"deploy_beta" | "implement" | "push" | "request_review">;
+    lessThan?: "deploy_beta" | "implement" | "push" | "request_review";
+    greaterThan?: "deploy_beta" | "implement" | "push" | "request_review";
+    lessThanOrEqual?: "deploy_beta" | "implement" | "push" | "request_review";
+    greaterThanOrEqual?: "deploy_beta" | "implement" | "push" | "request_review";
+  };
+
+
+};
 export type PlanQueueCheckoutFilterInput = {
   and?: Array<PlanQueueCheckoutFilterInput>;
   or?: Array<PlanQueueCheckoutFilterInput>;
@@ -2759,10 +3071,177 @@ export type PlanQueueCheckoutFilterInput = {
 
 
 };
+export type PlanQueueClaimFilterInput = {
+  and?: Array<PlanQueueClaimFilterInput>;
+  or?: Array<PlanQueueClaimFilterInput>;
+  not?: Array<PlanQueueClaimFilterInput>;
+
+  expiresAt?: {
+    eq?: UtcDateTimeUsec;
+    notEq?: UtcDateTimeUsec;
+    in?: Array<UtcDateTimeUsec>;
+    lessThan?: UtcDateTimeUsec;
+    greaterThan?: UtcDateTimeUsec;
+    lessThanOrEqual?: UtcDateTimeUsec;
+    greaterThanOrEqual?: UtcDateTimeUsec;
+  };
+
+  holder?: {
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+
+};
+export type PlanQueueEvidenceFilterInput = {
+  and?: Array<PlanQueueEvidenceFilterInput>;
+  or?: Array<PlanQueueEvidenceFilterInput>;
+  not?: Array<PlanQueueEvidenceFilterInput>;
+
+  commit?: {
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  current?: {
+    isNil?: boolean;
+    eq?: boolean;
+    notEq?: boolean;
+    in?: Array<boolean>;
+  };
+
+  environment?: {
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  links?: {
+    eq?: Array<string>;
+    notEq?: Array<string>;
+    in?: Array<Array<string>>;
+    has?: string;
+  };
+
+  recordedAt?: {
+    eq?: UtcDateTimeUsec;
+    notEq?: UtcDateTimeUsec;
+    in?: Array<UtcDateTimeUsec>;
+    lessThan?: UtcDateTimeUsec;
+    greaterThan?: UtcDateTimeUsec;
+    lessThanOrEqual?: UtcDateTimeUsec;
+    greaterThanOrEqual?: UtcDateTimeUsec;
+  };
+
+  recordedBy?: {
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+  result?: {
+    eq?: "failed" | "passed";
+    notEq?: "failed" | "passed";
+    in?: Array<"failed" | "passed">;
+    lessThan?: "failed" | "passed";
+    greaterThan?: "failed" | "passed";
+    lessThanOrEqual?: "failed" | "passed";
+    greaterThanOrEqual?: "failed" | "passed";
+  };
+
+  summary?: {
+    isNil?: boolean;
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
+
+};
+export type PlanQueuePrerequisiteFilterInput = {
+  and?: Array<PlanQueuePrerequisiteFilterInput>;
+  or?: Array<PlanQueuePrerequisiteFilterInput>;
+  not?: Array<PlanQueuePrerequisiteFilterInput>;
+
+  cleared?: {
+    eq?: boolean;
+    notEq?: boolean;
+    in?: Array<boolean>;
+  };
+
+  clearsOn?: {
+    eq?: "beta" | "branch" | "done" | "merged" | "production";
+    notEq?: "beta" | "branch" | "done" | "merged" | "production";
+    in?: Array<"beta" | "branch" | "done" | "merged" | "production">;
+    lessThan?: "beta" | "branch" | "done" | "merged" | "production";
+    greaterThan?: "beta" | "branch" | "done" | "merged" | "production";
+    lessThanOrEqual?: "beta" | "branch" | "done" | "merged" | "production";
+    greaterThanOrEqual?: "beta" | "branch" | "done" | "merged" | "production";
+  };
+
+  itemId?: {
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
+
+  met?: {
+    eq?: boolean;
+    notEq?: boolean;
+    in?: Array<boolean>;
+  };
+
+
+};
 export type PlanQueueRowFilterInput = {
   and?: Array<PlanQueueRowFilterInput>;
   or?: Array<PlanQueueRowFilterInput>;
   not?: Array<PlanQueueRowFilterInput>;
+
+  approvals?: {
+
+  };
 
   checkout?: {
     isNil?: boolean;
@@ -2790,11 +3269,19 @@ export type PlanQueueRowFilterInput = {
     greaterThanOrEqual?: "in_use" | "other_repository" | "planned" | "reserved" | "unavailable";
   };
 
-  dependsOn?: {
+  claim?: {
+    isNil?: boolean;
+  };
+
+  dismissed?: {
     eq?: Array<UUID>;
     notEq?: Array<UUID>;
     in?: Array<Array<UUID>>;
     has?: UUID;
+  };
+
+  evidence?: {
+
   };
 
   id?: {
@@ -2819,6 +3306,16 @@ export type PlanQueueRowFilterInput = {
     contains?: string;
     stringEndsWith?: string;
     stringStartsWith?: string;
+  };
+
+  prerequisites?: {
+
+  };
+
+  prerequisitesChecked?: {
+    eq?: boolean;
+    notEq?: boolean;
+    in?: Array<boolean>;
   };
 
   reason?: {
@@ -2868,6 +3365,10 @@ export type PlanQueueRowFilterInput = {
     greaterThanOrEqual?: "done" | "ready" | "waiting";
   };
 
+  suggestions?: {
+
+  };
+
   ticketId?: {
     eq?: UUID;
     notEq?: UUID;
@@ -2912,6 +3413,33 @@ export type PlanQueueRowFilterInput = {
 
 
 };
+export type PlanQueueSuggestionFilterInput = {
+  and?: Array<PlanQueueSuggestionFilterInput>;
+  or?: Array<PlanQueueSuggestionFilterInput>;
+  not?: Array<PlanQueueSuggestionFilterInput>;
+
+  itemId?: {
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
+
+  source?: {
+    eq?: "blocked_by" | "mentioned";
+    notEq?: "blocked_by" | "mentioned";
+    in?: Array<"blocked_by" | "mentioned">;
+    lessThan?: "blocked_by" | "mentioned";
+    greaterThan?: "blocked_by" | "mentioned";
+    lessThanOrEqual?: "blocked_by" | "mentioned";
+    greaterThanOrEqual?: "blocked_by" | "mentioned";
+  };
+
+
+};
 export type PlanQueueWorkItemFilterInput = {
   and?: Array<PlanQueueWorkItemFilterInput>;
   or?: Array<PlanQueueWorkItemFilterInput>;
@@ -2940,6 +3468,20 @@ export type PlanQueueWorkItemFilterInput = {
     greaterThan?: UUID;
     lessThanOrEqual?: UUID;
     greaterThanOrEqual?: UUID;
+  };
+
+  deployedTo?: {
+    isNil?: boolean;
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
   };
 
   id?: {
@@ -3067,7 +3609,7 @@ export type PlanEntryFilterInput = {
     greaterThanOrEqual?: UUID;
   };
 
-  dependsOn?: {
+  dismissed?: {
     eq?: Array<UUID>;
     notEq?: Array<UUID>;
     in?: Array<Array<UUID>>;
@@ -3084,6 +3626,16 @@ export type PlanEntryFilterInput = {
     greaterThanOrEqual?: UUID;
   };
 
+  prerequisites?: {
+
+  };
+
+  prerequisitesChecked?: {
+    eq?: boolean;
+    notEq?: boolean;
+    in?: Array<boolean>;
+  };
+
   repositoryId?: {
     eq?: UUID;
     notEq?: UUID;
@@ -3095,6 +3647,33 @@ export type PlanEntryFilterInput = {
   };
 
   ticketId?: {
+    eq?: UUID;
+    notEq?: UUID;
+    in?: Array<UUID>;
+    lessThan?: UUID;
+    greaterThan?: UUID;
+    lessThanOrEqual?: UUID;
+    greaterThanOrEqual?: UUID;
+  };
+
+
+};
+export type PlanPrerequisiteFilterInput = {
+  and?: Array<PlanPrerequisiteFilterInput>;
+  or?: Array<PlanPrerequisiteFilterInput>;
+  not?: Array<PlanPrerequisiteFilterInput>;
+
+  clearsOn?: {
+    eq?: "beta" | "branch" | "done" | "merged" | "production";
+    notEq?: "beta" | "branch" | "done" | "merged" | "production";
+    in?: Array<"beta" | "branch" | "done" | "merged" | "production">;
+    lessThan?: "beta" | "branch" | "done" | "merged" | "production";
+    greaterThan?: "beta" | "branch" | "done" | "merged" | "production";
+    lessThanOrEqual?: "beta" | "branch" | "done" | "merged" | "production";
+    greaterThanOrEqual?: "beta" | "branch" | "done" | "merged" | "production";
+  };
+
+  itemId?: {
     eq?: UUID;
     notEq?: UUID;
     in?: Array<UUID>;
@@ -4001,6 +4580,14 @@ export type TicketFilterInput = {
     stringStartsWith?: string;
   };
 
+  blockedBy?: {
+    isNil?: boolean;
+    eq?: Array<string>;
+    notEq?: Array<string>;
+    in?: Array<Array<string>>;
+    has?: string;
+  };
+
   cycle?: {
     isNil?: boolean;
     eq?: string;
@@ -4326,6 +4913,20 @@ export type WorkItemFilterInput = {
     stringStartsWith?: string;
   };
 
+  deployedTo?: {
+    isNil?: boolean;
+    eq?: string;
+    notEq?: string;
+    in?: Array<string>;
+    lessThan?: string;
+    greaterThan?: string;
+    lessThanOrEqual?: string;
+    greaterThanOrEqual?: string;
+    contains?: string;
+    stringEndsWith?: string;
+    stringStartsWith?: string;
+  };
+
   githubLogin?: {
     isNil?: boolean;
     eq?: string;
@@ -4527,23 +5128,44 @@ export type IntegrationFilterField = (typeof integrationFilterFields)[number];
 export const modelFilterFields = ["harnessId", "id", "name", "position", "harness"] as const;
 export type ModelFilterField = (typeof modelFilterFields)[number];
 
-export const planFilterFields = ["active", "cycles", "entries", "id", "insertedAt", "name", "updatedAt", "version"] as const;
+export const planFilterFields = ["active", "clearances", "cycles", "entries", "id", "insertedAt", "name", "updatedAt", "version"] as const;
 export type PlanFilterField = (typeof planFilterFields)[number];
+
+export const planClearanceFilterFields = ["clearsOn", "itemId", "prerequisiteId"] as const;
+export type PlanClearanceFilterField = (typeof planClearanceFilterFields)[number];
+
+export const planQueueApprovalFilterFields = ["grantedAt", "grantedBy", "step"] as const;
+export type PlanQueueApprovalFilterField = (typeof planQueueApprovalFilterFields)[number];
 
 export const planQueueCheckoutFilterFields = ["id", "path", "repositoryId", "title"] as const;
 export type PlanQueueCheckoutFilterField = (typeof planQueueCheckoutFilterFields)[number];
 
-export const planQueueRowFilterFields = ["checkout", "checkoutId", "checkoutStatus", "dependsOn", "id", "identifier", "reason", "repository", "repositoryId", "state", "ticketId", "title", "url", "workItem"] as const;
+export const planQueueClaimFilterFields = ["expiresAt", "holder"] as const;
+export type PlanQueueClaimFilterField = (typeof planQueueClaimFilterFields)[number];
+
+export const planQueueEvidenceFilterFields = ["commit", "current", "environment", "links", "recordedAt", "recordedBy", "result", "summary"] as const;
+export type PlanQueueEvidenceFilterField = (typeof planQueueEvidenceFilterFields)[number];
+
+export const planQueuePrerequisiteFilterFields = ["cleared", "clearsOn", "itemId", "met"] as const;
+export type PlanQueuePrerequisiteFilterField = (typeof planQueuePrerequisiteFilterFields)[number];
+
+export const planQueueRowFilterFields = ["approvals", "checkout", "checkoutId", "checkoutStatus", "claim", "dismissed", "evidence", "id", "identifier", "prerequisites", "prerequisitesChecked", "reason", "repository", "repositoryId", "state", "suggestions", "ticketId", "title", "url", "workItem"] as const;
 export type PlanQueueRowFilterField = (typeof planQueueRowFilterFields)[number];
 
-export const planQueueWorkItemFilterFields = ["branch", "checkoutId", "id", "nextStep", "status", "testing"] as const;
+export const planQueueSuggestionFilterFields = ["itemId", "source"] as const;
+export type PlanQueueSuggestionFilterField = (typeof planQueueSuggestionFilterFields)[number];
+
+export const planQueueWorkItemFilterFields = ["branch", "checkoutId", "deployedTo", "id", "nextStep", "status", "testing"] as const;
 export type PlanQueueWorkItemFilterField = (typeof planQueueWorkItemFilterFields)[number];
 
 export const planTicketSummaryFilterFields = ["id", "identifier", "title", "url"] as const;
 export type PlanTicketSummaryFilterField = (typeof planTicketSummaryFilterFields)[number];
 
-export const planEntryFilterFields = ["checkoutId", "dependsOn", "id", "repositoryId", "ticketId"] as const;
+export const planEntryFilterFields = ["checkoutId", "dismissed", "id", "prerequisites", "prerequisitesChecked", "repositoryId", "ticketId"] as const;
 export type PlanEntryFilterField = (typeof planEntryFilterFields)[number];
+
+export const planPrerequisiteFilterFields = ["clearsOn", "itemId"] as const;
+export type PlanPrerequisiteFilterField = (typeof planPrerequisiteFilterFields)[number];
 
 export const prReportFilterFields = ["id", "insertedAt", "prHealthCheckedAt", "prHealthHeadSha", "reviewCheckActionable", "reviewCheckChecksPassed", "reviewCheckError", "reviewCheckFailedChecks", "reviewCheckHasMergeConflicts", "reviewCheckHeadSha", "reviewCheckLogin", "reviewCheckOutput", "reviewCheckReviewers", "reviewCheckStartedAt", "reviewCheckStatus", "reviewCheckText", "reviewCheckToken", "reviewCheckedAt", "updatedAt", "url"] as const;
 export type PrReportFilterField = (typeof prReportFilterFields)[number];
@@ -4569,13 +5191,13 @@ export type ReviewCycleFilterField = (typeof reviewCycleFilterFields)[number];
 export const scanRootFilterFields = ["enabled", "error", "id", "insertedAt", "path", "scan", "scannedAt", "updatedAt"] as const;
 export type ScanRootFilterField = (typeof scanRootFilterFields)[number];
 
-export const ticketFilterFields = ["archived", "assignee", "cycle", "cycleUrl", "description", "externalId", "id", "identifier", "insertedAt", "linearCreatedAt", "linearId", "linearStateType", "linearStatus", "parentIdentifier", "parentTitle", "syncedAt", "teamKey", "ticketNumber", "ticketSystemId", "title", "updatedAt", "url", "ticketSystem"] as const;
+export const ticketFilterFields = ["archived", "assignee", "blockedBy", "cycle", "cycleUrl", "description", "externalId", "id", "identifier", "insertedAt", "linearCreatedAt", "linearId", "linearStateType", "linearStatus", "parentIdentifier", "parentTitle", "syncedAt", "teamKey", "ticketNumber", "ticketSystemId", "title", "updatedAt", "url", "ticketSystem"] as const;
 export type TicketFilterField = (typeof ticketFilterFields)[number];
 
 export const ticketSystemFilterFields = ["enabled", "id", "provider", "scope"] as const;
 export type TicketSystemFilterField = (typeof ticketSystemFilterFields)[number];
 
-export const workItemFilterFields = ["branch", "githubLogin", "id", "insertedAt", "owner", "preparation", "preparationError", "priority", "qaResumeStatus", "repositoryId", "status", "testing", "ticketId", "updatedAt", "additionalTickets", "repository", "ticket"] as const;
+export const workItemFilterFields = ["branch", "deployedTo", "githubLogin", "id", "insertedAt", "owner", "preparation", "preparationError", "priority", "qaResumeStatus", "repositoryId", "status", "testing", "ticketId", "updatedAt", "additionalTickets", "repository", "ticket"] as const;
 export type WorkItemFilterField = (typeof workItemFilterFields)[number];
 
 
@@ -4616,23 +5238,44 @@ export type IntegrationSortField = (typeof integrationSortFields)[number];
 export const modelSortFields = ["harnessId", "id", "name", "position"] as const;
 export type ModelSortField = (typeof modelSortFields)[number];
 
-export const planSortFields = ["active", "cycles", "entries", "id", "insertedAt", "name", "updatedAt", "version"] as const;
+export const planSortFields = ["active", "clearances", "cycles", "entries", "id", "insertedAt", "name", "updatedAt", "version"] as const;
 export type PlanSortField = (typeof planSortFields)[number];
+
+export const planClearanceSortFields = ["clearsOn", "itemId", "prerequisiteId"] as const;
+export type PlanClearanceSortField = (typeof planClearanceSortFields)[number];
+
+export const planQueueApprovalSortFields = ["grantedAt", "grantedBy", "step"] as const;
+export type PlanQueueApprovalSortField = (typeof planQueueApprovalSortFields)[number];
 
 export const planQueueCheckoutSortFields = ["id", "path", "repositoryId", "title"] as const;
 export type PlanQueueCheckoutSortField = (typeof planQueueCheckoutSortFields)[number];
 
-export const planQueueRowSortFields = ["checkout", "checkoutId", "checkoutStatus", "dependsOn", "id", "identifier", "reason", "repository", "repositoryId", "state", "ticketId", "title", "url", "workItem"] as const;
+export const planQueueClaimSortFields = ["expiresAt", "holder"] as const;
+export type PlanQueueClaimSortField = (typeof planQueueClaimSortFields)[number];
+
+export const planQueueEvidenceSortFields = ["commit", "current", "environment", "links", "recordedAt", "recordedBy", "result", "summary"] as const;
+export type PlanQueueEvidenceSortField = (typeof planQueueEvidenceSortFields)[number];
+
+export const planQueuePrerequisiteSortFields = ["cleared", "clearsOn", "itemId", "met"] as const;
+export type PlanQueuePrerequisiteSortField = (typeof planQueuePrerequisiteSortFields)[number];
+
+export const planQueueRowSortFields = ["approvals", "checkout", "checkoutId", "checkoutStatus", "claim", "dismissed", "evidence", "id", "identifier", "prerequisites", "prerequisitesChecked", "reason", "repository", "repositoryId", "state", "suggestions", "ticketId", "title", "url", "workItem"] as const;
 export type PlanQueueRowSortField = (typeof planQueueRowSortFields)[number];
 
-export const planQueueWorkItemSortFields = ["branch", "checkoutId", "id", "nextStep", "status", "testing"] as const;
+export const planQueueSuggestionSortFields = ["itemId", "source"] as const;
+export type PlanQueueSuggestionSortField = (typeof planQueueSuggestionSortFields)[number];
+
+export const planQueueWorkItemSortFields = ["branch", "checkoutId", "deployedTo", "id", "nextStep", "status", "testing"] as const;
 export type PlanQueueWorkItemSortField = (typeof planQueueWorkItemSortFields)[number];
 
 export const planTicketSummarySortFields = ["id", "identifier", "title", "url"] as const;
 export type PlanTicketSummarySortField = (typeof planTicketSummarySortFields)[number];
 
-export const planEntrySortFields = ["checkoutId", "dependsOn", "id", "repositoryId", "ticketId"] as const;
+export const planEntrySortFields = ["checkoutId", "dismissed", "id", "prerequisites", "prerequisitesChecked", "repositoryId", "ticketId"] as const;
 export type PlanEntrySortField = (typeof planEntrySortFields)[number];
+
+export const planPrerequisiteSortFields = ["clearsOn", "itemId"] as const;
+export type PlanPrerequisiteSortField = (typeof planPrerequisiteSortFields)[number];
 
 export const prReportSortFields = ["id", "insertedAt", "prHealthCheckedAt", "prHealthHeadSha", "reviewCheckActionable", "reviewCheckChecksPassed", "reviewCheckError", "reviewCheckFailedChecks", "reviewCheckHasMergeConflicts", "reviewCheckHeadSha", "reviewCheckLogin", "reviewCheckOutput", "reviewCheckReviewers", "reviewCheckStartedAt", "reviewCheckStatus", "reviewCheckText", "reviewCheckToken", "reviewCheckedAt", "updatedAt", "url"] as const;
 export type PrReportSortField = (typeof prReportSortFields)[number];
@@ -4658,13 +5301,13 @@ export type ReviewCycleSortField = (typeof reviewCycleSortFields)[number];
 export const scanRootSortFields = ["enabled", "error", "id", "insertedAt", "path", "scan", "scannedAt", "updatedAt"] as const;
 export type ScanRootSortField = (typeof scanRootSortFields)[number];
 
-export const ticketSortFields = ["archived", "assignee", "cycle", "cycleUrl", "description", "externalId", "id", "identifier", "insertedAt", "linearCreatedAt", "linearId", "linearStateType", "linearStatus", "parentIdentifier", "parentTitle", "syncedAt", "teamKey", "ticketNumber", "ticketSystemId", "title", "updatedAt", "url"] as const;
+export const ticketSortFields = ["archived", "assignee", "blockedBy", "cycle", "cycleUrl", "description", "externalId", "id", "identifier", "insertedAt", "linearCreatedAt", "linearId", "linearStateType", "linearStatus", "parentIdentifier", "parentTitle", "syncedAt", "teamKey", "ticketNumber", "ticketSystemId", "title", "updatedAt", "url"] as const;
 export type TicketSortField = (typeof ticketSortFields)[number];
 
 export const ticketSystemSortFields = ["enabled", "id", "provider", "scope"] as const;
 export type TicketSystemSortField = (typeof ticketSystemSortFields)[number];
 
-export const workItemSortFields = ["branch", "githubLogin", "id", "insertedAt", "owner", "preparation", "preparationError", "priority", "qaResumeStatus", "repositoryId", "status", "testing", "ticketId", "updatedAt"] as const;
+export const workItemSortFields = ["branch", "deployedTo", "githubLogin", "id", "insertedAt", "owner", "preparation", "preparationError", "priority", "qaResumeStatus", "repositoryId", "status", "testing", "ticketId", "updatedAt"] as const;
 export type WorkItemSortField = (typeof workItemSortFields)[number];
 
 
