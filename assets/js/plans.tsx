@@ -6,7 +6,8 @@ import {
 } from "./workflow_motion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { headers, rpc, unwrap } from "./api";
+import { headers, reservationTicket, rpc, unwrap, type Dashboard } from "./api";
+import { CheckoutPath, checkoutName, checkoutRowLink } from "./checkout_path";
 import {
   TicketPicker,
   PickerTicketLink,
@@ -24,12 +25,26 @@ type Ticket = {
   url: string | null;
 };
 type Repository = { id: string; name: string };
-// One plan item: a ticket's change in one repository.
+type CheckoutStatus =
+  "reserved" | "planned" | "in_use" | "unavailable" | "other_repository";
+// One plan item: a ticket's change in one repository, made in one checkout.
 type Entry = {
   id: string;
   ticketId: string;
-  repositoryId: string;
+  // Null while a new item's repository is still to be chosen.
+  repositoryId: string | null;
   repository: string | null;
+  // The planned checkout. `checkout` is the one to show: the work item's
+  // reserved checkout replaces the planned one.
+  checkoutId: string | null;
+  checkout: {
+    id: string;
+    path: string;
+    title: string | null;
+    // Null for a folder without Git, which any repository can use.
+    repositoryId: string | null;
+  } | null;
+  checkoutStatus: CheckoutStatus | null;
   // Ids of other items in the plan.
   dependsOn: string[];
   identifier: string | null;
@@ -46,6 +61,8 @@ const REASONS: Record<string, string> = {
   ticket_archived: "Ticket archived",
   dependency_unverified: "Waiting for prerequisite production confirmation",
   choose_checkout: "Choose a checkout",
+  reserve_checkout: "Reserve its checkout",
+  checkout_in_use: "Checkout reserved for other work",
   production_unverified: "Merged; production deployment not confirmed",
   work_item_ready: "Next step available",
   human_approval: "Waiting for human approval",
@@ -57,7 +74,7 @@ const REASONS: Record<string, string> = {
 };
 const readable = (value: string) => value.replaceAll("_", " ");
 const itemLabel = (entry: Entry) =>
-  `${entry.identifier ?? "Untracked ticket"} · ${entry.repository ?? "Removed repository"}`;
+  `${entry.identifier ?? "Untracked ticket"} · ${entry.repository ?? (entry.repositoryId ? "Removed repository" : "No repository yet")}`;
 const label = (entries: Entry[], id: string) => {
   const entry = entries.find((other) => other.id === id);
   return entry ? itemLabel(entry) : "Removed item";
@@ -106,12 +123,15 @@ function usePlan(id: string) {
                 "ticketId",
                 "repositoryId",
                 "repository",
+                "checkoutId",
+                "checkoutStatus",
                 "dependsOn",
                 "state",
                 "reason",
                 "identifier",
                 "title",
                 "url",
+                { checkout: ["id", "path", "title", "repositoryId"] },
                 {
                   workItem: [
                     "id",
@@ -276,30 +296,55 @@ function TicketJump({ url }: { url: string | null }) {
   ) : null;
 }
 
-// "Next step available" opens the work item's row in the Workspace table.
-function PlanState({
-  row,
-}: {
-  row: {
-    state: string;
-    reason: string;
-    workItem: { nextStep: string | null; checkoutId: string | null } | null;
-  };
-}) {
+type StateRow = {
+  state: string;
+  reason: string;
+  identifier: string | null;
+  workItem: { nextStep: string | null; checkoutId: string | null } | null;
+};
+
+// Where to do what a ready item needs next.
+function stateLink(row: StateRow, planId: string) {
+  switch (row.reason) {
+    case "choose_checkout":
+      return {
+        href: routePath({ view: "plans", tab: "edit", planId }),
+        title: "Choose it on the plan's Tickets tab",
+      };
+    case "reserve_checkout":
+      return row.identifier
+        ? {
+            href: ticketRowPath(row.identifier),
+            title: "Open the ticket's row, where you reserve a checkout",
+          }
+        : null;
+    case "work_item_ready":
+      return row.workItem?.nextStep && row.workItem.checkoutId
+        ? {
+            href: routePath({
+              view: "work",
+              checkoutId: row.workItem.checkoutId,
+            }),
+            title: "Open in the Workspace table",
+          }
+        : null;
+    default:
+      return null;
+  }
+}
+
+function PlanState({ row, planId }: { row: StateRow; planId: string }) {
   const stateLabel =
     row.state === "ready" ? "Ready" : row.state === "done" ? "Done" : "Waiting";
   const text = `${stateLabel}: ${REASONS[row.reason] ?? readable(row.reason)}`;
-  const checkoutId =
-    row.reason === "work_item_ready" && row.workItem?.nextStep
-      ? row.workItem.checkoutId
-      : null;
+  const link = stateLink(row, planId);
   const className = `plan-state plan-state-${row.state}`;
-  return checkoutId ? (
+  return link ? (
     <a
       className={className}
-      href={routePath({ view: "work", checkoutId })}
+      href={link.href}
       onClick={followLink}
-      title="Open in the Workspace table"
+      title={link.title}
     >
       {text}
     </a>
@@ -326,6 +371,120 @@ function RepositoryName({ name }: { name: string | null }) {
     <strong className="plan-repository">{name}</strong>
   ) : (
     <span className="plan-repository muted">Removed repository</span>
+  );
+}
+
+const CHECKOUT_NOTES: Record<CheckoutStatus, string> = {
+  reserved: "Reserved",
+  planned: "Planned, not reserved",
+  in_use: "Reserved for other work",
+  unavailable: "No longer available",
+  other_repository: "Now belongs to another repository",
+};
+
+// The item's checkout, linked to its Checkouts row, and how it stands.
+function PlanCheckout({ entry, note }: { entry: Entry; note: boolean }) {
+  const { checkout, checkoutStatus } = entry;
+  if (!checkout || !checkoutStatus)
+    return <span className="muted">None chosen</span>;
+  return (
+    <>
+      <CheckoutPath
+        path={checkout.path}
+        title={checkout.title}
+        link={
+          checkoutStatus === "unavailable"
+            ? undefined
+            : checkoutRowLink(checkout.id, checkoutName(checkout))
+        }
+      />
+      {note && (
+        <span className="muted">
+          {CHECKOUT_NOTES[checkoutStatus]}
+          {!checkout.repositoryId && " · No Git yet"}
+        </span>
+      )}
+    </>
+  );
+}
+
+// The checkouts an item can use: its repository's own, then folders without
+// Git, which any repository can use.
+function CheckoutSelect({
+  entry,
+  dashboard,
+  disabled,
+  onChange,
+}: {
+  entry: Entry;
+  dashboard: Dashboard;
+  disabled: boolean;
+  onChange: (checkoutId: string | null) => void;
+}) {
+  const usable = dashboard.checkouts
+    .filter((c) => !c.repositoryId || c.repositoryId === entry.repositoryId)
+    .map((c) => ({ ...c, name: checkoutName(c) }))
+    .sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, {
+        sensitivity: "base",
+        numeric: true,
+      }),
+    );
+  const options = (checkouts: typeof usable) =>
+    checkouts.map((c) => {
+      const reservedBy = reservationTicket(dashboard, c.id);
+      const sameName = usable.some(
+        (other) => other.id !== c.id && other.name === c.name,
+      );
+      return (
+        <option
+          key={c.id}
+          value={c.id}
+          title={c.path}
+          disabled={!c.available && c.id !== entry.checkoutId}
+        >
+          {c.name}
+          {sameName && ` (${c.path})`}
+          {reservedBy
+            ? ` · Reserved for ${reservedBy}`
+            : !c.available
+              ? " · Unavailable"
+              : ""}
+        </option>
+      );
+    });
+  const own = usable.filter((c) => c.repositoryId);
+  const withoutGit = usable.filter((c) => !c.repositoryId);
+  // One the plan already had, removed or taken over by another repository.
+  const stale =
+    entry.checkoutId && !usable.some((c) => c.id === entry.checkoutId);
+  return (
+    <select
+      className="plan-entry-checkout"
+      value={entry.checkoutId ?? ""}
+      disabled={disabled || !entry.repositoryId}
+      onChange={(event) => onChange(event.target.value || null)}
+    >
+      <option value="">
+        {entry.repositoryId ? "Choose later" : "Choose a repository first"}
+      </option>
+      {stale && (
+        <option value={entry.checkoutId!}>
+          {entry.checkout ? checkoutName(entry.checkout) : "Removed checkout"}
+          {entry.checkoutStatus && ` · ${CHECKOUT_NOTES[entry.checkoutStatus]}`}
+        </option>
+      )}
+      {own.length > 0 && (
+        <optgroup label={entry.repository ?? "Repository"}>
+          {options(own)}
+        </optgroup>
+      )}
+      {withoutGit.length > 0 && (
+        <optgroup label="No Git yet (any repository)">
+          {options(withoutGit)}
+        </optgroup>
+      )}
+    </select>
   );
 }
 
@@ -504,7 +663,8 @@ function PlanTicketPicker({
 }: {
   entries: Entry[];
   cycles: string[];
-  onAdd: (ticket: Ticket, repository: Repository) => void;
+  // Without a repository, it's chosen in the item's row.
+  onAdd: (ticket: Ticket, repository?: Repository) => void;
 }) {
   const repositories = useRepositories();
   const [repositoryId, setRepositoryId] = useState("");
@@ -534,30 +694,46 @@ function PlanTicketPicker({
         url: node.url,
       };
     },
-    onSuccess: (ticket) => repository && onAdd(ticket, repository),
+    onSuccess: (ticket) => onAdd(ticket, repository),
   });
   const full = entries.length >= MAX_ENTRIES;
-  const planned = (node: TicketPickerNode) =>
-    entries.some(
-      (entry) =>
-        entry.repositoryId === repositoryId &&
-        // A just-tracked result still has its original search snapshot.
-        (node.trackedTicketId
-          ? entry.ticketId === node.trackedTicketId
-          : entry.identifier === node.identifier),
+  const itemsFor = (node: TicketPickerNode) =>
+    entries.filter((entry) =>
+      // A just-tracked result still has its original search snapshot.
+      node.trackedTicketId
+        ? entry.ticketId === node.trackedTicketId
+        : entry.identifier === node.identifier,
     );
+  // Nothing more to add: the ticket is planned in the chosen repository or,
+  // without one, has an item still without a repository or one in each.
+  const planned = (node: TicketPickerNode) => {
+    const ids = itemsFor(node).map((entry) => entry.repositoryId);
+    return repositoryId
+      ? ids.includes(repositoryId)
+      : ids.includes(null) ||
+          (ids.length > 0 &&
+            !!repositories.data?.every((r) => ids.includes(r.id)));
+  };
+  const action = (node: TicketPickerNode) =>
+    planned(node)
+      ? "Added"
+      : node.trackedArchived
+        ? "Unarchive and add"
+        : itemsFor(node).length > 0
+          ? "Add another repository"
+          : "Add";
   return (
     <div className="plan-ticket-picker" id="plan-ticket-picker">
       <label className="plan-repository-choice">
-        Repository
+        Repository for added tickets
         <select
           id="plan-ticket-repository"
           value={repositoryId}
           disabled={add.isPending}
           onChange={(event) => setRepositoryId(event.target.value)}
         >
-          <option value="" disabled>
-            {repositories.isPending ? "Loading…" : "Choose a repository"}
+          <option value="">
+            {repositories.isPending ? "Loading…" : "Choose for each ticket"}
           </option>
           {repositories.data?.map((r) => (
             <option key={r.id} value={r.id}>
@@ -611,27 +787,16 @@ function PlanTicketPicker({
                   type="button"
                   className="secondary small"
                   id={`add-plan-ticket-${node.id}${page.suffix}`}
-                  aria-label={
-                    repository
-                      ? `Add ${node.identifier} in ${repository.name}`
-                      : `Add ${node.identifier}`
-                  }
-                  title={repository ? undefined : "Choose a repository first"}
+                  aria-label={`${action(node)}: ${node.identifier}${repository ? ` in ${repository.name}` : ""}`}
                   aria-busy={
                     add.isPending &&
                     add.variables?.id === node.id &&
                     add.variables.system.id === node.system.id
                   }
-                  disabled={
-                    !repository || full || add.isPending || planned(node)
-                  }
+                  disabled={full || add.isPending || planned(node)}
                   onClick={() => add.mutate(node)}
                 >
-                  {planned(node)
-                    ? "Added"
-                    : node.trackedArchived
-                      ? "Unarchive and add"
-                      : "Add"}
+                  {action(node)}
                 </button>
               </li>
             ))}
@@ -651,12 +816,14 @@ function PlanTicketPicker({
 }
 
 function PlanEditor({
+  dashboard,
   planId,
   cycles,
   version,
   initial,
   onDone,
 }: {
+  dashboard: Dashboard;
   planId: string;
   cycles: string[];
   version: number;
@@ -675,10 +842,12 @@ function PlanEditor({
           input: {
             version,
             entries: entries.map(
-              ({ id, ticketId, repositoryId, dependsOn }) => ({
+              ({ id, ticketId, repositoryId, checkoutId, dependsOn }) => ({
                 id,
                 ticketId,
-                repositoryId,
+                // Save waits until every item has one.
+                repositoryId: repositoryId!,
+                checkoutId,
                 dependsOn,
               }),
             ),
@@ -691,6 +860,40 @@ function PlanEditor({
     },
   });
   const busy = save.isPending;
+  const unassigned = entries.filter((entry) => !entry.repositoryId).length;
+  // The repository the ticket's work already is in, or the only one there is,
+  // unless the plan has the ticket there.
+  const knownRepository = (ticketId: string) => {
+    const taken = new Set(
+      entries.filter((e) => e.ticketId === ticketId).map((e) => e.repositoryId),
+    );
+    const worked = dashboard.items
+      .filter(
+        (item) =>
+          item.ticketId === ticketId ||
+          item.additionalTickets.some((t) => t.id === ticketId),
+      )
+      .map((item) => item.repositoryId);
+    const all = repositories.data ?? [];
+    return all.find(
+      (r) => !taken.has(r.id) && (worked.includes(r.id) || all.length === 1),
+    );
+  };
+  // Another repository can't use this one's checkout, but it can use a folder
+  // without Git.
+  const setRepository = (entry: Entry, repository: Repository) => {
+    const planned = dashboard.checkouts.find((c) => c.id === entry.checkoutId);
+    const fits =
+      planned &&
+      (!planned.repositoryId || planned.repositoryId === repository.id);
+    change(entry.id, {
+      repositoryId: repository.id,
+      repository: repository.name,
+      checkoutId: fits ? planned.id : null,
+      checkout: null,
+      checkoutStatus: null,
+    });
+  };
   const move = (from: number, to: number) =>
     setEntries((current) => {
       const copy = [...current];
@@ -709,21 +912,25 @@ function PlanEditor({
       <PlanTicketPicker
         entries={entries}
         cycles={cycles}
-        onAdd={(ticket, repository) =>
+        onAdd={(ticket, chosen) => {
+          const repository = chosen ?? knownRepository(ticket.id);
           setEntries((current) => [
             ...current,
             {
               id: crypto.randomUUID(),
               ticketId: ticket.id,
-              repositoryId: repository.id,
-              repository: repository.name,
+              repositoryId: repository?.id ?? null,
+              repository: repository?.name ?? null,
+              checkoutId: null,
+              checkout: null,
+              checkoutStatus: null,
               identifier: ticket.identifier,
               title: ticket.title,
               url: ticket.url,
               dependsOn: [],
             },
-          ])
-        }
+          ]);
+        }}
       />
       {entries.length === 0 && (
         <p className="muted">No tickets selected for this plan.</p>
@@ -755,35 +962,6 @@ function PlanEditor({
             >
               <div className="plan-entry-head">
                 <TicketName entry={entry} />
-                <select
-                  className="plan-entry-repository"
-                  aria-label={`Repository for ${entry.identifier ?? "untracked ticket"}`}
-                  value={entry.repositoryId}
-                  disabled={busy}
-                  onChange={(event) => {
-                    const next = repositories.data?.find(
-                      (r) => r.id === event.target.value,
-                    );
-                    if (next)
-                      change(entry.id, {
-                        repositoryId: next.id,
-                        repository: next.name,
-                      });
-                  }}
-                >
-                  {!repositories.data?.some(
-                    (r) => r.id === entry.repositoryId,
-                  ) && (
-                    <option value={entry.repositoryId}>
-                      {entry.repository ?? "Removed repository"}
-                    </option>
-                  )}
-                  {repositories.data?.map((r) => (
-                    <option key={r.id} value={r.id} disabled={taken.has(r.id)}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
                 <span className="plan-entry-actions">
                   <button
                     type="button"
@@ -822,6 +1000,71 @@ function PlanEditor({
                     Remove
                   </button>
                 </span>
+              </div>
+              <div
+                className="plan-entry-places"
+                role="group"
+                aria-label={`Where ${entry.identifier ?? "untracked ticket"} is changed`}
+              >
+                <label>
+                  Repository
+                  <select
+                    className="plan-entry-repository"
+                    value={entry.repositoryId ?? ""}
+                    disabled={busy}
+                    onChange={(event) => {
+                      const next = repositories.data?.find(
+                        (r) => r.id === event.target.value,
+                      );
+                      if (next) setRepository(entry, next);
+                    }}
+                  >
+                    {!entry.repositoryId && (
+                      <option value="" disabled>
+                        Choose a repository
+                      </option>
+                    )}
+                    {entry.repositoryId &&
+                      !repositories.data?.some(
+                        (r) => r.id === entry.repositoryId,
+                      ) && (
+                        <option value={entry.repositoryId}>
+                          {entry.repository ?? "Removed repository"}
+                        </option>
+                      )}
+                    {repositories.data?.map((r) => (
+                      <option
+                        key={r.id}
+                        value={r.id}
+                        disabled={taken.has(r.id)}
+                      >
+                        {r.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <span className="plan-place-arrow" aria-hidden="true">
+                  →
+                </span>
+                {/* Work already in a checkout stays there. */}
+                {entry.checkoutStatus === "reserved" ? (
+                  <span className="plan-place">
+                    Checkout
+                    <PlanCheckout entry={entry} note />
+                  </span>
+                ) : (
+                  <label>
+                    Checkout
+                    <CheckoutSelect
+                      entry={entry}
+                      dashboard={dashboard}
+                      disabled={busy}
+                      onChange={(checkoutId) =>
+                        change(entry.id, { checkoutId })
+                      }
+                    />
+                  </label>
+                )}
               </div>
               {(candidates.length > 0 || entry.dependsOn.length > 0) && (
                 <div className="plan-entry-deps">
@@ -881,6 +1124,13 @@ function PlanEditor({
         </p>
       )}
       <div className="dialog-footer">
+        {unassigned > 0 && (
+          <span className="muted plan-unassigned" role="status">
+            {unassigned === 1
+              ? "1 item needs a repository before you can save."
+              : `${unassigned} items need a repository before you can save.`}
+          </span>
+        )}
         <button
           type="button"
           className="secondary"
@@ -893,11 +1143,11 @@ function PlanEditor({
         <button
           type="button"
           id="save-plan"
-          disabled={busy}
+          disabled={busy || unassigned > 0}
           aria-busy={busy}
           onClick={() => save.mutate()}
         >
-          {busy ? "Saving…" : "Save tickets"}
+          {busy ? "Saving…" : "Save"}
         </button>
       </div>
     </div>
@@ -957,11 +1207,13 @@ function PlanTabs({
 }
 
 export function PlansView({
+  dashboard,
   tab,
   planId,
   onRoute,
   summary,
 }: {
+  dashboard: Dashboard;
   tab: PlansTab;
   // The plan the path names; without one, or naming no plan, the first plan.
   planId?: string;
@@ -1118,6 +1370,7 @@ export function PlansView({
         {plan.data ? (
           <PlanEditor
             key={`${plan.data.id}:${plan.data.version}:${draft}`}
+            dashboard={dashboard}
             planId={plan.data.id}
             cycles={plan.data.cycles}
             version={plan.data.version}
@@ -1182,8 +1435,20 @@ export function PlansView({
                 >
                   <div className="plan-entry-head">
                     <TicketName entry={row} />
-                    <RepositoryName name={row.repository} />
-                    <PlanState row={row} />
+                    <PlanState row={row} planId={selected} />
+                  </div>
+                  <div className="plan-entry-places">
+                    <span className="plan-place">
+                      Repository
+                      <RepositoryName name={row.repository} />
+                    </span>
+                    <span className="plan-place-arrow" aria-hidden="true">
+                      →
+                    </span>
+                    <span className="plan-place">
+                      Checkout
+                      <PlanCheckout entry={row} note={row.state !== "done"} />
+                    </span>
                   </div>
                   {row.dependsOn.length > 0 && (
                     <p className="muted">

@@ -81,6 +81,19 @@ export function TerminalHelp({ id, active }: { id: string; active: boolean }) {
                 </td>
               </tr>
               <tr>
+                <td>Go to a line</td>
+                <td>
+                  <kbd>g</kbd>, the line number, then <kbd>Enter</kbd>
+                </td>
+              </tr>
+              <tr>
+                <td>Search up / down</td>
+                <td>
+                  <kbd>Ctrl+R</kbd> / <kbd>Ctrl+S</kbd>, the text, then{" "}
+                  <kbd>Enter</kbd>
+                </td>
+              </tr>
+              <tr>
                 <td>Exit copy mode</td>
                 <td>
                   <kbd>q</kbd>, <kbd>Esc</kbd>, or <kbd>Enter</kbd>
@@ -89,12 +102,18 @@ export function TerminalHelp({ id, active }: { id: string; active: boolean }) {
             </tbody>
           </table>
           <p>
+            Line numbers count back from the latest output, like the{" "}
+            <code>[position/total]</code> marker. While tmux asks for a line or
+            search text, <kbd>Enter</kbd> submits it and <kbd>Esc</kbd> closes
+            the prompt; neither exits copy mode. With vi keys, use <kbd>:</kbd>{" "}
+            to go to a line and <kbd>?</kbd> / <kbd>/</kbd> to search.
+          </p>
+          <p>
             Exit copy mode before using arrow keys to choose an approval option.
             Outside copy mode, these keys go to the running application.
           </p>
           <p>
-            For more tmux keyboard commands, such as searching in copy mode, see
-            tmux’s{" "}
+            For more tmux keyboard commands, see tmux’s{" "}
             <a
               href="https://github.com/tmux/tmux/wiki/Getting-Started"
               target="_blank"

@@ -43,6 +43,23 @@ defmodule Minions.Workflow.PlanTest do
       depends_on: Enum.map(depends_on, & &1.id)
     }
 
+  # The same item with a checkout planned for it.
+  defp in_checkout(entry, checkout), do: Map.put(entry, :checkout_id, checkout.id)
+
+  defp checkout(name, repo, attrs \\ %{}) do
+    Ash.Seed.seed!(
+      Checkout,
+      Map.merge(
+        %{
+          path: "/tmp/plan-#{name}",
+          kind: if(repo, do: "clone", else: "directory"),
+          repository_id: repo && repo.id
+        },
+        attrs
+      )
+    )
+  end
+
   defp queue(plan, actor) do
     Workflow.get_plan!(plan.id, load: [:queue], actor: actor).queue
   end
@@ -201,6 +218,106 @@ defmodule Minions.Workflow.PlanTest do
 
     assert [%{work_item: %{checkout_id: checkout_id}}] = queue(plan, actor)
     assert checkout_id == checkout.id
+  end
+
+  test "an item names one of its repository's checkouts, or a folder without Git",
+       %{actor: actor} do
+    api = repo("api")
+    own = checkout("api-1", api)
+    no_git = checkout("empty", nil)
+    first = "CORE-1" |> ticket("First") |> entry(api) |> in_checkout(own)
+    second = "CORE-2" |> ticket("Second") |> entry(repo("web")) |> in_checkout(no_git)
+    third = "CORE-3" |> ticket("Third") |> entry(api)
+
+    plan = Workflow.create_plan!("Week 1", actor: actor)
+    plan = Workflow.configure_plan!(plan, [first, second, third], 1, actor: actor)
+
+    assert [first_row, second_row, third_row] = queue(plan, actor)
+
+    assert %{
+             reason: "reserve_checkout",
+             checkout_status: :planned,
+             checkout: %{path: "/tmp/plan-api-1"}
+           } =
+             first_row
+
+    assert {first_row.checkout_id, first_row.checkout.repository_id} == {own.id, api.id}
+    assert %{checkout_status: :planned, checkout: %{repository_id: nil}} = second_row
+    assert second_row.checkout.id == no_git.id
+
+    assert %{reason: "choose_checkout", checkout_id: nil, checkout: nil, checkout_status: nil} =
+             third_row
+
+    # Planning a checkout reserves nothing.
+    assert Ash.count!(Reservation) == 0
+  end
+
+  test "refuses a new checkout that is missing, removed or another repository's",
+       %{actor: actor} do
+    api = repo("api")
+    item = "CORE-1" |> ticket("First") |> entry(api)
+    removed = checkout("removed", api, %{removed_at: DateTime.utc_now()})
+    plan = Workflow.create_plan!("Week 1", actor: actor)
+
+    for {checkout, expected} <- [
+          {%{id: Ecto.UUID.generate()}, "checkout is no longer available"},
+          {removed, "checkout is no longer available"},
+          {checkout("web", repo("web")), "belongs to another repository"}
+        ] do
+      assert {:error, error} =
+               Workflow.configure_plan(plan, [in_checkout(item, checkout)], 1, actor: actor)
+
+      assert message(error) =~ expected
+    end
+  end
+
+  test "a planned checkout may stay after it's removed or joins another repository",
+       %{actor: actor} do
+    api = repo("api")
+    web = repo("web")
+    removed = checkout("removed", api)
+    cloned = checkout("cloned", nil)
+    first = "CORE-1" |> ticket("First") |> entry(api) |> in_checkout(removed)
+    second = "CORE-2" |> ticket("Second") |> entry(api) |> in_checkout(cloned)
+    plan = Workflow.create_plan!("Week 1", actor: actor)
+    plan = Workflow.configure_plan!(plan, [first, second], 1, actor: actor)
+    Ash.update!(removed, %{removed_at: DateTime.utc_now()})
+    Ash.update!(cloned, %{repository_id: web.id, kind: "clone"})
+
+    plan = Workflow.configure_plan!(plan, [second, first], 2, actor: actor)
+
+    assert [
+             %{reason: "choose_checkout", checkout_status: :other_repository},
+             %{reason: "choose_checkout", checkout_status: :unavailable}
+           ] = queue(plan, actor)
+
+    # Moving the item to another repository checks its checkout again.
+    assert {:error, error} =
+             Workflow.configure_plan(plan, [%{first | repository_id: web.id}], 3, actor: actor)
+
+    assert message(error) =~ "checkout is no longer available"
+  end
+
+  test "the reserved checkout replaces the planned one, and other work makes an item wait",
+       %{actor: actor} do
+    api = repo("api")
+    planned = checkout("planned", api)
+    taken = checkout("taken", api)
+    started = ticket("CORE-1", "Started")
+    item = work_item(started, api, "new")
+    Ash.Seed.seed!(Reservation, %{work_item_id: item.id, checkout_id: taken.id})
+    first = started |> entry(api) |> in_checkout(planned)
+    second = "CORE-2" |> ticket("Next") |> entry(api) |> in_checkout(taken)
+
+    plan = Workflow.create_plan!("Week 1", actor: actor)
+    plan = Workflow.configure_plan!(plan, [first, second], 1, actor: actor)
+
+    assert [first_row, second_row] = queue(plan, actor)
+    assert %{checkout_status: :reserved, checkout: %{path: "/tmp/plan-taken"}} = first_row
+    assert first_row.checkout_id == planned.id
+
+    assert %{state: :waiting, reason: "checkout_in_use", checkout_status: :in_use} =
+             second_row
   end
 
   test "an item waits for prerequisite items, even of the same ticket", %{actor: actor} do

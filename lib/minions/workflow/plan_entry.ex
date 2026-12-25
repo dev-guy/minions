@@ -1,7 +1,7 @@
 defmodule Minions.Workflow.PlanEntry do
   @moduledoc """
-  One plan item: a ticket's change in one repository, with the items in the
-  same plan it waits for. A ticket that changes several repositories has one
+  One plan item: a ticket's change in one repository, the checkout planned for
+  it, and the items in the same plan it waits for. A ticket that changes several repositories has one
   item per repository.
   """
 
@@ -17,6 +17,11 @@ defmodule Minions.Workflow.PlanEntry do
     attribute :id, :uuid, public?: true, allow_nil?: false, primary_key?: true
     attribute :ticket_id, :uuid, public?: true, allow_nil?: false
     attribute :repository_id, :uuid, public?: true, allow_nil?: false
+
+    # Where the change is planned to be made: one of the repository's
+    # checkouts, or a folder without Git, which any repository can use. Naming
+    # it here reserves nothing.
+    attribute :checkout_id, :uuid, public?: true
 
     # Ids of other items in the same plan.
     attribute :depends_on, {:array, :uuid},

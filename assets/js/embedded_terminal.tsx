@@ -245,7 +245,13 @@ export function EmbeddedTerminal({
       channelRef.current
         ?.push("scroll_state", {})
         .receive("ok", (reply: { scrolled: boolean }) => {
-          if (!viewOnlyTerminalRef.current) setScrolled(reply.scrolled);
+          if (viewOnlyTerminalRef.current) return;
+          setScrolled(reply.scrolled);
+          // Leaving history drops tmux's selection, so forget the copy of it here.
+          if (scrolledRef.current && !reply.scrolled) {
+            historySelectionRef.current = "";
+            setHasSelection(terminalRef.current?.hasSelection() ?? false);
+          }
         });
     }, 150);
   };
@@ -430,10 +436,15 @@ export function EmbeddedTerminal({
       setCopyStatus("");
     });
     terminal.attachCustomKeyEventHandler((event) => {
-      // tmux history consumes keys, so Esc and Enter cannot reach the program
-      // while scrolled up. Otherwise they stay with the program, e.g. agent
-      // interrupt or prompt submission.
-      if (scrolledRef.current && !event.isComposing && returnsToLive(event)) {
+      // tmux takes Esc and Enter while scrolled up: they answer its prompts, such
+      // as search or go to line, and otherwise leave history (Runtime.attach_argv).
+      // With input off, e.g. once the agent exits, only the app can leave history.
+      if (
+        terminal.options.disableStdin &&
+        scrolledRef.current &&
+        !event.isComposing &&
+        returnsToLive(event)
+      ) {
         if (event.type === "keydown") {
           event.preventDefault();
           jumpToBottomRef.current();

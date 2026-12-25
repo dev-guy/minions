@@ -2,14 +2,15 @@ defmodule Minions.Workflow.Plan.ValidEntries do
   @moduledoc """
   Each item has a distinct ticket and repository (Ash keeps item ids unique); its ticket is
   tracked and not archived and its repository exists (unless the plan already
-  had the item); and its prerequisites are items of the same plan without a loop.
+  had the item); its checkout, if it names one, is one that repository can use;
+  and its prerequisites are items of the same plan without a loop.
   """
 
   use Ash.Resource.Validation
 
   require Ash.Query
 
-  alias Minions.Workflow.{Repository, Ticket}
+  alias Minions.Workflow.{Checkout, Repository, Ticket}
 
   @impl true
   def validate(changeset, _opts, context) do
@@ -34,8 +35,44 @@ defmodule Minions.Workflow.Plan.ValidEntries do
         error("A selected repository is no longer available.")
 
       true ->
+        validate_checkouts(entries, changeset.data.entries, context)
+    end
+  end
+
+  # A repository's own checkouts, or a folder without Git, which any repository
+  # can use. One the plan already named for that repository may stay after it's
+  # removed.
+  defp validate_checkouts(entries, previous, context) do
+    kept = MapSet.new(previous || [], &{&1.repository_id, &1.checkout_id})
+
+    added =
+      Enum.reject(
+        entries,
+        &(is_nil(&1.checkout_id) or {&1.repository_id, &1.checkout_id} in kept)
+      )
+
+    repositories = checkout_repositories(Enum.map(added, & &1.checkout_id), context)
+
+    cond do
+      not Enum.all?(added, &Map.has_key?(repositories, &1.checkout_id)) ->
+        error("A selected checkout is no longer available.")
+
+      not Enum.all?(added, &(repositories[&1.checkout_id] in [nil, &1.repository_id])) ->
+        error("A selected checkout belongs to another repository.")
+
+      true ->
         :ok
     end
+  end
+
+  defp checkout_repositories([], _context), do: %{}
+
+  defp checkout_repositories(ids, context) do
+    Checkout
+    |> Ash.Query.filter(id in ^ids and is_nil(removed_at))
+    |> Ash.Query.select([:id, :repository_id])
+    |> Ash.read!(Ash.Context.to_opts(context))
+    |> Map.new(&{&1.id, &1.repository_id})
   end
 
   defp error(message), do: {:error, field: :entries, message: message}

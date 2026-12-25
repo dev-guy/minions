@@ -71,6 +71,15 @@ export const checkoutRowLink = (checkoutId: string, name: string) => ({
     openCheckoutRow(event, checkoutId),
 });
 
+// A checkout's title, or its folder's name.
+export const checkoutName = ({
+  path,
+  title,
+}: {
+  path: string;
+  title?: string | null;
+}) => title || path.split("/").filter(Boolean).at(-1) || path;
+
 // Repo icon and short checkout name with the full path on hover and a
 // copy-path button, followed by any extra controls. When the name is a link,
 // the icon is part of it.
@@ -97,7 +106,7 @@ export function CheckoutPath({
     onClick: (event: React.MouseEvent<HTMLAnchorElement>) => void;
   };
 }) {
-  const fullName = title || path.split("/").filter(Boolean).at(-1) || path;
+  const fullName = checkoutName({ path, title });
   const name =
     maxNameLength && fullName.length > maxNameLength
       ? `${fullName.slice(0, maxNameLength - 1)}…`

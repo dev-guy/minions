@@ -101,6 +101,11 @@ defmodule Minions.TmuxSettingsTest do
     for {table, key} <- [{"copy-mode", "C-s"}, {"copy-mode-vi", "/"}, {"copy-mode-vi", "?"}],
         do: assert(slice?(argv, ["bind-key", "-T", table, key, "command-prompt"]))
 
+    # Esc and Enter leave copy mode with both key sets when no prompt takes them.
+    for table <- ["copy-mode", "copy-mode-vi"],
+        key <- ["Escape", "Enter"],
+        do: assert(slice?(argv, ["bind-key", "-T", table, key, "send-keys", "-X", "cancel", ";"]))
+
     argv = Runtime.attach_argv("session", %{on | application_escape: false, scrollbars: false})
     assert slice?(argv, ["terminal-features[9]", "xterm*:RGB:hyperlinks:sync"])
     assert slice?(argv, ["session", "pane-scrollbars", "off"])

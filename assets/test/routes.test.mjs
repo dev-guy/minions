@@ -16,7 +16,6 @@ import {
 
 const settingsTabs = [
   "roots",
-  "guide",
   "tickets",
   "git",
   "terminal",
@@ -165,6 +164,7 @@ test("paths from before Checkouts and Settings → Checkouts map to their path",
   assert.equal(legacyPath("/directories/roots"), "/settings/checkouts");
   assert.equal(legacyPath("/settings/linear"), "/settings");
   assert.equal(legacyPath("/settings/refresh"), "/settings");
+  assert.equal(legacyPath("/settings/guide"), "/guide");
   assert.equal(legacyPath("/settings/root-directories"), "/settings/checkouts");
   assert.equal(legacyPath("/settings/directories"), "/settings/checkouts");
   assert.equal(legacyPath("/settings/checkouts"), null);
