@@ -281,6 +281,10 @@ export function SkillSettings() {
   const [overwrite, setOverwrite] = useState<Set<string>>(new Set());
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  // Skill IDs in the order being dragged or saved; null shows the stored order.
+  const [order, setOrder] = useState<string[] | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [savingOrder, setSavingOrder] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const refresh = () => cache.invalidateQueries({ queryKey: skillsKey });
 
@@ -295,8 +299,15 @@ export function SkillSettings() {
     }
   }
 
-  const list = skills.data ?? [];
+  const place = (skill: SkillDefinition) => {
+    const index = order?.indexOf(skill.id) ?? -1;
+    return index < 0 ? Number.MAX_SAFE_INTEGER : index;
+  };
+  const stored = skills.data ?? [];
+  const list = order ? [...stored].sort((a, b) => place(a) - place(b)) : stored;
   const query = filter.trim().toLowerCase();
+  // A filtered list doesn't show where a skill would land.
+  const canReorder = query === "" && !savingOrder;
   const shown = query
     ? list.filter((skill) =>
         [skill.label, skill.key, skill.skill, skill.description].some((text) =>
@@ -316,26 +327,52 @@ export function SkillSettings() {
     });
 
   // Positions are renumbered on every move, so order stays stable after edits.
-  const move = (index: number, offset: number) =>
-    run(async () => {
-      const order = [...list];
-      const [skill] = order.splice(index, 1);
-      order.splice(index + offset, 0, skill);
-      await Promise.all(
-        order.map((s, position) =>
-          s.position === position
+  async function saveOrder(next: SkillDefinition[]) {
+    setOrder(next.map((skill) => skill.id));
+    setSavingOrder(true);
+    await run(async () => {
+      const saves = await Promise.allSettled(
+        next.map((skill, position) =>
+          skill.position === position
             ? null
             : unwrap(
                 rpc.updateSkillDefinition({
                   headers: headers(),
-                  identity: s.id,
+                  identity: skill.id,
                   input: { position },
                   fields: ["id"],
                 }),
               ),
         ),
       );
+      const failed = saves.find((save) => save.status === "rejected");
+      if (failed) {
+        // Some positions may have been stored, so show what the server has.
+        await refresh();
+        throw failed.reason;
+      }
     });
+    setSavingOrder(false);
+    setOrder(null);
+  }
+
+  const moved = (from: number, to: number) => {
+    const next = [...list];
+    const [skill] = next.splice(from, 1);
+    next.splice(to, 0, skill);
+    return next;
+  };
+
+  function dragOver(event: React.DragEvent, index: number) {
+    const from = list.findIndex((skill) => skill.id === dragging);
+    if (from < 0 || from === index) return;
+    // Waiting for the row's middle keeps rows of unequal height from swapping
+    // back and forth under a still pointer.
+    const row = event.currentTarget.getBoundingClientRect();
+    const middle = row.top + row.height / 2;
+    if (from < index ? event.clientY > middle : event.clientY < middle)
+      setOrder(moved(from, index).map((skill) => skill.id));
+  }
 
   const exportSelected = () =>
     run(async () => {
@@ -411,10 +448,13 @@ export function SkillSettings() {
   const additions = preview?.skills.filter((skill) => !skill.exists) ?? [];
 
   return (
-    <section className="panel settings-note" aria-labelledby="skills-title">
+    <section
+      id="skill-settings"
+      className="panel settings-note"
+      aria-label="Skills"
+    >
       <div className="skill-settings-heading">
         <div>
-          <h2 id="skills-title">Skills</h2>
           <p className="muted">
             Skills appear in every workspace's New session menu. Each declares
             the form people fill in and how those values become the skill's
@@ -615,7 +655,22 @@ export function SkillSettings() {
           {shown.length === 0 ? (
             <p className="muted">No skills match “{filter.trim()}”.</p>
           ) : (
-            <ul id="skill-list" className="skill-list">
+            <ul
+              id="skill-list"
+              className="skill-list"
+              // On the list, so dropping in the gap between rows counts too.
+              onDragOver={(event) => {
+                if (!dragging) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+              }}
+              onDrop={(event) => {
+                if (!dragging) return;
+                event.preventDefault();
+                setDragging(null);
+                void saveOrder(list);
+              }}
+            >
               {shown.map((skill) => {
                 const index = list.indexOf(skill);
                 return (
@@ -623,8 +678,36 @@ export function SkillSettings() {
                     key={skill.id}
                     id={`skill-${skill.key}`}
                     className={skill.enabled ? "" : "skill-disabled"}
+                    data-dragging={dragging === skill.id || undefined}
+                    draggable={canReorder && list.length > 1}
+                    onDragStart={(event) => {
+                      event.dataTransfer.effectAllowed = "move";
+                      event.dataTransfer.setData("text/plain", skill.label);
+                      setDragging(skill.id);
+                    }}
+                    onDragOver={(event) => dragOver(event, index)}
+                    // Still dragging here means it was dropped outside the
+                    // list or cancelled with Escape.
+                    onDragEnd={() => {
+                      if (!dragging) return;
+                      setDragging(null);
+                      setOrder(null);
+                    }}
+                    // Clicks on the row's own controls do their own thing.
+                    onClick={(event) => {
+                      if (
+                        !(event.target as Element).closest(
+                          "button, input, label",
+                        )
+                      )
+                        setEditing(toDraft(skill));
+                    }}
                   >
                     <div className="skill-summary">
+                      <span
+                        className="skill-grip hero-bars-2"
+                        aria-hidden="true"
+                      />
                       <input
                         type="checkbox"
                         aria-label={`Select ${skill.label}`}
@@ -633,7 +716,16 @@ export function SkillSettings() {
                           toggle([skill.key], event.target.checked)
                         }
                       />
-                      <strong>{skill.label}</strong>
+                      {/* Opens the row from the keyboard; looks like text. */}
+                      <button
+                        id={`edit-skill-${skill.key}`}
+                        type="button"
+                        className="row-name"
+                        aria-label={`Edit ${skill.label}`}
+                        onClick={() => setEditing(toDraft(skill))}
+                      >
+                        {skill.label}
+                      </button>
                       <code>{skill.skill ? `$${skill.skill}` : "Prompt"}</code>
                       <small className="muted">
                         {skill.fields.length === 1
@@ -667,8 +759,8 @@ export function SkillSettings() {
                         type="button"
                         className="secondary"
                         aria-label={`Move ${skill.label} up`}
-                        disabled={index === 0 || query !== ""}
-                        onClick={() => void move(index, -1)}
+                        disabled={index === 0 || !canReorder}
+                        onClick={() => void saveOrder(moved(index, index - 1))}
                       >
                         ↑
                       </button>
@@ -676,18 +768,10 @@ export function SkillSettings() {
                         type="button"
                         className="secondary"
                         aria-label={`Move ${skill.label} down`}
-                        disabled={index === list.length - 1 || query !== ""}
-                        onClick={() => void move(index, 1)}
+                        disabled={index === list.length - 1 || !canReorder}
+                        onClick={() => void saveOrder(moved(index, index + 1))}
                       >
                         ↓
-                      </button>
-                      <button
-                        id={`edit-skill-${skill.key}`}
-                        type="button"
-                        className="secondary"
-                        onClick={() => setEditing(toDraft(skill))}
-                      >
-                        Edit
                       </button>
                       {confirmDelete === skill.id ? (
                         <>

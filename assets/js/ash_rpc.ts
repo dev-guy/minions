@@ -9908,6 +9908,7 @@ export type ListTicketsInput = {
   search?: string | null | undefined;
   identifier?: string | null | undefined;
   workflowStatus?: string | null | undefined;
+  teams?: Array<string> | null | undefined;
   cycles?: Array<string> | null | undefined;
   linearStatus?: string | null | undefined;
   archived?: boolean | null | undefined;
@@ -10309,6 +10310,73 @@ export async function validateTicketTeamCycleOptions(
 ): Promise<ValidationResult> {
   const payload = {
     action: "ticket_team_cycle_options",
+    ...(config.tenant !== undefined && { tenant: config.tenant })
+  };
+
+  return executeValidationRpcRequest<ValidationResult>(
+    payload,
+    config
+  );
+}
+
+
+export type TicketTeamOptionsFields = UnifiedFieldSelection<TicketResourceSchema>[];
+export type InferTicketTeamOptionsResult<
+  Fields extends Readonly<TicketTeamOptionsFields>,
+> = Array<InferResult<TicketResourceSchema, Fields>>;
+
+export type TicketTeamOptionsResult<Fields extends Readonly<TicketTeamOptionsFields>> = | { success: true; data: InferTicketTeamOptionsResult<Fields>; }
+| { success: false; errors: AshRpcError[]; }
+
+;
+
+/**
+ * Read Ticket records
+ *
+ * @ashActionType :read
+ */
+export async function ticketTeamOptions<Fields extends Readonly<TicketTeamOptionsFields>>(
+  config: {
+  tenant?: string;
+  fields: Fields;
+  filter?: TicketFilterInput;
+  sort?: SortString<TicketSortField> | SortString<TicketSortField>[];
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<TicketTeamOptionsResult<Fields>> {
+  const payload = {
+    action: "ticket_team_options",
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    ...(config.fields !== undefined && { fields: config.fields }),
+    ...(config.filter && { filter: config.filter }),
+    ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort })
+  };
+
+  return executeActionRpcRequest<TicketTeamOptionsResult<Fields>>(
+    payload,
+    config
+  );
+}
+
+
+/**
+ * Validate: Read Ticket records
+ *
+ * @ashActionType :read
+ * @validation true
+ */
+export async function validateTicketTeamOptions(
+  config: {
+  tenant?: string;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+}
+): Promise<ValidationResult> {
+  const payload = {
+    action: "ticket_team_options",
     ...(config.tenant !== undefined && { tenant: config.tenant })
   };
 

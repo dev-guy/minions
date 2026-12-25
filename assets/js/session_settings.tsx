@@ -200,11 +200,7 @@ export function SessionSettings({
   const locked = saving || !admin;
 
   return (
-    <section
-      className="panel terminal-settings"
-      aria-labelledby="session-settings-title"
-    >
-      <h2 id="session-settings-title">Sign-in</h2>
+    <section className="panel terminal-settings" aria-label="Sign-in">
       <p className="muted">
         How long a browser can sit idle before the application signs it out. A
         signed-in browser can type into this machine's terminals, so shorter is

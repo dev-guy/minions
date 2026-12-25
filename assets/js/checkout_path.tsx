@@ -92,14 +92,12 @@ export const checkoutName = ({
 }) => title || path.split("/").filter(Boolean).at(-1) || path;
 
 // Repo icon and short checkout name with the full path on hover and a
-// copy-path button, followed by any extra controls. When the name is a link,
-// the icon is part of it.
+// copy-path button. When the name is a link, the icon is part of it.
 export function CheckoutPath({
   path,
   title,
   nameClassName,
   maxNameLength,
-  after,
   link,
 }: {
   path: string;
@@ -107,7 +105,6 @@ export function CheckoutPath({
   nameClassName?: string;
   // Longer names are cut with an ellipsis; the tooltip has the full path.
   maxNameLength?: number;
-  after?: React.ReactNode;
   // Makes the name a link, e.g. to the checkout's Workspace row. The hint
   // follows the path in the tooltip, saying where the link goes.
   link?: {
@@ -153,7 +150,6 @@ export function CheckoutPath({
         label={`Copy path ${path}`}
         tooltip="Copy full path of checkout"
       />
-      {after}
     </span>
   );
 }

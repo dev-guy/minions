@@ -103,13 +103,11 @@ export function TerminalSettings({
       className={compact ? "terminal-appearance" : "panel terminal-settings"}
       aria-label="Terminal settings"
     >
-      {compact ? (
+      {compact && (
         <header className="terminal-settings-heading">
           <h3>Terminal preferences</h3>
           <p>Customize the appearance of all your terminals.</p>
         </header>
-      ) : (
-        <h2>Terminal settings</h2>
       )}
       {settings.isPending ? (
         <p role="status">Loading terminal settings…</p>

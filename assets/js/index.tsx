@@ -61,6 +61,8 @@ import {
   type SortKey,
 } from "./checkout_sort";
 import { AgentActions } from "./agent_actions";
+import { useHarnesses } from "./harnesses";
+import { openSessionLabel } from "./workspace_session_switcher";
 import { TmuxSessions } from "./tmux_sessions";
 import { BranchName } from "./branch_name";
 import { githubRepositoryUrl } from "./github_links";
@@ -1581,6 +1583,7 @@ function useTicketFilter(
     | "search"
     | "identifier"
     | "linearStatus"
+    | "team"
     | "cycle"
     | "archived"
     | "hasCheckout"
@@ -1589,16 +1592,14 @@ function useTicketFilter(
   return useStoredFilter(`minions.ticket-filter.${field}`);
 }
 
-// Cycles are saved as a JSON list, since a cycle name may contain a comma. An
-// older saved value holds a single cycle.
-function parseCycles(value: string): string[] {
+// Teams and cycles are saved as JSON lists, since a cycle name may contain a
+// comma. An older saved value holds a single cycle.
+function parseStoredList(value: string): string[] {
   if (!value) return [];
   try {
     const parsed: unknown = JSON.parse(value);
     if (Array.isArray(parsed))
-      return parsed.filter(
-        (cycle): cycle is string => typeof cycle === "string",
-      );
+      return parsed.filter((item): item is string => typeof item === "string");
   } catch {
     /* Not JSON: an older single cycle. */
   }
@@ -1863,9 +1864,9 @@ const settingsTabs = [
   { id: "git", label: "Git" },
   { id: "harnesses", label: "Harnesses" },
   { id: "inbox", label: "Inbox" },
-  { id: "general", label: "Minions" },
+  { id: "general", label: "minions" },
   { id: "models", label: "Models" },
-  { id: "pr-assessment", label: "PR Assessment" },
+  { id: "pr-assessment", label: "PR Assessments" },
   { id: "prompt", label: "Prompts" },
   { id: "session", label: "Sign-in" },
   { id: "skills", label: "Skills" },
@@ -1979,16 +1980,7 @@ function App() {
     );
   }, [here]);
   const sessionOpen = useSessionPanelOpen();
-  const tabLabel = routeTabLabel(route);
-  const pageTitle = sessionOpen
-    ? "Session"
-    : tabLabel
-      ? `${VIEW_TITLES[view]} - ${tabLabel}`
-      : VIEW_TITLES[view];
-  // The browser tab names the page, so history and bookmarks can tell them apart.
-  useEffect(() => {
-    document.title = `${pageTitle} · ${appName}`;
-  }, [pageTitle]);
+  const harnesses = useHarnesses().data;
   // Each view, and each plan, keeps its own scroll position; one not yet
   // visited opens at the top.
   const scrollPage =
@@ -2266,6 +2258,7 @@ function App() {
   const storedTicketFilters = {
     search: useTicketFilter("search"),
     identifier: useTicketFilter("identifier"),
+    team: useTicketFilter("team"),
     cycle: useTicketFilter("cycle"),
     linearStatus: useTicketFilter("linearStatus"),
     archived: useTicketFilter("archived"),
@@ -2308,8 +2301,10 @@ function App() {
   usePanelCap(ticketsBar, view === "tickets", ticketsTab);
   const search = manualTicketSearch;
   const [ticketIdentifier, setTicketIdentifier] = ticketFilter("identifier");
+  const [ticketTeam, setTicketTeam] = ticketFilter("team");
+  const ticketTeams = parseStoredList(ticketTeam);
   const [ticketCycle, setTicketCycle] = ticketFilter("cycle");
-  const ticketCycles = parseCycles(ticketCycle);
+  const ticketCycles = parseStoredList(ticketCycle);
   const [ticketLinearStatus, setTicketLinearStatus] =
     ticketFilter("linearStatus");
   const [ticketArchived, setTicketArchived] = ticketFilter("archived");
@@ -2326,6 +2321,7 @@ function App() {
   const ticketOptions = {
     identifier: ticketIdentifier,
     linearStatus: ticketLinearStatus,
+    teams: ticketTeams,
     cycles: ticketCycles,
     archived: ticketArchived === "" ? undefined : ticketArchived === "true",
     hasCheckout:
@@ -2627,6 +2623,21 @@ function App() {
     }
   };
   const d = query.data;
+  const sessionLabel = openSessionLabel(
+    parseSessionPath(here.path),
+    sessionSnapshot.data,
+    d?.checkouts,
+    harnesses,
+  );
+  const titleView = sessionOpen ? "tmux" : view;
+  const tabLabel = sessionOpen ? sessionLabel : routeTabLabel(route);
+  const pageTitle = tabLabel
+    ? `${VIEW_TITLES[titleView]} · ${tabLabel}`
+    : VIEW_TITLES[titleView];
+  // The browser tab names the page, so history and bookmarks can tell them apart.
+  useEffect(() => {
+    document.title = `${pageTitle} · ${appName}`;
+  }, [pageTitle]);
   const hasDirectories = !!d?.roots.some((root) => root.enabled);
   // A session in a scan root links to that folder's record, which isn't in the
   // Checkouts table.
@@ -4943,73 +4954,6 @@ function App() {
                             path={dir.path}
                             title={dir.title}
                             nameClassName="checkout-parent-name"
-                            // Renaming and removing live in the Checkouts table only.
-                            after={
-                              view === "checkouts" && (
-                                <>
-                                  <IconButton
-                                    id={`rename-checkout-${dir.id}`}
-                                    icon="hero-pencil-square"
-                                    label={`Rename ${dir.checkoutName}`}
-                                    tooltip="Rename checkout"
-                                    onClick={() =>
-                                      setDialog({
-                                        title: "Rename checkout",
-                                        description: dir.path,
-                                        fields: [
-                                          {
-                                            name: "title",
-                                            label: "Display title",
-                                            value:
-                                              dir.title ||
-                                              dir.path
-                                                .split("/")
-                                                .filter(Boolean)
-                                                .at(-1),
-                                          },
-                                        ],
-                                        submit: "Save title",
-                                        onSubmit: (values) =>
-                                          unwrap(
-                                            rpc.renameCheckout({
-                                              headers: headers(),
-                                              input: {
-                                                checkoutId: dir.id,
-                                                title: values.title,
-                                              },
-                                            }),
-                                          ),
-                                      })
-                                    }
-                                  />
-                                  <IconButton
-                                    id={`remove-checkout-${dir.id}`}
-                                    icon="hero-trash"
-                                    danger
-                                    label={`Remove ${dir.checkoutName}`}
-                                    tooltip={
-                                      active
-                                        ? "Unreserve this checkout before removing it"
-                                        : "Remove checkout; history is retained"
-                                    }
-                                    busy={busy}
-                                    disabled={busy || !!active}
-                                    onClick={() =>
-                                      void run(
-                                        () =>
-                                          unwrap(
-                                            rpc.removeCheckout({
-                                              headers: headers(),
-                                              input: { checkoutId: dir.id },
-                                            }),
-                                          ),
-                                        "Checkout removed",
-                                      )
-                                    }
-                                  />
-                                </>
-                              )
-                            }
                             link={
                               view === "checkouts"
                                 ? {
@@ -5029,6 +4973,71 @@ function App() {
                                   }
                             }
                           />
+                          {/* Renaming and removing live in the Checkouts table only. */}
+                          {view === "checkouts" && (
+                            <div className="checkout-identity-actions">
+                              <IconButton
+                                id={`rename-checkout-${dir.id}`}
+                                icon="hero-pencil-square"
+                                label={`Rename ${dir.checkoutName}`}
+                                tooltip="Rename checkout"
+                                onClick={() =>
+                                  setDialog({
+                                    title: "Rename checkout",
+                                    description: dir.path,
+                                    fields: [
+                                      {
+                                        name: "title",
+                                        label: "Display title",
+                                        value:
+                                          dir.title ||
+                                          dir.path
+                                            .split("/")
+                                            .filter(Boolean)
+                                            .at(-1),
+                                      },
+                                    ],
+                                    submit: "Save title",
+                                    onSubmit: (values) =>
+                                      unwrap(
+                                        rpc.renameCheckout({
+                                          headers: headers(),
+                                          input: {
+                                            checkoutId: dir.id,
+                                            title: values.title,
+                                          },
+                                        }),
+                                      ),
+                                  })
+                                }
+                              />
+                              <IconButton
+                                id={`remove-checkout-${dir.id}`}
+                                icon="hero-trash"
+                                danger
+                                label={`Remove ${dir.checkoutName}`}
+                                tooltip={
+                                  active
+                                    ? "Unreserve this checkout before removing it"
+                                    : "Remove checkout; history is retained"
+                                }
+                                busy={busy}
+                                disabled={busy || !!active}
+                                onClick={() =>
+                                  void run(
+                                    () =>
+                                      unwrap(
+                                        rpc.removeCheckout({
+                                          headers: headers(),
+                                          input: { checkoutId: dir.id },
+                                        }),
+                                      ),
+                                    "Checkout removed",
+                                  )
+                                }
+                              />
+                            </div>
+                          )}
                           {dir.error && (
                             <small className="error">{dir.error}</small>
                           )}
@@ -6185,10 +6194,7 @@ function App() {
         </nav>
       </aside>
       <main>
-        <header
-          ref={topbarRef}
-          className={`topbar${view === "work" ? " workspace-topbar" : ""}`}
-        >
+        <header ref={topbarRef} className="topbar">
           <h1 id="page-title" className="topbar-title">
             {pageTitle}
           </h1>
@@ -6891,6 +6897,7 @@ function App() {
                                   search ||
                                   ticketIdentifier ||
                                   ticketLinearStatus ||
+                                  ticketTeam ||
                                   ticketCycle ||
                                   ticketArchived ||
                                   ticketHasCheckout ||
@@ -6907,6 +6914,7 @@ function App() {
                                 search,
                                 ticketIdentifier,
                                 ticketLinearStatus,
+                                ticketTeam,
                                 ticketCycle,
                                 ticketArchived,
                                 ticketHasCheckout,
@@ -6918,6 +6926,7 @@ function App() {
                               setSearch("");
                               setTicketIdentifier("");
                               setTicketLinearStatus("");
+                              setTicketTeam("");
                               setTicketCycle("");
                               setTicketArchived("");
                               setTicketHasCheckout("");
@@ -6961,6 +6970,20 @@ function App() {
                               value: status,
                               label: status,
                             }))}
+                          />
+                          <WorkspaceMultiSelectFilter
+                            idPrefix="tickets"
+                            field="team"
+                            label="Team"
+                            value={ticketTeams}
+                            onChange={(teams) => {
+                              setTicketTeam(
+                                teams.length ? JSON.stringify(teams) : "",
+                              );
+                            }}
+                            options={(
+                              ticketMetadata.data?.teamOptions ?? []
+                            ).map((team) => ({ value: team, label: team }))}
                           />
                           <WorkspaceMultiSelectFilter
                             idPrefix="tickets"

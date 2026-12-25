@@ -201,6 +201,29 @@ defmodule Minions.TicketPaginationTest do
              [{"CYCLE", "Cycle 15"}, {"CYCLE", "Release"}]
   end
 
+  test "team filters match any listed team, combine with other filters and offer distinct options" do
+    for identifier <- ["CORE-1", "CORE-2", "COREX-1", "GROW-1", "example/app#7"] do
+      Store.create(Ticket, %{
+        linear_id: Ash.UUID.generate(),
+        identifier: identifier,
+        title: "Ticket",
+        archived: identifier == "CORE-2"
+      })
+    end
+
+    ids = fn args -> Enum.map(page(args, 0).results, & &1.identifier) end
+    assert %{count: 5} = page(%{teams: []}, 0)
+    assert ids.(%{teams: ["CORE"]}) == ["CORE-1", "CORE-2"]
+    assert Enum.sort(ids.(%{teams: ["GROW", "example/app"]})) == ["GROW-1", "example/app#7"]
+    assert ids.(%{teams: ["CORE"], archived: false}) == ["CORE-1"]
+    assert %{count: 0} = page(%{teams: ["OTHER"]}, 0)
+
+    options = Ticket |> Ash.Query.for_read(:team_options) |> Ash.read!()
+
+    assert Enum.sort(Enum.map(options, & &1.team_key)) ==
+             ["CORE", "COREX", "GROW", "example/app"]
+  end
+
   test "ticket IDs sort by team key, then numerically by ticket number" do
     for identifier <- ["PROJ-1003", "GROW-7", "PROJ-999", "PROJ-12", "ODD"] do
       Store.create(Ticket, %{linear_id: Ash.UUID.generate(), identifier: identifier, title: "T"})

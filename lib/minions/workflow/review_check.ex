@@ -59,7 +59,7 @@ defmodule Minions.Workflow.ReviewCheck do
           do:
             fail(
               "invalid_model",
-              "Choose a model for #{harness.label} in Settings → PR Assessment."
+              "Choose a model for #{harness.label} in Settings → PR Assessments."
             )
 
         options = Minions.Agents.LaunchOptions.resolve(harness, defaults, params)
