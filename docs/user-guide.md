@@ -208,10 +208,10 @@ tickets in Workspace, Checkouts and Pull Requests.
 **Directories → Active** lists the folders minions may use. **New session** in a
 directory's first column starts a shell, a harness or a skill in the folder
 itself, which doesn't need a Git repository. Use it for skills that don't work
-on a checkout; a skill that requires a pull request or a ticket won't start
-there. **+ Add** adds a folder. minions looks for repositories in it
-only if you tick **Scan for repositories**, so you can add a broad folder, such
-as your home folder, without searching it. **Start scan** scans the ticked
+on a checkout. If the folder has no `.git`, the menu leaves out skills that
+require a Git repository, a pull request or a ticket. **+ Add** adds a folder.
+minions looks for repositories in it only if you tick **Scan for repositories**,
+so you can add a broad folder, such as your home folder, without searching it. **Start scan** scans the ticked
 directories now, skipping folders it can't read, and lists the repositories it
 finds in Checkouts. **Remove** stops new sessions in a directory and the
 checkouts beneath it; nothing is deleted.
@@ -340,7 +340,7 @@ as `/settings/pr-assessment`, so you can bookmark it or share a link to it.
 
 | Tab | What it holds |
 | --- | --- |
-| General | **Minion animations**, on by default. Off, the sidebar logo animates only when clicked; the sign-in page's always animates |
+| General | Your **Minion animations** choice, on by default. Off, the sidebar logo animates only when clicked; the sign-in page's always animates |
 | Checkouts | [Refresh intervals](#refresh-intervals) for Git state and scans |
 | GitHub | The `gh` connection, the [account each repository uses](#github-identities), and the pull request refresh interval |
 | Harnesses | [Each agent CLI](#harnesses), its [usage](#harness-usage), and how often usage is checked |
@@ -355,8 +355,8 @@ as `/settings/pr-assessment`, so you can bookmark it or share a link to it.
 | tmux | [Esc, scrollback and scrollbars](#how-minions-uses-tmux) |
 
 Most settings apply to everyone using the installation. Yours alone are the
-Terminal tab, your own idle limit in Sign-in, and your Linear and Jira
-credentials. Only administrators can change the Sign-in limits for everyone,
+General and Terminal tabs, your own idle limit in Sign-in, and your Linear and
+Jira credentials. Only administrators can change the Sign-in limits for everyone,
 the Linear OAuth app, which ticket systems are enabled, and the GitHub Issues
 repositories.
 
@@ -509,8 +509,10 @@ Each skill has:
 - optional **launch-form fields**: text, pattern, integer, boolean, select
   and multiselect. A select's options can be typed in, or read from the
   repository's releases, tags or branches each time the form opens;
-- **requirements**, a pull request or a reserved ticket, and branches it refuses
-  to run on. They're checked when the skill starts and again on a retry;
+- **requirements**, a Git repository, a pull request or a reserved ticket, and
+  branches it refuses to run on. A folder without `.git` doesn't list a skill
+  with any of the first three under **New session**. They're checked when the
+  skill starts and again on a retry;
 - **sample prompts**, which the launch form's **+ Add** copies into Additional
   instructions.
 

@@ -299,13 +299,21 @@ defmodule Minions.Workflow.Commands do
     end
 
     action :general_settings, :map do
-      run fn _, _ -> {:ok, Minions.Workflow.GeneralSettings.current()} end
+      run fn _, context -> {:ok, %{animate_logo: context.actor.animate_logo}} end
     end
 
     action :update_general_settings, :map do
       argument :animate_logo, :boolean, allow_nil?: false
 
-      run fn input, _ -> Minions.Workflow.GeneralSettings.save(input.arguments) end
+      run fn input, context ->
+        with {:ok, user} <-
+               Ash.update(context.actor, input.arguments,
+                 action: :update_general_settings,
+                 actor: context.actor
+               ) do
+          {:ok, %{animate_logo: user.animate_logo}}
+        end
+      end
     end
 
     action :inbox_settings, :map do

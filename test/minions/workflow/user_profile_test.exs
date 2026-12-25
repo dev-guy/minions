@@ -31,6 +31,27 @@ defmodule Minions.UserProfileTest do
     assert Ash.get!(Minions.Accounts.User, alice.id, authorize?: false).terminal_font_size == 18
   end
 
+  test "minion animations are on by default and each user has their own choice" do
+    alice = Ash.Seed.seed!(Minions.Accounts.User, %{email: "logo-alice@example.test"})
+    bob = Ash.Seed.seed!(Minions.Accounts.User, %{email: "logo-bob@example.test"})
+
+    assert {:ok, %{animate_logo: true}} = general_settings(:general_settings, %{}, alice)
+
+    assert {:ok, %{animate_logo: false}} =
+             general_settings(:update_general_settings, %{animate_logo: false}, alice)
+
+    alice = Ash.get!(Minions.Accounts.User, alice.id, authorize?: false)
+    bob = Ash.get!(Minions.Accounts.User, bob.id, authorize?: false)
+    assert {:ok, %{animate_logo: false}} = general_settings(:general_settings, %{}, alice)
+    assert {:ok, %{animate_logo: true}} = general_settings(:general_settings, %{}, bob)
+
+    assert {:error, _} =
+             Ash.update(alice, %{animate_logo: true},
+               action: :update_general_settings,
+               actor: bob
+             )
+  end
+
   test "terminal preferences accept custom font families and reject invalid values" do
     user = Ash.Seed.seed!(Minions.Accounts.User, %{email: "terminal-validation@example.test"})
 
@@ -81,6 +102,12 @@ defmodule Minions.UserProfileTest do
 
     assert Ash.get!(Minions.Accounts.User, user.id, authorize?: false).terminal_cursor_style ==
              :bar
+  end
+
+  defp general_settings(action, input, actor) do
+    Minions.Workflow.Commands
+    |> Ash.ActionInput.for_action(action, input, actor: actor)
+    |> Ash.run_action()
   end
 
   defp save_terminal_settings(actor, family, size, cursor \\ %{}) do

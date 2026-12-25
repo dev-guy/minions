@@ -219,7 +219,6 @@ defmodule Minions.Workflow do
     resource Minions.Workflow.PromptSettings
     resource Minions.Workflow.RefreshSettings
     resource Minions.Workflow.InboxSettings
-    resource Minions.Workflow.GeneralSettings
     resource Minions.Workflow.TmuxSettings
     resource Minions.Workflow.SessionSettings
     resource Minions.Agents.ShellSession

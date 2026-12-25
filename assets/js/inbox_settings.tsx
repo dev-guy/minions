@@ -34,10 +34,10 @@ export function InboxSettings() {
     >
       <h2 id="inbox-settings-title">Purging</h2>
       <p className="muted">
-        Applies to everyone using this application. A background purge deletes
-        inbox items, open or in History, whose event happened longer ago than
-        the retention period. It runs on its schedule even while nobody is
-        signed in, and a new schedule takes effect within a minute.
+        A background purge deletes inbox items, open or in History, whose event
+        happened longer ago than the retention period. It runs on its schedule
+        even while nobody is signed in, and a new schedule takes effect within a
+        minute.
       </p>
       {settings.isPending ? (
         <p role="status">Loading inbox settings…</p>

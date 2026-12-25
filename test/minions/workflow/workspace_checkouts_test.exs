@@ -537,6 +537,28 @@ defmodule Minions.WorkspaceCheckoutsTest do
     assert Store.get(Minions.Workflow.Checkout, id).kind == "directory"
   end
 
+  test "a folder has Git when it holds .git, scanned or not", context do
+    plain = Path.join(context.root, "plain")
+    File.mkdir!(plain)
+    repository = checkout(context.root)
+
+    has_git = fn path ->
+      path
+      |> Minions.LocalGit.Discovery.ensure_root_checkout!()
+      |> Ash.load!(:has_git)
+      |> Map.fetch!(:has_git)
+    end
+
+    refute has_git.(plain)
+    assert has_git.(repository)
+
+    # The checkout tables send it to the New session menu too.
+    assert {:ok, _} = Actions.run(:add_workspace_checkout, %{path: plain}, context.actor)
+
+    assert %{results: [%{"hasGit" => false}]} =
+             Minions.Workflow.CheckoutTable.page(%{"view" => "checkouts"}, context.actor)
+  end
+
   test "only directories chosen for it are scanned", context do
     outside = Path.join(System.tmp_dir!(), "minions-unscanned-#{Ash.UUID.generate()}")
     File.mkdir_p!(outside)

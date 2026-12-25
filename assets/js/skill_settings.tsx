@@ -80,7 +80,7 @@ type Draft = {
   description: string;
   skill: string;
   template: string;
-  requires: ("pr" | "ticket")[];
+  requires: ("git" | "pr" | "ticket")[];
   branchNot: string;
   samplePrompts: SamplePromptDraft[];
   // Harness keys; empty means every harness that runs skills.
@@ -878,6 +878,48 @@ function SkillEditor({
             Enabled
           </label>
         </fieldset>
+        <fieldset disabled={saving}>
+          <legend>Requirements</legend>
+          <div className="agent-review-mode">
+            {(
+              [
+                ["git", "A Git repository"],
+                ["pr", "A PR for the checkout's branch"],
+                ["ticket", "A reserved ticket"],
+              ] as const
+            ).map(([value, label]) => (
+              <label key={value}>
+                <input
+                  type="checkbox"
+                  checked={draft.requires.includes(value)}
+                  onChange={(e) =>
+                    set(
+                      "requires",
+                      e.target.checked
+                        ? [...draft.requires, value]
+                        : draft.requires.filter((r) => r !== value),
+                    )
+                  }
+                />{" "}
+                {label}
+              </label>
+            ))}
+          </div>
+          <label htmlFor={`${id}-branch-not`}>
+            Not on branches <small>Optional, comma-separated</small>
+            <input
+              id={`${id}-branch-not`}
+              value={draft.branchNot}
+              placeholder="main"
+              onChange={(e) => set("branchNot", e.target.value)}
+            />
+          </label>
+          <small className="muted">
+            A folder without Git doesn't list skills that need any of these.
+            Checked when the skill starts and when it is retried. A retry also
+            stops if the ticket, branch or PR its arguments used has changed.
+          </small>
+        </fieldset>
         <label htmlFor={`${id}-description`}>
           Description <small>Optional; shown above the form</small>
           <textarea
@@ -1263,47 +1305,6 @@ function SkillEditor({
             prompts={draft.samplePrompts}
             onChange={(prompts) => set("samplePrompts", prompts)}
           />
-        </fieldset>
-
-        <fieldset disabled={saving}>
-          <legend>Requirements</legend>
-          <div className="agent-review-mode">
-            {(
-              [
-                ["pr", "A PR for the checkout's branch"],
-                ["ticket", "A reserved ticket"],
-              ] as const
-            ).map(([value, label]) => (
-              <label key={value}>
-                <input
-                  type="checkbox"
-                  checked={draft.requires.includes(value)}
-                  onChange={(e) =>
-                    set(
-                      "requires",
-                      e.target.checked
-                        ? [...draft.requires, value]
-                        : draft.requires.filter((r) => r !== value),
-                    )
-                  }
-                />{" "}
-                {label}
-              </label>
-            ))}
-          </div>
-          <label htmlFor={`${id}-branch-not`}>
-            Not on branches <small>Optional, comma-separated</small>
-            <input
-              id={`${id}-branch-not`}
-              value={draft.branchNot}
-              placeholder="main"
-              onChange={(e) => set("branchNot", e.target.value)}
-            />
-          </label>
-          <small className="muted">
-            Checked when the skill starts and when it is retried. A retry also
-            stops if the ticket, branch or PR its arguments used has changed.
-          </small>
         </fieldset>
 
         <footer className="agent-footer">

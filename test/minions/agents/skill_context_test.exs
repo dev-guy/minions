@@ -116,6 +116,18 @@ defmodule Minions.Agents.SkillContextTest do
     assert_raise Error, fn -> SkillContext.resolve!(context, ["release.latest.url"]) end
   end
 
+  test "a skill that requires Git starts only in a folder with .git", %{context: context} do
+    definition = %{label: "Commit", template: "", requires: [:git], branch_not: []}
+    assert :ok = SkillContext.check_requirements!(definition, context)
+    assert SkillContext.dependencies(definition) == []
+
+    File.rm_rf!(Path.join(context["checkout.path"], ".git"))
+
+    assert_raise Error, ~r/needs a folder with a Git repository/, fn ->
+      SkillContext.check_requirements!(definition, context)
+    end
+  end
+
   test "a checkout without tags has no git.tag", %{context: context} do
     System.cmd("git", ["-C", context["checkout.path"], "tag", "-d", "v0.9.0"])
     assert SkillSources.nearest_tag(context["checkout.path"]) == {:ok, nil}

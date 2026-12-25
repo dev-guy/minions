@@ -7,7 +7,7 @@ type GeneralPreferences = { animate_logo: boolean };
 const key = ["general-settings"];
 const defaults: GeneralPreferences = { animate_logo: true };
 
-// The installation-wide general settings; defaults until they load.
+// The signed-in user's general settings; defaults until they load.
 export function useGeneralSettings(): GeneralPreferences {
   const settings = useQuery({
     queryKey: key,
@@ -19,7 +19,7 @@ export function useGeneralSettings(): GeneralPreferences {
   return settings.data ?? defaults;
 }
 
-// Preferences for everyone using this application that fit no other tab.
+// The user's own preferences that fit no other tab.
 export function GeneralSettings() {
   const settings = useQuery({
     queryKey: key,
@@ -40,7 +40,6 @@ export function GeneralSettings() {
       aria-labelledby="general-settings-title"
     >
       <h2 id="general-settings-title">General</h2>
-      <p className="muted">Applies to everyone using this application.</p>
       {settings.isPending ? (
         <p role="status">Loading general settings…</p>
       ) : settings.isError ? (

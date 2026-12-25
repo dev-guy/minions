@@ -107,7 +107,7 @@ export type SkillDefinitionResourceSchema = {
   key: string;
   label: string;
   position: number;
-  requires: Array<"pr" | "ticket">;
+  requires: Array<"git" | "pr" | "ticket">;
   samplePrompts: Array<string>;
   skill: string;
   template: string;
@@ -127,7 +127,7 @@ export type SkillDefinitionAttributesOnlySchema = {
   key: string;
   label: string;
   position: number;
-  requires: Array<"pr" | "ticket">;
+  requires: Array<"git" | "pr" | "ticket">;
   samplePrompts: Array<string>;
   skill: string;
   template: string;
@@ -247,12 +247,13 @@ export type AgentSettingsAttributesOnlySchema = {
 // Checkout Schema
 export type CheckoutResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "available" | "branch" | "comment" | "dirty" | "error" | "id" | "insertedAt" | "kind" | "lastTerminalUsedAt" | "localCommits" | "observedAt" | "path" | "prApprovalSyncedAt" | "prApprovals" | "prBody" | "prChoice" | "prDraft" | "prError" | "prNumber" | "prReviewDecision" | "prState" | "prTitle" | "prUrl" | "removedAt" | "repositoryId" | "title" | "updatedAt" | "upstreamGone";
+  __primitiveFields: "available" | "branch" | "comment" | "dirty" | "error" | "hasGit" | "id" | "insertedAt" | "kind" | "lastTerminalUsedAt" | "localCommits" | "observedAt" | "path" | "prApprovalSyncedAt" | "prApprovals" | "prBody" | "prChoice" | "prDraft" | "prError" | "prNumber" | "prReviewDecision" | "prState" | "prTitle" | "prUrl" | "removedAt" | "repositoryId" | "title" | "updatedAt" | "upstreamGone";
   available: boolean;
   branch: string | null;
   comment: string | null;
   dirty: boolean;
   error: string | null;
+  hasGit: boolean;
   id: UUID;
   insertedAt: UtcDateTimeUsec;
   kind: string;
@@ -1542,10 +1543,10 @@ export type SkillDefinitionFilterInput = {
   };
 
   requires?: {
-    eq?: Array<"pr" | "ticket">;
-    notEq?: Array<"pr" | "ticket">;
-    in?: Array<Array<"pr" | "ticket">>;
-    has?: "pr" | "ticket";
+    eq?: Array<"git" | "pr" | "ticket">;
+    notEq?: Array<"git" | "pr" | "ticket">;
+    in?: Array<Array<"git" | "pr" | "ticket">>;
+    has?: "git" | "pr" | "ticket";
   };
 
   samplePrompts?: {

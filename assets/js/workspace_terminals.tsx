@@ -57,7 +57,7 @@ type Shell = {
 };
 type Checkout = Pick<
   Dashboard["checkouts"][number],
-  "id" | "title" | "path"
+  "id" | "title" | "path" | "hasGit"
 > & {
   kind?: string;
   prUrl?: string | null;
@@ -324,6 +324,7 @@ export function WorkspaceTerminals({
         types: sessionTypes({
           harnesses: harnesses.data,
           skills: skills.data,
+          hasGit: checkout.hasGit,
           disabledReason: disabled
             ? "Wait for the current action to finish."
             : undefined,
