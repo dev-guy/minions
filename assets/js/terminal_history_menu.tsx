@@ -942,7 +942,7 @@ export function SessionHeaderLinks({
 
 // Width of the hover card's terminal preview: as wide as the session's own
 // preview, within the window beside the sidebar.
-const cardPreviewWidth = () => Math.min(720, window.innerWidth - 300);
+const cardPreviewWidth = () => Math.min(720, window.innerWidth - 362);
 
 // The session's visible terminal screen, shown under the hover card's links
 // once the pointer has rested on the session as long as other previews wait.
@@ -1154,16 +1154,20 @@ function useCheckoutName() {
 const MIN_LABEL_LETTERS = 5;
 
 // `text` cut to at most `cap` letters (never fewer than MIN_LABEL_LETTERS),
-// with an ellipsis when cut.
-function capLabel(text: string, cap: number) {
+// with an ellipsis at the cut end.
+function capLabel(text: string, cap: number, cut: "start" | "end") {
   const keep = Math.max(cap, MIN_LABEL_LETTERS);
-  return text.length <= keep ? text : `${text.slice(0, keep).trimEnd()}…`;
+  if (text.length <= keep) return text;
+  return cut === "start"
+    ? `…${text.slice(-keep).trimStart()}`
+    : `${text.slice(0, keep).trimEnd()}…`;
 }
 
 // A sidebar session's label: its checkout, then its name, each cut short
-// with an ellipsis when the sidebar is too narrow for it. Both are cut here
-// rather than by CSS, so each keeps its first few letters and no gap is left
-// before the separator.
+// with an ellipsis when the sidebar is too narrow for it. The checkout loses
+// its start, since checkout names often differ only at the end; the name loses
+// its end. Both are cut here rather than by CSS, so each keeps a few letters
+// and no gap is left before the separator.
 function SidebarSessionLabel({
   checkout,
   name,
@@ -1180,8 +1184,8 @@ function SidebarSessionLabel({
     const nameElement = nameRef.current;
     if (!label || !checkoutElement || !nameElement) return;
     const show = (cap: number) => {
-      checkoutElement.textContent = capLabel(checkout, cap);
-      nameElement.textContent = capLabel(name, cap);
+      checkoutElement.textContent = capLabel(checkout, cap, "start");
+      nameElement.textContent = capLabel(name, cap, "end");
       return label.scrollWidth <= label.clientWidth;
     };
     // The largest letter cap, shared by both names so the longer one is cut
