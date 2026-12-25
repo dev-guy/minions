@@ -4,14 +4,15 @@ import { headers, rpc, unwrap } from "./api";
 import { WorkspaceChoiceFilter, WorkspaceSearchFilter } from "./choice_filter";
 import { FilterCountChip } from "./filter_count_chip";
 import { JumpToFilters } from "./jump_to_filters";
-import { CycleChips } from "./plan_cycles";
+import { toggleCheckoutSort, type ColumnSort } from "./checkout_sort";
+import { CycleLink } from "./cycle_link";
+import { formatDateTime } from "./dates";
 import {
   TABLE_PAGE_SIZE,
   useInfiniteTable,
   type TablePage,
 } from "./infinite_table";
 import { NewPlanDialog, plansKey } from "./plans";
-import { followLink, routePath } from "./routes";
 import { RowCount } from "./row_count";
 import { TableScroll } from "./table_scroll";
 import { TableEdge, TableLoadState } from "./table_window";
@@ -23,11 +24,15 @@ type PlanRow = {
   id: string;
   name: string;
   active: boolean;
+  insertedAt: string;
   cycles: string[];
   tickets: (TicketLinkTicket & { id: string })[] | null;
 };
 
 const REFRESH_MS = 60_000;
+const COLUMNS = 5;
+
+type PlanSortKey = "name" | "status" | "inserted_at";
 
 // Every plan, to choose the one to open.
 export function PlansList({
@@ -39,10 +44,14 @@ export function PlansList({
 }) {
   const [name, setName] = useStoredFilter("minions.plans-filter.name");
   const [status, setStatus] = useStoredFilter("minions.plans-filter.status");
+  const [sorts, setSorts] = useState<ColumnSort<PlanSortKey>[]>([]);
   const [creating, setCreating] = useState(false);
   const term = useDebounced(name.trim(), SEARCH_DELAY_MS);
+  const sort = sorts.map(({ key, descending }) =>
+    descending ? `-${key}` : key,
+  );
   const table = useInfiniteTable<PlanRow, TablePage<PlanRow>>({
-    key: [...plansKey, "list", term, status],
+    key: [...plansKey, "list", term, status, sort],
     interval: REFRESH_MS,
     loadPage: (offset, signal) =>
       unwrap(
@@ -52,6 +61,7 @@ export function PlansList({
             "id",
             "name",
             "active",
+            "insertedAt",
             "cycles",
             { tickets: ["id", "identifier", "title", "url"] },
           ],
@@ -59,6 +69,7 @@ export function PlansList({
           input: {
             name: term || undefined,
             active: status ? status === "active" : undefined,
+            sort,
           },
           page: { offset, limit: TABLE_PAGE_SIZE, count: true },
         }),
@@ -83,6 +94,35 @@ export function PlansList({
       ).count,
   });
   const count = table.count ?? 0;
+  const sortHeader = (key: PlanSortKey, label: string) => {
+    const index = sorts.findIndex((sort) => sort.key === key);
+    const sort = sorts[index];
+    const direction = sort?.descending ? "descending" : "ascending";
+    return (
+      <th aria-sort={!sort ? "none" : index > 0 ? "other" : direction}>
+        <button
+          id={`sort-plans-${key}`}
+          type="button"
+          className="quiet small"
+          title="Click to sort. Shift-click to add or change a secondary sort."
+          aria-label={`Sort by ${label}${sort ? `, ${direction}, order ${index + 1}` : ""}`}
+          onClick={(event) =>
+            setSorts((current) =>
+              toggleCheckoutSort(current, key, event.shiftKey),
+            )
+          }
+        >
+          {label}
+          {sort && (
+            <span className="sort-precedence">
+              {sort.descending ? "↓" : "↑"}
+              {index + 1}
+            </span>
+          )}
+        </button>
+      </th>
+    );
+  };
   return (
     <>
       {summary}
@@ -160,30 +200,60 @@ export function PlansList({
           <TableScroll table={table}>
             <table id="plans-table">
               <thead>
+                <tr className="table-reset-sorting-row">
+                  <th colSpan={COLUMNS}>
+                    {sorts.length > 0 && (
+                      <button
+                        id="reset-plans-sorting"
+                        type="button"
+                        className="secondary small"
+                        onClick={() => setSorts([])}
+                      >
+                        Reset sorting
+                      </button>
+                    )}
+                    <small>
+                      Shift-click a column heading to sort by multiple columns.
+                      Numbers show sort precedence.
+                    </small>
+                  </th>
+                </tr>
                 <tr>
-                  <th>Plan</th>
-                  <th>Status</th>
+                  {sortHeader("name", "Plan")}
+                  {sortHeader("status", "Status")}
                   <th>Cycles</th>
                   <th>Tickets</th>
+                  {sortHeader("inserted_at", "Created")}
                 </tr>
               </thead>
               <tbody>
-                <TableEdge table={table} direction="previous" columns={4} />
+                <TableEdge
+                  table={table}
+                  direction="previous"
+                  columns={COLUMNS}
+                />
                 {table.rows.map((plan) => (
                   <tr
                     key={plan.id}
                     id={`plan-${plan.id}`}
                     data-table-row={plan.id}
                     data-table-anchor={plan.id}
+                    className="plan-row"
+                    // Clicks on the row's own links and buttons do their own thing.
+                    onClick={(event) => {
+                      if (!(event.target as Element).closest("a, button"))
+                        onOpen(plan.id);
+                    }}
                   >
-                    <td>
-                      <a
-                        className="plan-link"
-                        href={routePath({ view: "plans", planId: plan.id })}
-                        onClick={followLink}
+                    <td className="plan-name-cell">
+                      {/* Opens the row from the keyboard; looks like text. */}
+                      <button
+                        type="button"
+                        className="plan-name"
+                        onClick={() => onOpen(plan.id)}
                       >
                         {plan.name}
-                      </a>
+                      </button>
                     </td>
                     <td>
                       <span
@@ -194,7 +264,13 @@ export function PlansList({
                     </td>
                     <td>
                       {plan.cycles.length > 0 ? (
-                        <CycleChips cycles={plan.cycles} />
+                        <ul className="plan-cycle-links" aria-label="Cycles">
+                          {plan.cycles.map((cycle) => (
+                            <li key={cycle}>
+                              <CycleLink cycle={cycle} />
+                            </li>
+                          ))}
+                        </ul>
                       ) : (
                         <span className="muted">None</span>
                       )}
@@ -212,9 +288,10 @@ export function PlansList({
                         <span className="muted">None</span>
                       )}
                     </td>
+                    <td>{formatDateTime(plan.insertedAt)}</td>
                   </tr>
                 ))}
-                <TableEdge table={table} direction="next" columns={4} />
+                <TableEdge table={table} direction="next" columns={COLUMNS} />
               </tbody>
             </table>
           </TableScroll>

@@ -269,6 +269,7 @@ const ticketFields = [
   "url",
   "linearStatus",
   "cycle",
+  "cycleUrl",
   "archived",
   "assignee",
   "linearCreatedAt",

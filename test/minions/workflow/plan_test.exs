@@ -158,6 +158,29 @@ defmodule Minions.Workflow.PlanTest do
     assert list.(%{name: "%"}) == {[], 0, false}
   end
 
+  test "plans sort by several columns, with the default order breaking ties", %{actor: actor} do
+    [old_a, new_a, b, _c] =
+      for name <- ["A", "A", "B", "C"], do: Workflow.create_plan!(name, actor: actor)
+
+    for plan <- [old_a, b], do: Workflow.set_plan_active!(plan, false, actor: actor)
+
+    list = fn sort ->
+      for plan <- Workflow.list_plans!(%{sort: sort}, actor: actor), do: {plan.name, plan.active}
+    end
+
+    assert list.([]) == [{"C", true}, {"A", true}, {"B", false}, {"A", false}]
+    assert list.(["inserted_at"]) == [{"A", false}, {"A", true}, {"B", false}, {"C", true}]
+    assert list.(["-inserted_at"]) == [{"C", true}, {"B", false}, {"A", true}, {"A", false}]
+    assert list.(["status", "name"]) == [{"A", true}, {"C", true}, {"A", false}, {"B", false}]
+    assert list.(["-status", "-name"]) == [{"B", false}, {"A", false}, {"C", true}, {"A", true}]
+
+    by_name = Workflow.list_plans!(%{sort: ["name", "inserted_at"]}, actor: actor)
+    assert [old_a.id, new_a.id] == by_name |> Enum.take(2) |> Enum.map(& &1.id)
+
+    assert {:error, %Ash.Error.Invalid{}} =
+             Workflow.list_plans(%{sort: ["version"]}, actor: actor)
+  end
+
   test "tickets lists each plan's tickets once, in the plan's order", %{actor: actor} do
     [api, web] = [repo("tickets-api"), repo("tickets-web")]
     [first, second] = [ticket("T-1", "First"), ticket("T-2", "Second")]

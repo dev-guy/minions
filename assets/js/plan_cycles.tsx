@@ -7,9 +7,18 @@ import { headers, rpc, unwrap } from "./api";
 const SEPARATOR = " · ";
 const MAX_CYCLES = 20;
 
+type CycleOption = { label: string; url?: string | null };
+
+export const cycleLabel = (team: string | null | undefined, cycle: string) =>
+  team ? `${team}${SEPARATOR}${cycle}` : cycle;
+
 // Every Linear cycle, labelled "TEAM · name".
-function useLinearCycles() {
+function useLinearCycles(options?: {
+  enabled: boolean;
+  retryOnMount: boolean;
+}) {
   return useQuery({
+    ...options,
     queryKey: ["linear-cycles"],
     queryFn: async () =>
       (
@@ -18,7 +27,7 @@ function useLinearCycles() {
             headers: headers(),
             input: { kind: "cycle", teamPrefixes: [] },
           }),
-        )) as { options: { id: string; label: string }[] }
+        )) as { options: (CycleOption & { id: string })[] }
       ).options,
     staleTime: 300_000,
     retry: false,
@@ -39,29 +48,49 @@ export function useLinearCycleIds(cycles: string[]) {
     .map((option) => option.id);
 }
 
-// Linear's cycles plus those of tracked tickets, so cycles still show when
-// Linear can't be reached.
-function useCycleOptions() {
-  const linear = useLinearCycles();
-  const tracked = useQuery({
+// The cycles of tracked tickets, including Jira sprints.
+function useTrackedCycles(options?: { enabled: boolean }) {
+  return useQuery({
+    ...options,
     queryKey: ["ticketTeamCycleOptions"],
     queryFn: async () =>
       (
         await unwrap(
           rpc.ticketTeamCycleOptions({
             headers: headers(),
-            fields: ["teamKey", "cycle"],
+            fields: ["teamKey", "cycle", "cycleUrl"],
           }),
         )
-      ).flatMap(({ teamKey, cycle }) =>
-        cycle ? [teamKey ? `${teamKey}${SEPARATOR}${cycle}` : cycle] : [],
+      ).flatMap(({ teamKey, cycle, cycleUrl }): CycleOption[] =>
+        cycle ? [{ label: cycleLabel(teamKey, cycle), url: cycleUrl }] : [],
       ),
     staleTime: 60_000,
   });
+}
+
+// The page of a cycle in its ticket system, or null when it isn't known. A
+// name without a team has a page only when it belongs to one team's cycle.
+export function useCycleUrl(label: string, enabled: boolean) {
+  // Many links share these queries: a failed one isn't repeated for each.
+  const linear = useLinearCycles({ enabled, retryOnMount: false });
+  const tracked = useTrackedCycles({ enabled });
+  const urls = new Set(
+    [...(linear.data ?? []), ...(tracked.data ?? [])].flatMap((option) =>
+      option.url && matchesCycle(option.label, label) ? [option.url] : [],
+    ),
+  );
+  return urls.size === 1 ? [...urls][0] : null;
+}
+
+// Linear's cycles plus those of tracked tickets, so cycles still show when
+// Linear can't be reached.
+function useCycleOptions() {
+  const linear = useLinearCycles();
+  const tracked = useTrackedCycles();
   return {
     options: [
       ...(linear.data ?? []).map((option) => option.label),
-      ...(tracked.data ?? []),
+      ...(tracked.data ?? []).map((option) => option.label),
     ],
     loading: linear.isPending || tracked.isPending,
     linearFailed: linear.isError,

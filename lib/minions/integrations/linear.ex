@@ -331,9 +331,14 @@ defmodule Minions.Integrations.Linear do
 
     {field, filter_type, selection} =
       case kind do
-        "assignee" -> {"users", "UserFilter", "id name displayName email"}
-        "cycle" -> {"cycles", "CycleFilter", "id name number team { key }"}
-        "status" -> {"workflowStates", "WorkflowStateFilter", "id name team { key }"}
+        "assignee" ->
+          {"users", "UserFilter", "id name displayName email"}
+
+        "cycle" ->
+          {"cycles", "CycleFilter", "id name number team { key organization { urlKey } }"}
+
+        "status" ->
+          {"workflowStates", "WorkflowStateFilter", "id name team { key }"}
       end
 
     filter =
@@ -360,7 +365,8 @@ defmodule Minions.Integrations.Linear do
                 "#{get_in(node, ["team", "key"])} · #{node["name"]}"
             end
 
-          %{id: node["id"], label: label}
+          option = %{id: node["id"], label: label}
+          if kind == "cycle", do: Map.put(option, :url, option_cycle_url(node)), else: option
         end)
         |> Enum.sort_by(&String.downcase(&1.label))
     }
@@ -700,6 +706,29 @@ defmodule Minions.Integrations.Linear do
   defp cycle_label(%{"number" => number}) when is_integer(number), do: "Cycle #{number}"
   defp cycle_label(_cycle), do: nil
 
+  defp option_cycle_url(%{
+         "number" => number,
+         "team" => %{"key" => team, "organization" => %{"urlKey" => workspace}}
+       }),
+       do: cycle_url(workspace, team, number)
+
+  defp option_cycle_url(_cycle), do: nil
+
+  # An issue's own URL names its workspace, and its identifier the team whose cycle it is in.
+  defp issue_cycle_url(%{"cycle" => %{"number" => number}, "url" => url}) when is_binary(url) do
+    case Regex.run(~r{\Ahttps://linear\.app/([^/]+)/issue/([^/]+)-\d+(?:/|\z)}, url) do
+      [_, workspace, team] -> cycle_url(workspace, team, number)
+      nil -> nil
+    end
+  end
+
+  defp issue_cycle_url(_issue), do: nil
+
+  defp cycle_url(workspace, team, number) when is_integer(number),
+    do: "https://linear.app/#{workspace}/team/#{team}/cycle/#{number}"
+
+  defp cycle_url(_workspace, _team, _number), do: nil
+
   defp observe(issue) do
     upsert(Ticket, [linear_id: issue["id"]], %{
       linear_id: issue["id"],
@@ -712,6 +741,7 @@ defmodule Minions.Integrations.Linear do
       assignee: get_in(issue, ["assignee", "displayName"]) || get_in(issue, ["assignee", "name"]),
       linear_created_at: issue["createdAt"],
       cycle: cycle_label(issue["cycle"]),
+      cycle_url: issue_cycle_url(issue),
       parent_identifier: get_in(issue, ["parent", "identifier"]),
       parent_title: get_in(issue, ["parent", "title"]),
       synced_at: now()

@@ -434,6 +434,11 @@ references into documents. These IDs also distinguish issues with the same
 number in different systems. Administrators can disable a system to pause
 searches and refreshes while keeping tracked tickets and their links.
 
+The **Cycle** column of **Tickets → Tracked** shows a ticket's Linear cycle or
+Jira sprint, linked to its ticket system. GitHub Issues has no cycles. A Jira
+ticket tracked before minions read sprints shows its sprint after its next
+refresh.
+
 ## Linear
 
 minions reads Linear to search tickets and show their titles. It only asks for
@@ -897,14 +902,17 @@ or a sprint. A plan item is a ticket's change in one repository, made in one
 checkout: a ticket that changes several repositories has one item per
 repository, each with its own checkout and status.
 
-The page lists every plan with its status, Linear cycles and tickets, active
-plans first. To find one, type part of its name in the **Name** filter, or
+The page lists every plan with its status, cycles, tickets and when it was
+created, active plans first and newest first. Choose the **Plan**, **Status** or
+**Created** heading to sort by it, and Shift-click another to sort by several.
+A cycle's name and its ↗ open it in Linear, or open the sprint's
+issues in Jira; a cycle minions can't find there stays plain text. To find one, type part of its name in the **Name** filter, or
 choose **Active** or **Inactive** under **Status**. The four boxes above the
 list count work in development, work in review, reserved checkouts and
 checkouts with an approved pull request across all of minions, not just the
 plans listed.
 
-Choose a plan's name to open it on its own page, with **Queue**, **Tickets** and
+Click anywhere in a plan's row to open it on its own page, with **Queue**, **Tickets** and
 **Cycles** tabs. **← All plans** returns to the list. Each plan has its own
 address, `/plans/<id>`, so you can bookmark or share it; add `/tickets` or
 `/cycles` to open it on that tab.

@@ -186,7 +186,16 @@ defmodule Minions.TicketPaginationTest do
     options = Ticket |> Ash.Query.for_read(:cycle_options) |> Ash.read!()
     assert Enum.map(options, & &1.cycle) == ["Cycle 15", "Release", nil]
 
+    # A cycle's URL is offered even when only one of its tickets has it.
+    [first | _] = page(%{cycles: ["Cycle 15"]}, 25).results
+    Ash.update!(first, %{cycle_url: "https://linear.app/example/team/PROJ/cycle/15"})
+
     team_options = Ticket |> Ash.Query.for_read(:team_cycle_options) |> Ash.read!()
+
+    assert "https://linear.app/example/team/PROJ/cycle/15" in Enum.map(
+             team_options,
+             & &1.cycle_url
+           )
 
     assert Enum.map(team_options, &{&1.team_key, &1.cycle}) ==
              [{"CYCLE", "Cycle 15"}, {"CYCLE", "Release"}]
