@@ -138,6 +138,10 @@ defmodule Minions.Workflow.CheckoutTableTest do
     assert roots.(%{has_session: false}) == ["/example", "/example/closed"]
     assert roots.(%{}) == ["/example", "/example/agent", "/example/closed"]
     assert roots.(%{descending: true}) == Enum.reverse(roots.(%{}))
+    assert roots.(%{name: "AGE"}) == ["/example/agent"]
+    assert roots.(%{name: "example", has_session: false}) == ["/example", "/example/closed"]
+    assert roots.(%{name: "%"}) == []
+    assert roots.(%{name: ""}) == roots.(%{})
 
     repo = Store.create(Repository, %{name: "Example", remote: "https://example.test/repo.git"})
 

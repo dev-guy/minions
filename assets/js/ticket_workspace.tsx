@@ -400,7 +400,7 @@ export function TicketWorkspace({
         <div className="stack-tight">
           <p role="status">
             {roots.length === 0
-              ? "Add a directory to tell Minions where to look for checkouts."
+              ? "Add a directory to tell Minions where to look for checkouts. You can manage it later on the Directories page."
               : repositories.length === 0
                 ? "No repositories found. Scan a directory that contains a local GitHub checkout."
                 : "Add a directory outside Git checkouts and reserved folders."}

@@ -2081,7 +2081,7 @@ dialog button.small {
   gap: 16px;
   margin-bottom: 32px;
 }
-/* Plans shows four of the boxes, inside its panel. */
+/* Plans shows four of the boxes, above its table. */
 .stats.plan-stats {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-bottom: 20px;
@@ -7608,8 +7608,12 @@ input[id^="rename-terminal-name-"]::selection {
 .model-list li:hover {
   background: #f3f6f8;
 }
+.empty-actions {
+  justify-content: center;
+}
 .model-actions {
   display: flex;
+  align-items: center;
   gap: 6px;
 }
 .model-add {
@@ -8616,6 +8620,7 @@ dialog button.reminder-dismiss {
 .sample-prompt-actions {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 6px;
 }
 
@@ -9686,8 +9691,6 @@ button.agent-inbox-toast-inbox:hover {
   flex-direction: column;
   gap: 14px;
   padding: 20px 24px;
-  /* The plan menu can be taller than a panel with few items. */
-  overflow: visible;
 }
 .plans > p,
 .plan-entry p {
@@ -9697,89 +9700,34 @@ button.agent-inbox-toast-inbox:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 16px;
+  gap: 8px 12px;
 }
-.plans-actions {
+.plans-header h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.plans-back {
+  align-self: flex-start;
+  font-size: 13px;
+}
+.plan-link {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.plan-ticket-ids {
   display: flex;
-  justify-content: flex-end;
-  margin-bottom: 8px;
-}
-.plan-menu {
-  position: relative;
-  flex: 0 1 320px;
-  min-width: 0;
-}
-.app-shell button.plan-menu-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  font-size: 14px;
-  text-align: left;
-}
-.plan-menu-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.plan-menu-popup {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  z-index: 6;
-  width: max(100%, min(320px, 80vw));
-  padding: 8px;
-  border: 1px solid #c4d9f1;
-  border-radius: 8px;
-  background: #fff;
-  box-shadow: 0 8px 24px #25312e20;
-  animation: workspace-combobox-in 120ms ease-out;
-}
-.plan-menu-popup > input {
-  width: 100%;
-}
-.app-shell .plan-menu-popup > p {
-  margin: 8px;
-}
-.plan-menu-popup ul {
+  flex-wrap: wrap;
+  gap: 4px 12px;
   margin: 0;
   padding: 0;
   list-style: none;
+  white-space: nowrap;
 }
-.plan-menu-popup > ul {
-  max-height: 300px;
-  margin-top: 6px;
-  overflow: auto;
-}
-.plan-menu-popup [role="option"] {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px 8px;
-  border-radius: 4px;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-  transition: background-color 80ms ease;
-}
-.plan-menu-popup [role="option"][data-highlighted] {
-  background: #eaf3ff;
-}
-.plan-menu-popup [aria-selected="true"] {
-  font-weight: 600;
-}
-.plan-menu-group {
-  display: block;
-  padding: 8px 8px 4px;
-  color: #4b6789;
-  font-size: 12px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .plan-menu-popup {
-    animation: none;
-  }
+/* The last column, so titles and the icons' tips open leftward, inside the
+   table. */
+.app-shell .plan-ticket-ids [data-tooltip]::after {
+  left: auto;
+  right: 0;
 }
 .plan-entries,
 .plan-ticket-results,
@@ -10021,16 +9969,6 @@ dialog label:has(#reserve-ticket-search) {
   margin-bottom: 16px;
   border-bottom: 0;
 }
-.plan-cycles {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-.plan-cycles-label {
-  font-weight: 600;
-}
 .plan-cycle-list {
   display: flex;
   flex-wrap: wrap;
@@ -10064,6 +10002,20 @@ dialog label:has(#reserve-ticket-search) {
   padding: 0 0 4px;
   font-size: 12px;
 }
+.plan-cycles-form {
+  display: grid;
+  gap: 16px;
+  max-width: 560px;
+}
+.plan-cycles-form > .plan-cycle-picker {
+  margin-top: 0;
+}
+.plan-cycles-form > .dialog-footer {
+  margin-top: 0;
+}
+.plan-cycle-picker > input[type="search"] {
+  width: 100%;
+}
 .app-shell .plan-cycle-picker p {
   margin: 0;
 }
@@ -10088,7 +10040,8 @@ dialog label:has(#reserve-ticket-search) {
 .plan-cycle-options > [role="group"] {
   width: 100%;
 }
-dialog .plan-cycle-options label {
+.app-shell .plan-cycle-options label {
+  display: flex;
   flex-direction: row;
   align-items: center;
   gap: 8px;
@@ -10099,7 +10052,7 @@ dialog .plan-cycle-options label {
   cursor: pointer;
   transition: background-color 80ms ease;
 }
-dialog .plan-cycle-options label:hover {
+.app-shell .plan-cycle-options label:hover {
   background: #eaf3ff;
 }
 .app-shell button.plan-cycle-remove {

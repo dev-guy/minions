@@ -8251,12 +8251,45 @@ export async function validateCreatePlan(
 }
 
 
-export type ListPlansFields = UnifiedFieldSelection<PlanResourceSchema>[];
-export type InferListPlansResult<
-  Fields extends Readonly<ListPlansFields>,
-> = Array<InferResult<PlanResourceSchema, Fields>>;
+export type ListPlansInput = {
+  name?: string | null | undefined;
+  active?: boolean | null | undefined;
+};
 
-export type ListPlansResult<Fields extends Readonly<ListPlansFields>> = | { success: true; data: InferListPlansResult<Fields>; }
+export type ListPlansFields = UnifiedFieldSelection<PlanResourceSchema>[];
+
+
+export type InferListPlansResult<
+  Fields extends Readonly<ListPlansFields> | undefined,
+  Page extends ListPlansConfig["page"] = undefined
+> = ConditionalPaginatedResult<Page, Array<InferResult<PlanResourceSchema, Fields>>, {
+  results: Array<InferResult<PlanResourceSchema, Fields>>;
+  hasMore: boolean;
+  limit: number;
+  offset: number;
+  count?: number | null;
+  type: "offset";
+}>;
+
+export type ListPlansConfig = {
+  tenant?: string;
+  input?: ListPlansInput;
+  fields: Readonly<ListPlansFields>;
+  filter?: PlanFilterInput;
+  sort?: SortString<PlanSortField> | SortString<PlanSortField>[];
+  page?: {
+    limit?: number;
+    offset?: number;
+    after?: never;
+    before?: never;
+    count?: boolean;
+  } | false;
+  headers?: Record<string, string>;
+  fetchOptions?: RequestInit;
+  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+};
+
+export type ListPlansResult<Fields extends Readonly<ListPlansFields>, Page extends ListPlansConfig["page"] = undefined> = | { success: true; data: InferListPlansResult<Fields, Page>; }
 | { success: false; errors: AshRpcError[]; }
 
 ;
@@ -8266,26 +8299,20 @@ export type ListPlansResult<Fields extends Readonly<ListPlansFields>> = | { succ
  *
  * @ashActionType :read
  */
-export async function listPlans<Fields extends Readonly<ListPlansFields>>(
-  config: {
-  tenant?: string;
-  fields: Fields;
-  filter?: PlanFilterInput;
-  sort?: SortString<PlanSortField> | SortString<PlanSortField>[];
-  headers?: Record<string, string>;
-  fetchOptions?: RequestInit;
-  customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
-}
-): Promise<ListPlansResult<Fields>> {
+export async function listPlans<Fields extends Readonly<ListPlansFields>, Config extends ListPlansConfig = ListPlansConfig>(
+  config: Config & { fields: Fields }
+): Promise<ListPlansResult<Fields, Config["page"]>> {
   const payload = {
     action: "list_plans",
     ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input,
     ...(config.fields !== undefined && { fields: config.fields }),
     ...(config.filter && { filter: config.filter }),
-    ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort })
+    ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
+    ...(config.page !== undefined && { page: config.page })
   };
 
-  return executeActionRpcRequest<ListPlansResult<Fields>>(
+  return executeActionRpcRequest<ListPlansResult<Fields, Config["page"]>>(
     payload,
     config
   );
@@ -8301,6 +8328,7 @@ export async function listPlans<Fields extends Readonly<ListPlansFields>>(
 export async function validateListPlans(
   config: {
   tenant?: string;
+  input?: ListPlansInput;
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -8308,7 +8336,8 @@ export async function validateListPlans(
 ): Promise<ValidationResult> {
   const payload = {
     action: "list_plans",
-    ...(config.tenant !== undefined && { tenant: config.tenant })
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
   };
 
   return executeValidationRpcRequest<ValidationResult>(
@@ -9609,6 +9638,7 @@ export async function validateListReviewCycles(
 
 
 export type ListScanRootsPageInput = {
+  name?: string | null | undefined;
   hasSession?: boolean | null | undefined;
   descending?: boolean | undefined;
 };

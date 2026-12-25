@@ -3,8 +3,13 @@ import { AgentActions } from "./agent_actions";
 import { headers, rpc, unwrap, type Dashboard } from "./api";
 import { dashboardActor } from "./dashboard_actor";
 import { FilterCountChip } from "./filter_count_chip";
+import { IconButton } from "./icon_button";
 import { JumpToFilters } from "./jump_to_filters";
-import { hasSession, SessionsFilter } from "./choice_filter";
+import {
+  hasSession,
+  SessionsFilter,
+  WorkspaceSearchFilter,
+} from "./choice_filter";
 import type { DirectoriesTab } from "./routes";
 import { CopyIconButton } from "./checkout_path";
 import { formatDateTime } from "./dates";
@@ -16,6 +21,7 @@ import {
 import { RowCount } from "./row_count";
 import { TableScroll } from "./table_scroll";
 import { TableEdge, TableLoadState } from "./table_window";
+import { SEARCH_DELAY_MS, useDebounced } from "./use_debounced";
 
 type ScanRoot = Dashboard["roots"][number];
 
@@ -85,6 +91,8 @@ export function DirectoriesView({
   removed,
   dashboard,
   busy,
+  nameFilter,
+  onNameFilter,
   sessionsFilter,
   onSessionsFilter,
   onScanChange,
@@ -99,6 +107,8 @@ export function DirectoriesView({
   removed: React.ReactNode;
   dashboard: Dashboard;
   busy: boolean;
+  nameFilter: string;
+  onNameFilter: (value: string) => void;
   sessionsFilter: string;
   onSessionsFilter: (value: string) => void;
   onScanChange: (root: ScanRoot, scan: boolean) => void;
@@ -107,11 +117,13 @@ export function DirectoriesView({
   onRemove: (root: ScanRoot) => void;
 }) {
   const [descending, setDescending] = useState(false);
+  const name = useDebounced(nameFilter.trim(), SEARCH_DELAY_MS);
   const table = useInfiniteTable<ScanRoot, TablePage<ScanRoot>>({
     key: [
       "dashboard",
       "scan-roots",
       dashboardActor,
+      name,
       sessionsFilter,
       descending,
     ],
@@ -123,12 +135,19 @@ export function DirectoriesView({
           headers: headers(),
           fields: ["id", "path", "enabled", "scan", "error", "scannedAt"],
           fetchOptions: { signal },
-          input: { hasSession: hasSession(sessionsFilter), descending },
+          input: {
+            name: name || undefined,
+            hasSession: hasSession(sessionsFilter),
+            descending,
+          },
           page: { offset, limit: TABLE_PAGE_SIZE, count: true },
         }),
       ),
   });
-  const filtering = sessionsFilter !== "";
+  const filterCount = [nameFilter.trim(), sessionsFilter].filter(
+    Boolean,
+  ).length;
+  const filtering = filterCount > 0;
   const count = table.count ?? (filtering ? 0 : dashboard.roots.length);
   const active = (
     <section
@@ -150,9 +169,12 @@ export function DirectoriesView({
           </h2>
           <FilterCountChip
             id="clear-directories-filters"
-            count={filtering ? 1 : 0}
+            count={filterCount}
             clearLabel="Clear filters"
-            onClear={() => onSessionsFilter("")}
+            onClear={() => {
+              onNameFilter("");
+              onSessionsFilter("");
+            }}
           />
           <div className="actions checkout-picker-actions">
             <button
@@ -177,6 +199,13 @@ export function DirectoriesView({
           </div>
         </div>
         <div id="directories-filters" className="filters labelled-filters">
+          <WorkspaceSearchFilter
+            idPrefix="directories"
+            field="name"
+            label="Name"
+            value={nameFilter}
+            onChange={onNameFilter}
+          />
           <SessionsFilter
             idPrefix="directories"
             value={sessionsFilter}
@@ -276,15 +305,14 @@ export function DirectoriesView({
                         </p>
                       )}
                       <div className="directory-remove">
-                        <button
+                        <IconButton
                           id={`remove-directory-${root.id}`}
-                          type="button"
-                          className="secondary small"
-                          aria-label={`Remove ${root.path}`}
+                          icon="hero-trash"
+                          danger
+                          label={`Remove ${root.path}`}
+                          tooltip="Remove directory"
                           onClick={() => onRemove(root)}
-                        >
-                          Remove
-                        </button>
+                        />
                       </div>
                     </td>
                     <td>

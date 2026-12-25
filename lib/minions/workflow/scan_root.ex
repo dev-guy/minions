@@ -19,11 +19,18 @@ defmodule Minions.Workflow.ScanRoot do
 
     # The Directories table, a page at a time.
     read :page do
+      # Text anywhere in the path, in any case.
+      argument :name, :string, allow_nil?: true
       # True keeps directories with an open session in the folder itself; false
       # keeps the rest.
       argument :has_session, :boolean, allow_nil?: true
       # Directories sort by path, A to Z unless this is true.
       argument :descending, :boolean, allow_nil?: false, default: false
+
+      filter expr(
+               is_nil(^arg(:name)) or
+                 contains(string_downcase(path), string_downcase(^arg(:name)))
+             )
 
       filter expr(
                is_nil(^arg(:has_session)) or

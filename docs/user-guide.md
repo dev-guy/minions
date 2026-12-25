@@ -91,7 +91,7 @@ To read about why minions exists and where it is headed, see
 
 ## Integrations
 
-minions reads the directories you give it access to on your local
+minions reads the directories you add on the **Directories** page, on your local
 filesystem. It never edits or deletes your files, but it does change checkouts
 in two ways, both only when you ask: it can clone a repository, and
 **Prepare branch** on a work item fetches `main`, fast-forwards it, and switches
@@ -170,8 +170,10 @@ The sidebar has a page for each kind of thing minions tracks:
 - **Documents** holds shared rich-text notes. See [Documents](#documents).
 - **Plans** keeps ordered lists of the work for a release or a sprint. See
   [Plans](#plans).
+- **Directories** lists the folders minions may use. Add the folders that
+  contain your checkouts here, and choose which ones to scan.
 - **Checkouts** finds GitHub checkouts and worktrees under the folders you
-  choose to scan.
+  choose to scan in Directories.
 - **Pull Requests** lists the pull requests found for your checkouts.
 - **Tickets** searches your enabled ticket systems and keeps a local snapshot of
   the tickets you track.
@@ -213,13 +215,14 @@ require a Git repository, a pull request or a ticket. **+ Add** adds a folder.
 minions looks for repositories in it only if you tick **Scan for repositories**,
 so you can add a broad folder, such as your home folder, without searching it. **Start scan** scans the ticked
 directories now, skipping folders it can't read, and lists the repositories it
-finds in Checkouts. **Remove** stops new sessions in a directory and the
-checkouts beneath it; nothing is deleted.
+finds in Checkouts. **Remove** (the trash can) stops new sessions in a directory and the
+checkouts beneath it; nothing is deleted. Type in the **Name** filter to list only
+directories with that text anywhere in their path.
 
 **Checkouts** lists every checkout found under your directories, with its
 folder, notes, tickets, Git state and workflow status. **+ Add** registers a
 folder the scan didn't find, and **Clone repository** makes a new checkout.
-**Remove** hides a checkout you no longer use, once it's unreserved. Its files
+**Remove** (the trash can) hides a checkout you no longer use, once it's unreserved. Its files
 and history are kept, and **Restore** on **Directories → Removed** brings it
 back.
 
@@ -324,7 +327,7 @@ and what it's running. Click a row to open one of your running sessions.
    - **Settings → Git:** run **Check connection & sync**. minions uses your
      existing `gh` sign-in. To act as different GitHub accounts per repository
      or work item, see [GitHub identities](#github-identities).
-   - **Directories:** add the folders that contain your checkouts, ticking
+   - **Directories**, in the sidebar: add the folders that contain your checkouts, ticking
      **Scan for repositories**, then **Start scan**.
    - **Settings → Skills:** a new installation has no skills. Add your own, or
      import an export from another installation. See [Skills](#skills).
@@ -340,11 +343,11 @@ as `/settings/pr-assessment`, so you can bookmark it or share a link to it.
 
 | Tab | What it holds |
 | --- | --- |
-| General | Your **Minion animations** choice, on by default. Off, the sidebar logo animates only when clicked; the sign-in page's always animates |
-| Checkouts | [Refresh intervals](#refresh-intervals) for Git state and scans |
-| GitHub | The `gh` connection, the [account each repository uses](#github-identities), and the pull request refresh interval |
+| Checkouts | [Refresh intervals](#refresh-intervals) for Git state and scans. The folders to scan are on the **Directories** page |
+| Git | The `gh` connection, the [account each repository uses](#github-identities), and the pull request refresh interval |
 | Harnesses | [Each agent CLI](#harnesses), its [usage](#harness-usage), and how often usage is checked |
 | Inbox | How long [inbox items are kept](#purging-old-items) |
+| Minions | Your **Minion animations** choice, on by default. Off, the sidebar logo animates only when clicked; the sign-in page's always animates |
 | Models | [The models offered](#models) for each harness |
 | PR Assessment | The harness, model, effort and prompt [Assess PR](#pull-request-assessments) uses |
 | Prompts | The [session prompt](#session-prompt) every agent receives |
@@ -355,7 +358,7 @@ as `/settings/pr-assessment`, so you can bookmark it or share a link to it.
 | tmux | [Esc, scrollback and scrollbars](#how-minions-uses-tmux) |
 
 Most settings apply to everyone using the installation. Yours alone are the
-General and Terminal tabs, your own idle limit in Sign-in, and your Linear and
+Minions and Terminal tabs, your own idle limit in Sign-in, and your Linear and
 Jira credentials. Only administrators can change the Sign-in limits for everyone,
 the Linear OAuth app, which ticket systems are enabled, and the GitHub Issues
 repositories.
@@ -892,15 +895,25 @@ this installation (see [Known issues and caveats](#known-issues-and-caveats)).
 **Plans** keeps ordered lists of plan items, usually the work for a release
 or a sprint. A plan item is a ticket's change in one repository, made in one
 checkout: a ticket that changes several repositories has one item per
-repository, each with its own checkout and status. Each plan has its own address, `/plans/<id>`, so you can
-bookmark or share it; `/plans/<id>/tickets` opens it on its **Tickets** tab.
+repository, each with its own checkout and status.
+
+The page lists every plan with its status, Linear cycles and tickets, active
+plans first. To find one, type part of its name in the **Name** filter, or
+choose **Active** or **Inactive** under **Status**. The four boxes above the
+list count work in development, work in review, reserved checkouts and
+checkouts with an approved pull request across all of minions, not just the
+plans listed.
+
+Choose a plan's name to open it on its own page, with **Queue**, **Tickets** and
+**Cycles** tabs. **← All plans** returns to the list. Each plan has its own
+address, `/plans/<id>`, so you can bookmark or share it; add `/tickets` or
+`/cycles` to open it on that tab.
 
 ### Configuring a plan
 
-1. **Create it.** Choose **+ Add**, at the top right, name the plan, optionally
-   choose its cycles (next step), and choose **Create plan**. minions switches
-   to the new plan. To find a plan later, open the plan menu and type part of
-   its name.
+1. **Create it.** Choose **+ Add** above the list of plans, name the plan,
+   optionally choose its cycles (next step), and choose **Create plan**. minions
+   opens the new plan.
 2. **Choose its Linear cycles.** This is optional. A plan with cycles shows
    which of their tickets it leaves out, and can limit its ticket search to
    them. Each Linear team numbers its cycles separately, so cycles are listed
@@ -909,8 +922,8 @@ bookmark or share it; `/plans/<id>/tickets` opens it on its **Tickets** tab.
    want. The list comes from Linear and from the cycles of tickets minions
    tracks. If nothing matches, you can use the name you typed, written
    *Team · Cycle*, for example `CORE · Cycle 42`. To change the cycles later,
-   choose **Edit cycles** above the tabs (**Choose cycles** if it has none); an
-   edit in progress isn't disturbed.
+   open the plan's **Cycles** tab, tick or clear cycles and choose **Save**. An
+   edit in progress on the **Tickets** tab isn't disturbed.
 3. **Choose its tickets.** Open the plan's **Tickets** tab, search by ticket ID
    or keywords and choose **+ Add**. A ticket minions doesn't track yet is
    tracked when you add it, and one you archived in minions shows **Unarchive
@@ -936,19 +949,15 @@ bookmark or share it; `/plans/<id>/tickets` opens it on its **Tickets** tab.
    change waiting for its API change. An item can't be removed while another
    item waits for it, and prerequisites can't form a loop.
 7. **Keep your changes.** **Save** keeps them; **Cancel** drops them. They stay
-   in the editor while you switch tabs, until you save or cancel. You can't
-   switch or create plans while the **Tickets** tab is open.
-8. **Mark it inactive when it's over.** **Mark inactive**, next to the plan
-   menu, moves a finished or parked plan under **Inactive** at the end of the
-   menu. It keeps its tickets and queue, and **Mark active** brings it back.
-   Opening **Plans** without a plan in the address shows the newest active
-   plan.
+   in the editor while you switch tabs, until you save or cancel. If you choose
+   **← All plans** with unsaved changes, minions asks before dropping them.
+8. **Mark it inactive when it's over.** **Mark inactive**, next to the plan's
+   name, moves a finished or parked plan below the active ones in the list. It
+   keeps its tickets and queue, and **Mark active** brings it back.
 
 ### Reading the queue
 
-- **Queue** shows the plan's items in order. The boxes at the top count work in
-  development, work in review and reserved checkouts across all of minions, not
-  just this plan.
+- **Queue** shows the plan's items in order.
 - **Tickets in the plan's cycles that the plan leaves out** are counted above
   the queue, so nothing in a cycle goes unnoticed. Open that line to list them.
 - **Each row is one item**: the ticket, its repository and checkout, whether
@@ -1302,9 +1311,9 @@ next time you open it.
 
 ## Scrolling through tables
 
-The long tables load as you scroll: Workspace, Checkouts, Pull Requests, tracked
-Tickets, Sessions, reminders and both lists in the inbox. They fetch 25 rows at a
-time as you reach either end, and the line at the bottom, such as
+The long tables load as you scroll: Plans, Directories, Workspace, Checkouts,
+Pull Requests, tracked Tickets, Sessions, reminders and both lists in the inbox.
+They fetch 25 rows at a time as you reach either end, and the line at the bottom, such as
 **Rows 1–25 of 140**, says where you are. To jump straight to the first or last
 row, drag the scrollbar to the top or bottom, or press Home or End.
 
@@ -1346,7 +1355,8 @@ background. Saving one tab's intervals leaves the others as they were.
      folders aren't offered.
 
    If you haven't added a directory, or minions hasn't found a repository yet,
-   the dialog offers **+ Add directory** and **Scan directories**.
+   the dialog offers **+ Add directory** and **Scan directories**. The
+   directories you add are listed on the **Directories** page.
 3. Create the branch. Your skill or agent can do it, or choose **History** on the
    checkout's row, then **Prepare branch**: minions updates `main` and creates a
    branch named after the ticket.
@@ -1406,7 +1416,7 @@ background. Saving one tab's intervals leaves the others as they were.
 - **Sort by several columns** with Shift-click on the column headers.
 - **Export and import skills** from Settings to share them with another
   installation.
-- **Keep notes on a checkout.** Choose **+ Add notes** in the notes column of any
+- **Keep notes on a checkout.** Choose **+ Add** in the notes column of any
   table, or the pencil beside existing notes. They also show in the session
   menu, the sidebar's session cards and the session panel. Rest the pointer on
   shortened notes, or click them, to read them whole.

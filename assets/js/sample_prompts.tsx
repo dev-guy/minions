@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import Quill from "quill";
+import { IconButton } from "./icon_button";
 
 // Sample prompts are stored as Quill Delta JSON so they keep their formatting
 // for reading; what an agent receives is only their plain text.
@@ -210,15 +211,14 @@ export function SamplePromptsEditor({
               >
                 ↓
               </button>
-              <button
-                type="button"
-                className="secondary"
+              <IconButton
+                icon="hero-trash"
+                danger
+                label={`Remove sample prompt ${index + 1}`}
                 onClick={() =>
                   onChange(prompts.filter((p) => p.key !== prompt.key))
                 }
-              >
-                Remove
-              </button>
+              />
             </div>
           </li>
         ))}

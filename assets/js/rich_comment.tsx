@@ -224,7 +224,7 @@ export function CommentPeek({
   );
 }
 
-// A table cell's checkout notes: their first line, or Add notes.
+// A table cell's checkout notes: their first line, or + Add.
 export function CheckoutCommentCell({
   id,
   checkoutId,
@@ -254,6 +254,8 @@ export function CheckoutCommentCell({
       id={id}
       type="button"
       className={`secondary small ${addClassName}`}
+      title="Add checkout notes"
+      aria-label="Add checkout notes"
       aria-haspopup="dialog"
       onClick={(event) =>
         showComment(event, {
@@ -264,7 +266,7 @@ export function CheckoutCommentCell({
         })
       }
     >
-      + Add notes
+      + Add
     </button>
   );
 }
@@ -402,7 +404,7 @@ export function CommentViewer() {
     setDraft(shown.comment);
     setShown({ ...shown, editing: true, hover: false });
   };
-  // Cancelling Add notes leaves nothing to show.
+  // Cancelling + Add leaves nothing to show.
   const stopEditing = () =>
     setShown(shown.comment ? { ...shown, editing: false } : null);
   return (

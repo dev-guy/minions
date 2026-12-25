@@ -7,6 +7,7 @@ import {
   useHarnesses,
   type Harness,
 } from "./harnesses";
+import { IconButton } from "./icon_button";
 
 // Models load with the harnesses; refreshing either refreshes both.
 export const modelsKey = harnessesKey;
@@ -144,19 +145,17 @@ export function ModelLibrary({ harness }: { harness: Harness }) {
               >
                 ↓
               </button>
-              <button
-                type="button"
-                className="secondary"
+              <IconButton
                 id={`remove-model-${model.id}`}
-                aria-label={`Remove ${model.name}`}
+                icon="hero-trash"
+                danger
+                label={`Remove ${model.name}`}
                 disabled={remove.isPending}
                 onClick={() => {
                   setError("");
                   remove.mutate(model.id);
                 }}
-              >
-                Remove
-              </button>
+              />
             </span>
           </li>
         ))}
