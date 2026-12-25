@@ -31,11 +31,7 @@ export function TmuxSettings() {
   const [notice, setNotice] = useState("");
 
   return (
-    <section
-      className="panel terminal-settings"
-      aria-labelledby="tmux-settings-title"
-    >
-      <h2 id="tmux-settings-title">tmux</h2>
+    <section className="panel terminal-settings" aria-label="tmux">
       <p className="muted">
         Saved options apply to everyone using this application. Open terminals
         pick them up the next time they attach; the scrollback limit applies to

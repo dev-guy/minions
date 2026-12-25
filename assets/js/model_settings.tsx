@@ -17,8 +17,11 @@ export function ModelSettings() {
   const harness = enabled.find((h) => h.key === chosen) ?? enabled[0];
 
   return (
-    <section className="panel settings-note">
-      <h2>Models</h2>
+    <section
+      id="model-settings"
+      className="panel settings-note"
+      aria-label="Models"
+    >
       <p className="muted">
         The models offered for each harness, in this order: any name its CLI
         accepts. A model you enter with Other… elsewhere is added at the end.

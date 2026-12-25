@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Quill from "quill";
 import { headers, rpc, unwrap } from "./api";
 
-// Both saved prompts, shared by the Prompts and PR Assessment tabs.
+// Both saved prompts, shared by the Prompts and PR Assessments tabs.
 export const promptSettingsKey = ["prompt-settings"];
 
 export function usePromptSettings() {

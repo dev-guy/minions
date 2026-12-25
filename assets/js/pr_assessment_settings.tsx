@@ -26,7 +26,7 @@ function assessmentProfile(harness: Harness | undefined, settings: Settings[]) {
   };
 }
 
-// The PR Assessment tab: what runs assessments, and the prompt it follows.
+// The PR Assessments tab: what runs assessments, and the prompt it follows.
 export function PrAssessmentSettings({
   settings,
   savedHarness,

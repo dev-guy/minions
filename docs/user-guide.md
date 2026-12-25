@@ -349,7 +349,7 @@ as `/settings/pr-assessment`, so you can bookmark it or share a link to it.
 | Inbox | How long [inbox items are kept](#purging-old-items) |
 | Minions | Your **Minion animations** choice, on by default. Off, the sidebar logo animates only when clicked; the sign-in page's always animates |
 | Models | [The models offered](#models) for each harness |
-| PR Assessment | The harness, model, effort and prompt [Assess PR](#pull-request-assessments) uses |
+| PR Assessments | The harness, model, effort and prompt [Assess PR](#pull-request-assessments) uses |
 | Prompts | The [session prompt](#session-prompt) every agent receives |
 | Sign-in | [Idle sign-out](#idle-sign-out): your own limit and the limits for everyone |
 | Skills | The [skills](#skills) in the **New session** menu |
@@ -393,7 +393,7 @@ harness's CLI accepts. Choosing **Other…** in a model menu and typing a new na
 adds it to the end of this list.
 
 This tab only sets which models are offered. The model a session uses is chosen
-on its launch form, and the one for assessments in **Settings → PR Assessment**.
+on its launch form, and the one for assessments in **Settings → PR Assessments**.
 
 ### Session prompt
 
@@ -527,11 +527,12 @@ Each skill has:
 - **sample prompts**, which the launch form's **+ Add** copies into Additional
   instructions.
 
-In the list, **Enabled** hides or shows a skill in the **New session** menu, and
-**↑** and **↓** set its place there. Check skills to **Export** or **Delete**
+Click anywhere in a skill's row to edit it. **Enabled** hides or shows a skill in the **New session** menu, and
+its place in the list is its place there: drag a row, or use **↑** and **↓**, to
+move it. Clear the filter first; a filtered list can't be reordered. Check skills to **Export** or **Delete**
 several at once.
 
-![Settings → Skills: each skill's name, command and number of launch-form fields, with buttons to enable, reorder, edit and delete it](images/settings-skills.webp)
+![Settings → Skills: each skill's name, command and number of launch-form fields, with controls to enable, reorder and delete it](images/settings-skills.webp)
 
 ## Harness usage
 
@@ -685,6 +686,8 @@ shows where to drop.
 ### The session panel
 
 Opening a session shows a panel with a tab for each of the checkout's sessions.
+The top bar names the checkout and the active tab, such as
+**Sessions · dp2 · Codex**.
 
 - **+** at the left of the tabs opens the **New session** menu.
 - **Tabs** can be renamed and given a color. Drag them, or press Alt+← and
@@ -768,7 +771,7 @@ attention.
    discussion comments, and commits. It refuses to continue with partial evidence,
    for example if someone pushes while it's reading.
 2. It also reads the PR's checks and merge conflicts directly, without the agent.
-3. The harness chosen in **Settings → PR Assessment** reads that snapshot with
+3. The harness chosen in **Settings → PR Assessments** reads that snapshot with
    read-only access, using the model and effort chosen there; each harness keeps
    its own. Changes apply to new assessments. Any harness can run assessments.
    Antigravity has no default model, so choose one along with it. The harness
@@ -805,7 +808,7 @@ and model as **Assess PR**, and count toward the same plan.
 
 Nothing needs installing: no skill, plugin or script. The evidence collection is
 built in, and the judging rules are the **Prompt** in
-**Settings → PR Assessment**. It ships with a default that explains what counts
+**Settings → PR Assessments**. It ships with a default that explains what counts
 as accounted for, uncertain or outstanding, how to write the report, and who counts
 as a reviewer. Edit it to suit your team; **Restore default** brings back the
 built-in text (from `priv/prompts/pr-assessment.md`). Changes apply to checks
@@ -1382,9 +1385,11 @@ background. Saving one tab's intervals leaves the others as they were.
 - **Filters are remembered** in your browser. If a list looks short, look for
   the "N filters" chip and click its ⓧ to clear them.
 - **Some filters take several values.** Repository (on Workspace, Checkouts
-  and Pull Requests), Workflow status, and Cycle on **Tickets → Tracked** open
-  a list of checkboxes; check several to see rows matching any of them. Cycle
-  includes **No cycle**.
+  and Pull Requests), Workflow status, and Team and Cycle on
+  **Tickets → Tracked** open a list of checkboxes; check several to see rows
+  matching any of them. A ticket's team is the part of its ID before the number,
+  such as `CORE` in `CORE-1234`: a Linear team, a Jira project or a GitHub
+  repository. Cycle includes **No cycle**.
 - **The Sessions filter** on Workspace, Checkouts, Pull Requests,
   **Tickets → Tracked** and **Directories → Active** shows only rows with no
   open agent session or shell (**None**), or only those with at least one

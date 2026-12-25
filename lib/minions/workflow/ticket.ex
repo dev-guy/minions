@@ -29,6 +29,11 @@ defmodule Minions.Workflow.Ticket do
               )
     end
 
+    read :team_options do
+      filter expr(not is_nil(team_key))
+      prepare build(select: [:team_key], distinct: [:team_key], sort: [team_key: :asc])
+    end
+
     read :cycle_options do
       prepare build(select: [:cycle], distinct: [:cycle], sort: [cycle: :asc])
     end
@@ -50,6 +55,9 @@ defmodule Minions.Workflow.Ticket do
       argument :search, :string, default: ""
       argument :identifier, :string, default: ""
       argument :workflow_status, :string, default: ""
+
+      # Matches any listed team key: "CORE" for CORE-1234.
+      argument :teams, {:array, :string}, default: [], constraints: [max_length: 50]
 
       # Matches any listed cycle; "__none__" matches tickets without one.
       argument :cycles, {:array, :string}, default: [], constraints: [max_length: 50]
@@ -138,6 +146,12 @@ defmodule Minions.Workflow.Ticket do
 
         linear_status = Ash.Query.get_argument(query, :linear_status) || ""
         archived = Ash.Query.get_argument(query, :archived)
+
+        query =
+          case Ash.Query.get_argument(query, :teams) || [] do
+            [] -> query
+            teams -> Ash.Query.filter(query, team_key in ^teams)
+          end
 
         query =
           case Enum.split_with(Ash.Query.get_argument(query, :cycles) || [], &(&1 == "__none__")) do

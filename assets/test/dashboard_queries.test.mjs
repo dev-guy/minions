@@ -27,6 +27,7 @@ beforeEach(() => {
     calls.push(payload);
     const data =
       {
+        ticket_team_options: [{ teamKey: "CORE" }, { teamKey: "GROW" }],
         ticket_cycle_options: [{ cycle: "Cycle 15" }, { cycle: null }],
         list_tickets: {
           results: [ticket],
@@ -96,9 +97,9 @@ test("ticket edge requests only load rows and metadata is fetched separately", a
   assert.equal(request.input.search, "filter");
   assert.deepEqual(request.input.sort, ["checkout"]);
   assert.equal(calls.length, 1);
-  assert.deepEqual((await loadTicketMetadata(signal)).cycleOptions, [
-    "Cycle 15",
-  ]);
+  const metadata = await loadTicketMetadata(signal);
+  assert.deepEqual(metadata.cycleOptions, ["Cycle 15"]);
+  assert.deepEqual(metadata.teamOptions, ["CORE", "GROW"]);
   assert.equal(ticketPages().length, 1);
   assert.equal(count("list_tickets"), 2);
 });
@@ -128,6 +129,7 @@ test("ticket filters and ordering reach the server", async () => {
   for (const ticketOptions of [
     {
       linearStatus: "Todo",
+      teams: ["CORE", "GROW"],
       cycles: ["Cycle 15"],
       archived: false,
       sort: ["assignee"],
@@ -151,9 +153,10 @@ test("ticket filters and ordering reach the server", async () => {
   assert.equal(ticketPages().length, 2);
 });
 
-test("unordered ticket cycles canonicalize while sort precedence is preserved", () => {
+test("unordered ticket teams and cycles canonicalize while sort precedence is preserved", () => {
   assert.deepEqual(
     ticketListInput("  query ", {
+      teams: ["GROW", "CORE", "GROW"],
       cycles: ["z", "a", "z"],
       sort: ["-cycle", "identifier"],
     }),
@@ -161,6 +164,7 @@ test("unordered ticket cycles canonicalize while sort precedence is preserved", 
       search: "query",
       identifier: undefined,
       linearStatus: undefined,
+      teams: ["CORE", "GROW"],
       cycles: ["a", "z"],
       sort: ["-cycle", "identifier"],
     },

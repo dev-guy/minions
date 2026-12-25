@@ -252,6 +252,7 @@ type TicketListOptions = {
   // "__none__" matches tickets without a cycle.
   cycles?: string[];
   archived?: boolean;
+  teams?: string[];
   hasCheckout?: boolean;
   hasSession?: boolean;
   // Columns in precedence order; a leading "-" sorts descending.
@@ -282,6 +283,9 @@ export function ticketListInput(search: string, options: TicketListOptions) {
     search: search.trim(),
     identifier: options.identifier?.trim() || undefined,
     linearStatus: options.linearStatus || undefined,
+    teams: options.teams?.length
+      ? [...new Set(options.teams)].sort()
+      : undefined,
     cycles: options.cycles?.length
       ? [...new Set(options.cycles)].sort()
       : undefined,
@@ -307,8 +311,9 @@ export function loadTicketPage(
 
 export async function loadTicketMetadata(signal: AbortSignal) {
   const config = { headers: headers(), fetchOptions: { signal } };
-  const [statuses, cycles, all] = await Promise.all([
+  const [statuses, teams, cycles, all] = await Promise.all([
     unwrap(rpc.ticketStatusOptions({ ...config, fields: ["linearStatus"] })),
+    unwrap(rpc.ticketTeamOptions({ ...config, fields: ["teamKey"] })),
     unwrap(rpc.ticketCycleOptions({ ...config, fields: ["cycle"] })),
     unwrap(
       rpc.listTickets({
@@ -321,6 +326,9 @@ export async function loadTicketMetadata(signal: AbortSignal) {
   ]);
   return {
     total: all.count,
+    teamOptions: teams.flatMap((ticket) =>
+      ticket.teamKey ? [ticket.teamKey] : [],
+    ),
     cycleOptions: cycles.flatMap((ticket) =>
       ticket.cycle ? [ticket.cycle] : [],
     ),

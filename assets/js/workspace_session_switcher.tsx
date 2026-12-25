@@ -1,4 +1,9 @@
-import { useSessionSnapshot } from "./workspace_sessions";
+import { checkoutName } from "./checkout_path";
+import type { SessionLocation } from "./routes";
+import {
+  useSessionSnapshot,
+  type WorkspaceSessions,
+} from "./workspace_sessions";
 import { harnessLabel, useHarnesses, type Harness } from "./harnesses";
 
 export type WorkspaceSession = {
@@ -26,6 +31,32 @@ export const agentSessionName = (
   run.skill === "plain"
     ? harnessLabel(harnesses, run.agent)
     : run.inputs.label || run.skill;
+
+// An open session's checkout and tab name, as the sidebar shows them.
+export function openSessionLabel(
+  location: SessionLocation | null,
+  snapshot: WorkspaceSessions | undefined,
+  checkouts: { id: string; path: string; title?: string | null }[] | undefined,
+  harnesses: Harness[] | undefined,
+): string | undefined {
+  if (!location) return undefined;
+  const run =
+    location.kind === "agent"
+      ? snapshot?.runs.find((r) => r.session_id === location.sessionId)
+      : undefined;
+  const shell =
+    location.kind === "shell"
+      ? snapshot?.terminals.find((t) => t.session_id === location.sessionId)
+      : undefined;
+  const session = run ?? shell;
+  if (!session || session.closed) return undefined;
+  const name = run
+    ? run.name || agentSessionName(run, harnesses)
+    : session.name;
+  const checkout = checkouts?.find((c) => c.id === session.checkout_id);
+  return checkout ? `${checkoutName(checkout)} · ${name}` : (name ?? undefined);
+}
+
 export function useWorkspaceSessions(checkoutId: string) {
   const snapshot = useSessionSnapshot();
   const harnesses = useHarnesses().data;

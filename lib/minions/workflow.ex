@@ -37,6 +37,7 @@ defmodule Minions.Workflow do
     resource Minions.Workflow.Ticket do
       rpc_action :list_tickets, :list
       rpc_action :ticket_status_options, :status_options
+      rpc_action :ticket_team_options, :team_options
       rpc_action :ticket_cycle_options, :cycle_options
       rpc_action :ticket_team_cycle_options, :team_cycle_options
       rpc_action :set_ticket_archived, :set_archived

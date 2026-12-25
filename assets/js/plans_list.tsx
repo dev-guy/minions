@@ -249,7 +249,7 @@ export function PlansList({
                       {/* Opens the row from the keyboard; looks like text. */}
                       <button
                         type="button"
-                        className="plan-name"
+                        className="row-name"
                         onClick={() => onOpen(plan.id)}
                       >
                         {plan.name}
