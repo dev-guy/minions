@@ -35,7 +35,7 @@ export function TerminalComment({ checkoutId }: { checkoutId: string }) {
               : "Loading notes…"
           }
         >
-          {workspace.isError ? "Notes unavailable" : "Add notes"}
+          {workspace.isError ? "Notes unavailable" : "+ Add notes"}
         </button>
       )}
     </div>

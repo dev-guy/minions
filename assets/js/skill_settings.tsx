@@ -441,7 +441,7 @@ export function SkillSettings() {
               })
             }
           >
-            Add
+            + Add
           </button>
         </div>
       </div>
@@ -1213,7 +1213,7 @@ function SkillEditor({
               set("fields", [...draft.fields, blankField(draft.fields.length)])
             }
           >
-            Add field
+            + Add field
           </button>
         </fieldset>
 

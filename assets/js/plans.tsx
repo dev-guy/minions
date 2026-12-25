@@ -7,7 +7,12 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { headers, reservationTicket, rpc, unwrap, type Dashboard } from "./api";
-import { CheckoutPath, checkoutName, checkoutRowLink } from "./checkout_path";
+import {
+  CheckoutPath,
+  checkoutName,
+  checkoutRowLink,
+  isScanRoot,
+} from "./checkout_path";
 import {
   TicketPicker,
   PickerTicketLink,
@@ -15,6 +20,8 @@ import {
   useTicketPicker,
   type TicketPickerNode,
 } from "./ticket_picker";
+import { CycleChips, CyclePicker, useLinearCycleIds } from "./plan_cycles";
+import { PlanMenu } from "./plan_menu";
 import { followLink, routePath, ticketRowPath, type PlansTab } from "./routes";
 import { WorkItemStatusSelect } from "./work_item_status";
 
@@ -150,134 +157,6 @@ function usePlan(id: string) {
     enabled: Boolean(id),
     refetchInterval: 15_000,
   });
-}
-
-// "CORE · Cycle 42": each team numbers its own cycles, so a plan names a
-// cycle with its team. A name without a team matches every team's cycle.
-const SEPARATOR = " · ";
-const MAX_CYCLES = 20;
-
-// Every Linear cycle, labelled "TEAM · name".
-function useLinearCycles() {
-  return useQuery({
-    queryKey: ["linear-cycles"],
-    queryFn: async () =>
-      (
-        (await unwrap(
-          rpc.linearSearchOptions({
-            headers: headers(),
-            input: { kind: "cycle", teamPrefixes: [] },
-          }),
-        )) as { options: { id: string; label: string }[] }
-      ).options,
-    staleTime: 300_000,
-    retry: false,
-  });
-}
-
-// Linear's cycles plus those of tracked tickets, so cycles still show when
-// Linear can't be reached.
-function useCycleOptions() {
-  const linear = useLinearCycles();
-  const tracked = useQuery({
-    queryKey: ["ticketTeamCycleOptions"],
-    queryFn: async () =>
-      (
-        await unwrap(
-          rpc.ticketTeamCycleOptions({
-            headers: headers(),
-            fields: ["teamKey", "cycle"],
-          }),
-        )
-      ).flatMap(({ teamKey, cycle }) =>
-        cycle ? [teamKey ? `${teamKey}${SEPARATOR}${cycle}` : cycle] : [],
-      ),
-    staleTime: 60_000,
-  });
-  return [
-    ...new Set([
-      ...(linear.data ?? []).map((option) => option.label),
-      ...(tracked.data ?? []),
-    ]),
-  ].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-}
-
-function CyclesInput({
-  id,
-  value,
-  onChange,
-  disabled,
-}: {
-  id: string;
-  value: string[];
-  onChange: (value: string[]) => void;
-  disabled?: boolean;
-}) {
-  const options = useCycleOptions();
-  const [draft, setDraft] = useState("");
-  const cycle = draft.trim();
-  const full = value.length >= MAX_CYCLES;
-  const add = () => {
-    if (!cycle || full) return;
-    if (!value.includes(cycle)) onChange([...value, cycle]);
-    setDraft("");
-  };
-  return (
-    <div className="plan-cycles" id={id}>
-      {value.length > 0 && (
-        <ul className="plan-cycle-list" aria-label="Linear cycles">
-          {value.map((item) => (
-            <li key={item} className="plan-cycle">
-              {item}
-              <button
-                type="button"
-                className="plan-cycle-remove"
-                aria-label={`Remove ${item}`}
-                disabled={disabled}
-                onClick={() =>
-                  onChange(value.filter((other) => other !== item))
-                }
-              >
-                <span aria-hidden="true">×</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <input
-        id={`${id}-input`}
-        list={`${id}-options`}
-        aria-label="Add a Linear cycle"
-        placeholder={full ? "Cycle limit reached" : "Team · Cycle (optional)"}
-        autoComplete="off"
-        maxLength={100}
-        value={draft}
-        disabled={disabled || full}
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key !== "Enter") return;
-          event.preventDefault();
-          add();
-        }}
-      />
-      <datalist id={`${id}-options`}>
-        {options
-          .filter((option) => !value.includes(option))
-          .map((option) => (
-            <option key={option} value={option} />
-          ))}
-      </datalist>
-      <button
-        type="button"
-        id={`${id}-add`}
-        className="secondary small"
-        disabled={disabled || full || !cycle}
-        onClick={add}
-      >
-        Add
-      </button>
-    </div>
-  );
 }
 
 // Opens the ticket at its source in a new tab.
@@ -422,7 +301,11 @@ function CheckoutSelect({
   onChange: (checkoutId: string | null) => void;
 }) {
   const usable = dashboard.checkouts
-    .filter((c) => !c.repositoryId || c.repositoryId === entry.repositoryId)
+    .filter(
+      (c) =>
+        !isScanRoot(c) &&
+        (!c.repositoryId || c.repositoryId === entry.repositoryId),
+    )
     .map((c) => ({ ...c, name: checkoutName(c) }))
     .sort((a, b) =>
       a.name.localeCompare(b.name, undefined, {
@@ -488,74 +371,145 @@ function CheckoutSelect({
   );
 }
 
-function NewPlanForm({
+// A form in a modal dialog. Closing it drops what was entered.
+function PlanDialog({
+  id,
+  title,
+  submitLabel,
+  busyLabel,
+  busy,
+  ready,
+  error,
+  onSubmit,
+  onClose,
+  children,
+}: {
+  id: string;
+  title: string;
+  submitLabel: string;
+  busyLabel: string;
+  busy: boolean;
+  ready: boolean;
+  error: Error | null;
+  onSubmit: () => void;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      id={id}
+      aria-labelledby={`${id}-title`}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!busy) onClose();
+      }}
+    >
+      <form
+        id={`${id}-form`}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (ready && !busy) onSubmit();
+        }}
+      >
+        <h2 id={`${id}-title`}>{title}</h2>
+        {children}
+        {error && (
+          <p role="alert" className="error">
+            {error.message}
+          </p>
+        )}
+        <div className="dialog-footer">
+          <button
+            id={`${id}-cancel`}
+            type="button"
+            className="secondary"
+            disabled={busy}
+            onClick={onClose}
+          >
+            Cancel
+          </button>
+          <button
+            id={`${id}-submit`}
+            type="submit"
+            aria-busy={busy}
+            disabled={busy || !ready}
+          >
+            {busy ? busyLabel : submitLabel}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+function NewPlanDialog({
   onCreated,
-  disabled,
+  onClose,
 }: {
   onCreated: (id: string) => void;
-  disabled: boolean;
+  onClose: () => void;
 }) {
   const cache = useQueryClient();
   const [name, setName] = useState("");
   const [cycles, setCycles] = useState<string[]>([]);
   const create = useMutation({
-    mutationFn: () =>
-      unwrap(
+    mutationFn: async () => {
+      const plan = await unwrap(
         rpc.createPlan({
           headers: headers(),
           input: { name, cycles },
           fields: ["id"],
         }),
-      ),
-    onSuccess: async (plan) => {
-      setName("");
-      setCycles([]);
+      );
       // The list must hold the plan before the path names it.
       await cache.invalidateQueries({ queryKey: plansKey, exact: true });
+      return plan;
+    },
+    onSuccess: (plan) => {
+      onClose();
       onCreated(plan.id);
     },
   });
   return (
-    <form
-      id="new-plan-form"
-      className="plans-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!disabled && name.trim()) create.mutate();
-      }}
+    <PlanDialog
+      id="new-plan"
+      title="New plan"
+      submitLabel="Create plan"
+      busyLabel="Creating…"
+      busy={create.isPending}
+      ready={name.trim() !== ""}
+      error={create.error}
+      onSubmit={() => create.mutate()}
+      onClose={onClose}
     >
-      <input
-        id="new-plan-name"
-        aria-label="New plan name"
-        placeholder="New plan name"
-        required
-        pattern=".*\S.*"
-        title="Enter a name for the plan."
-        autoComplete="off"
-        maxLength={100}
-        value={name}
-        disabled={disabled}
-        onChange={(event) => setName(event.target.value)}
-      />
-      <CyclesInput
+      <label>
+        Name
+        <input
+          id="new-plan-name"
+          autoFocus
+          required
+          autoComplete="off"
+          maxLength={100}
+          placeholder="For example, a release or sprint"
+          value={name}
+          disabled={create.isPending}
+          onChange={(event) => setName(event.target.value)}
+        />
+      </label>
+      <CyclePicker
         id="new-plan-cycles"
         value={cycles}
         onChange={setCycles}
-        disabled={disabled}
+        disabled={create.isPending}
       />
-      <button
-        id="create-plan"
-        className="secondary"
-        disabled={disabled || create.isPending}
-      >
-        Add
-      </button>
-      {create.error && (
-        <p role="alert" className="error">
-          {create.error.message}
-        </p>
-      )}
-    </form>
+    </PlanDialog>
   );
 }
 
@@ -596,64 +550,80 @@ function PlanActiveToggle({ id, active }: { id: string; active: boolean }) {
   );
 }
 
-function PlanCyclesForm({ id, cycles }: { id: string; cycles: string[] }) {
+function PlanCyclesDialog({
+  id,
+  cycles,
+  onClose,
+}: {
+  id: string;
+  cycles: string[];
+  onClose: () => void;
+}) {
   const cache = useQueryClient();
   const [value, setValue] = useState(cycles);
   const save = useMutation({
-    mutationFn: () =>
-      unwrap(
+    mutationFn: async () => {
+      await unwrap(
         rpc.setPlanCycles({
           headers: headers(),
           identity: id,
           input: { cycles: value },
         }),
-      ),
-    onSuccess: () => cache.invalidateQueries({ queryKey: planKey(id) }),
+      );
+      await cache.invalidateQueries({ queryKey: planKey(id) });
+    },
+    onSuccess: onClose,
   });
-  const changed = value.join("\n") !== cycles.join("\n");
   return (
-    <form
-      id="plan-cycles-form"
-      className="plans-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (changed) save.mutate();
-      }}
+    <PlanDialog
+      id="edit-plan-cycles"
+      title="Plan cycles"
+      submitLabel="Save"
+      busyLabel="Saving…"
+      busy={save.isPending}
+      ready={value.join("\n") !== cycles.join("\n")}
+      error={save.error}
+      onSubmit={() => save.mutate()}
+      onClose={onClose}
     >
-      <CyclesInput
+      <CyclePicker
         id="plan-cycles"
         value={value}
         onChange={setValue}
         disabled={save.isPending}
       />
-      <button
-        id="save-plan-cycles"
-        className="secondary"
-        disabled={!changed || save.isPending}
-      >
-        Save
-      </button>
-      {save.error && (
-        <p role="alert" className="error">
-          {save.error.message}
-        </p>
-      )}
-    </form>
+    </PlanDialog>
   );
 }
 
-const matchesCycle = (label: string, cycle: string) =>
-  label === cycle ||
-  (!cycle.includes(SEPARATOR) && label.endsWith(`${SEPARATOR}${cycle}`));
-
-// Linear cycle IDs for the plan's cycles.
-function useLinearCycleIds(cycles: string[]) {
-  const linear = useLinearCycles();
-  return (linear.data ?? [])
-    .filter((option) =>
-      cycles.some((cycle) => matchesCycle(option.label, cycle)),
-    )
-    .map((option) => option.id);
+// The plan's cycles and the button that changes them.
+function PlanCycles({ id, cycles }: { id: string; cycles: string[] }) {
+  const [editing, setEditing] = useState(false);
+  return (
+    <div className="plan-cycles" id="plan-cycles-summary">
+      <span className="plan-cycles-label">Linear cycles</span>
+      {cycles.length > 0 ? (
+        <CycleChips cycles={cycles} />
+      ) : (
+        <span className="muted">None</span>
+      )}
+      <button
+        id="edit-plan-cycles-open"
+        type="button"
+        className="secondary small"
+        onClick={() => setEditing(true)}
+      >
+        {cycles.length > 0 ? "Edit cycles" : "Choose cycles"}
+      </button>
+      {editing && (
+        <PlanCyclesDialog
+          id={id}
+          cycles={cycles}
+          onClose={() => setEditing(false)}
+        />
+      )}
+    </div>
+  );
 }
 
 function PlanTicketPicker({
@@ -720,8 +690,8 @@ function PlanTicketPicker({
       : node.trackedArchived
         ? "Unarchive and add"
         : itemsFor(node).length > 0
-          ? "Add another repository"
-          : "Add";
+          ? "+ Add another repository"
+          : "+ Add";
   return (
     <div className="plan-ticket-picker" id="plan-ticket-picker">
       <label className="plan-repository-choice">
@@ -1227,6 +1197,7 @@ export function PlansView({
   const plans = usePlans();
   // Bumped when an edit is saved or cancelled, so the editor starts over.
   const [draft, setDraft] = useState(0);
+  const [creating, setCreating] = useState(false);
   const editing = tab === "edit";
   const named = plans.data?.some((p) => p.id === planId);
   const activePlans = plans.data?.filter((p) => p.active) ?? [];
@@ -1306,6 +1277,8 @@ export function PlansView({
     };
   }, [queue, plan.data?.id, editing]);
   const unplanned = plan.data?.unplanned ?? [];
+  // Switching or creating plans would drop the ticket edit in progress.
+  const switchingBlocked = editing && !!plan.data;
   const error = plans.error ?? plan.error;
   const finishEdit = () => {
     setDraft((current) => current + 1);
@@ -1313,178 +1286,185 @@ export function PlansView({
   };
 
   return (
-    <section className="panel plans" id="plans">
-      {summary}
-      <div className="plans-header">
-        <select
-          id="plan-select"
-          aria-label="Plan"
-          value={selected}
-          // Switching plans would drop the ticket edit in progress.
-          disabled={editing}
-          onChange={(event) => choose(event.target.value)}
+    <>
+      <div className="plans-actions">
+        <button
+          id="new-plan-open"
+          type="button"
+          className="secondary"
+          aria-label="Add plan"
+          disabled={switchingBlocked}
+          onClick={() => setCreating(true)}
         >
-          {!selected && <option value="">No plans yet</option>}
-          {activePlans.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-          {inactivePlans.length > 0 && (
-            <optgroup label="Inactive">
-              {inactivePlans.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </select>
-        {plan.data && (
-          <PlanActiveToggle id={plan.data.id} active={plan.data.active} />
-        )}
-        {/* Creating a plan switches to it, which would drop an open edit. */}
-        <NewPlanForm onCreated={choose} disabled={editing} />
+          + Add
+        </button>
       </div>
-      {error && (
-        <p role="alert" className="error">
-          {error.message}
-        </p>
-      )}
-      {plan.data && !plan.data.active && (
-        <p className="muted" id="plan-inactive-note">
-          This plan is inactive. Mark it active to list it with the current
-          plans again.
-        </p>
-      )}
-      {(plans.isPending || (selected && plan.isPending)) && (
-        <p role="status">Loading plan…</p>
-      )}
-      <PlanTabs tab={tab} onTab={onTab} />
-      <div
-        id="plan-edit-panel"
-        role="tabpanel"
-        aria-labelledby="plan-edit-tab"
-        hidden={!editing}
-      >
-        {plan.data ? (
-          <PlanEditor
-            key={`${plan.data.id}:${plan.data.version}:${draft}`}
-            dashboard={dashboard}
-            planId={plan.data.id}
-            cycles={plan.data.cycles}
-            version={plan.data.version}
-            initial={entries}
-            onDone={finishEdit}
+      <section className="panel plans" id="plans">
+        {summary}
+        <div className="plans-header">
+          <PlanMenu
+            plans={plans.data ?? []}
+            selected={selected}
+            disabled={switchingBlocked}
+            onChoose={choose}
           />
-        ) : (
-          !plans.isPending && (
-            <p className="muted">Create a plan to choose its tickets.</p>
-          )
+          {plan.data && (
+            <PlanActiveToggle id={plan.data.id} active={plan.data.active} />
+          )}
+          {switchingBlocked && (
+            <span className="muted" id="plan-switch-note">
+              Save or cancel the ticket edit to switch plans or start a new one.
+            </span>
+          )}
+        </div>
+        {error && (
+          <p role="alert" className="error">
+            {error.message}
+          </p>
         )}
-      </div>
-      <div
-        id="plan-queue-panel"
-        role="tabpanel"
-        aria-labelledby="plan-queue-tab"
-        hidden={editing}
-      >
+        {plan.data && !plan.data.active && (
+          <p className="muted" id="plan-inactive-note">
+            This plan is inactive. Mark it active to list it with the current
+            plans again.
+          </p>
+        )}
+        {(plans.isPending || (selected && plan.isPending)) && (
+          <p role="status">Loading plan…</p>
+        )}
         {plan.data && (
-          <PlanCyclesForm
-            key={`${plan.data.id}:${plan.data.cycles.join("\n")}`}
+          <PlanCycles
+            key={plan.data.id}
             id={plan.data.id}
             cycles={plan.data.cycles}
           />
         )}
-        {plan.data && unplanned.length > 0 && (
-          <details className="plan-unplanned" id="plan-unplanned">
-            <summary>
-              {unplanned.length} {unplanned.length === 1 ? "ticket" : "tickets"}{" "}
-              in{" "}
-              {plan.data.cycles.length === 1
-                ? plan.data.cycles[0]
-                : "the plan's cycles"}{" "}
-              {unplanned.length === 1 ? "isn't" : "aren't"} in this plan
-            </summary>
-            <ul>
-              {unplanned.map((ticket) => (
-                <li key={ticket.id}>
-                  <a
-                    href={ticketRowPath(ticket.identifier)}
-                    onClick={followLink}
+        {creating && (
+          <NewPlanDialog
+            onCreated={choose}
+            onClose={() => setCreating(false)}
+          />
+        )}
+        <PlanTabs tab={tab} onTab={onTab} />
+        <div
+          id="plan-edit-panel"
+          role="tabpanel"
+          aria-labelledby="plan-edit-tab"
+          hidden={!editing}
+        >
+          {plan.data ? (
+            <PlanEditor
+              key={`${plan.data.id}:${plan.data.version}:${draft}`}
+              dashboard={dashboard}
+              planId={plan.data.id}
+              cycles={plan.data.cycles}
+              version={plan.data.version}
+              initial={entries}
+              onDone={finishEdit}
+            />
+          ) : (
+            !plans.isPending && (
+              <p className="muted">Create a plan to choose its tickets.</p>
+            )
+          )}
+        </div>
+        <div
+          id="plan-queue-panel"
+          role="tabpanel"
+          aria-labelledby="plan-queue-tab"
+          hidden={editing}
+        >
+          {plan.data && unplanned.length > 0 && (
+            <details className="plan-unplanned" id="plan-unplanned">
+              <summary>
+                {unplanned.length}{" "}
+                {unplanned.length === 1 ? "ticket" : "tickets"} in{" "}
+                {plan.data.cycles.length === 1
+                  ? plan.data.cycles[0]
+                  : "the plan's cycles"}{" "}
+                {unplanned.length === 1 ? "isn't" : "aren't"} in this plan
+              </summary>
+              <ul>
+                {unplanned.map((ticket) => (
+                  <li key={ticket.id}>
+                    <a
+                      href={ticketRowPath(ticket.identifier)}
+                      onClick={followLink}
+                    >
+                      {ticket.identifier}
+                    </a>
+                    <TicketJump url={ticket.url} />: {ticket.title}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {plan.data && (
+            <div className="minions-plan-motion">
+              <ol className="plan-entries" id="plan-rows" ref={queueList}>
+                {entries.length === 0 && (
+                  <li className="muted">No tickets selected for this plan.</li>
+                )}
+                {plan.data.queue?.map((row) => (
+                  <li
+                    key={row.id}
+                    className="plan-entry"
+                    id={`plan-row-${row.id}`}
                   >
-                    {ticket.identifier}
-                  </a>
-                  <TicketJump url={ticket.url} />: {ticket.title}
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-        {plan.data && (
-          <div className="minions-plan-motion">
-            <ol className="plan-entries" id="plan-rows" ref={queueList}>
-              {entries.length === 0 && (
-                <li className="muted">No tickets selected for this plan.</li>
-              )}
-              {plan.data.queue?.map((row) => (
-                <li
-                  key={row.id}
-                  className="plan-entry"
-                  id={`plan-row-${row.id}`}
-                >
-                  <div className="plan-entry-head">
-                    <TicketName entry={row} />
-                    <PlanState row={row} planId={selected} />
-                  </div>
-                  <div className="plan-entry-places">
-                    <span className="plan-place">
-                      Repository
-                      <RepositoryName name={row.repository} />
-                    </span>
-                    <span className="plan-place-arrow" aria-hidden="true">
-                      →
-                    </span>
-                    <span className="plan-place">
-                      Checkout
-                      <PlanCheckout entry={row} note={row.state !== "done"} />
-                    </span>
-                  </div>
-                  {row.dependsOn.length > 0 && (
-                    <p className="muted">
-                      Prerequisites:{" "}
-                      {row.dependsOn.map((id) => label(entries, id)).join(", ")}
-                    </p>
-                  )}
-                  {row.workItem && (
-                    <p className="plan-work-item">
-                      <WorkItemStatusSelect
-                        workItemId={row.workItem.id}
-                        onChanged={() =>
-                          cache.invalidateQueries({
-                            queryKey: planKey(selected),
-                          })
-                        }
-                      />
-                      {row.workItem.branch && (
-                        <code>{row.workItem.branch}</code>
-                      )}
-                      {row.workItem.nextStep && (
-                        <span className="muted">
-                          next: {readable(row.workItem.nextStep)}
-                        </span>
-                      )}
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </div>
-        )}
-        <p className="minions-plan-handoff" role="status">
-          {handoffText}
-        </p>
-      </div>
-    </section>
+                    <div className="plan-entry-head">
+                      <TicketName entry={row} />
+                      <PlanState row={row} planId={selected} />
+                    </div>
+                    <div className="plan-entry-places">
+                      <span className="plan-place">
+                        Repository
+                        <RepositoryName name={row.repository} />
+                      </span>
+                      <span className="plan-place-arrow" aria-hidden="true">
+                        →
+                      </span>
+                      <span className="plan-place">
+                        Checkout
+                        <PlanCheckout entry={row} note={row.state !== "done"} />
+                      </span>
+                    </div>
+                    {row.dependsOn.length > 0 && (
+                      <p className="muted">
+                        Prerequisites:{" "}
+                        {row.dependsOn
+                          .map((id) => label(entries, id))
+                          .join(", ")}
+                      </p>
+                    )}
+                    {row.workItem && (
+                      <p className="plan-work-item">
+                        <WorkItemStatusSelect
+                          workItemId={row.workItem.id}
+                          onChanged={() =>
+                            cache.invalidateQueries({
+                              queryKey: planKey(selected),
+                            })
+                          }
+                        />
+                        {row.workItem.branch && (
+                          <code>{row.workItem.branch}</code>
+                        )}
+                        {row.workItem.nextStep && (
+                          <span className="muted">
+                            next: {readable(row.workItem.nextStep)}
+                          </span>
+                        )}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          <p className="minions-plan-handoff" role="status">
+            {handoffText}
+          </p>
+        </div>
+      </section>
+    </>
   );
 }

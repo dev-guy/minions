@@ -59,6 +59,7 @@ type Checkout = Pick<
   Dashboard["checkouts"][number],
   "id" | "title" | "path"
 > & {
+  kind?: string;
   prUrl?: string | null;
   branch?: string | null;
   repositoryId?: string | null;
@@ -437,6 +438,7 @@ export function WorkspaceTerminals({
                       checkoutLink={checkoutRowLink(
                         checkout.id,
                         checkout.title || checkout.path,
+                        checkout,
                       )}
                       ticket={agent ? agent.ticket || ticket : ticket}
                       prUrl={checkout.prUrl || agent?.prUrl}

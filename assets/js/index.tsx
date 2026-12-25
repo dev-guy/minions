@@ -15,6 +15,7 @@ import { appName } from "./app_name";
 import { scrollToWorkspaceCheckout } from "./workspace_scroll";
 import { statusLabels } from "./work_item_status";
 import { RowCount } from "./row_count";
+import { DIRECTORY_TABS, DirectoriesView } from "./directories";
 import { ScanRootPicker } from "./scan_root_picker";
 import {
   SessionNavButton,
@@ -68,6 +69,7 @@ import {
   CHECKOUTS_ROW_HINT,
   SHOW_CHECKOUT_ROW,
   WORKSPACE_ROW_HINT,
+  isScanRoot,
   openCheckoutRow,
 } from "./checkout_path";
 import { PromptSettings } from "./prompt_settings";
@@ -137,7 +139,7 @@ import {
   pullRequestRowPath,
   routePath,
   useLocationPath,
-  type CheckoutsTab,
+  type DirectoriesTab,
   type Route,
   type TicketsTab,
   type View,
@@ -1793,8 +1795,8 @@ function CheckoutNavigation({ children }: { children: React.ReactNode }) {
   useLayoutEffect(() => {
     const navigation = ref.current!;
     const panel = navigation.closest<HTMLElement>(".checkout-panel")!;
-    // The Checkouts view's tab bar also sticks under the app header, so the
-    // jump bar sticks below it.
+    // A view's tab bar also sticks under the app header, so the jump bar
+    // sticks below it.
     const tabBar = navigation
       .closest(".content")
       ?.querySelector<HTMLElement>(".sticky-tab-bar");
@@ -1886,19 +1888,16 @@ const settingsTabs = [
 type SettingsTab = (typeof settingsTabs)[number]["id"];
 const SETTINGS_TAB_IDS = settingsTabs.map((tab) => tab.id);
 
-const checkoutTabs: { id: CheckoutsTab; label: string }[] = [
-  { id: "checkouts", label: "Active" },
-  { id: "removed", label: "Removed directories" },
-];
 const ticketTabLabels: Record<TicketsTab, string> = {
   tracked: "Tracked",
-  search: "Find tickets",
+  search: "Find",
 };
 
 // What the top bar's title and the sidebar call each view.
 const VIEW_TITLES = {
   documents: "Documents",
   plans: "Plans",
+  directories: "Directories",
   checkouts: "Checkouts",
   pullRequests: "Pull Requests",
   tickets: "Tickets",
@@ -1913,8 +1912,8 @@ function routeTabLabel(route: Route): string | undefined {
   switch (route.view) {
     case "settings":
       return settingsTabs.find(({ id }) => id === route.tab)?.label;
-    case "checkouts":
-      return checkoutTabs.find(({ id }) => id === route.tab)?.label;
+    case "directories":
+      return DIRECTORY_TABS.find(({ id }) => id === route.tab)?.label;
     case "tickets":
       return ticketTabLabels[route.tab];
     case "plans":
@@ -1960,10 +1959,10 @@ function App() {
   // Each view's last tab, so returning to a view keeps the tab it was on.
   const lastTabs = useRef({
     tickets: "tracked" as TicketsTab,
-    checkouts: "checkouts" as CheckoutsTab,
+    directories: "active" as DirectoriesTab,
     settings: DEFAULT_SETTINGS_TAB,
   });
-  if (route.view === "tickets" || route.view === "checkouts")
+  if (route.view === "tickets" || route.view === "directories")
     lastTabs.current[route.view] = route.tab as never;
   if (route.view === "settings") lastTabs.current.settings = route.tab;
   // The last plan shown, so returning to Plans shows it again.
@@ -1973,7 +1972,7 @@ function App() {
   // A view's path, on the tab it was last on.
   const viewPath = (next: View) =>
     routePath(
-      next === "tickets" || next === "checkouts" || next === "settings"
+      next === "tickets" || next === "directories" || next === "settings"
         ? ({ view: next, tab: lastTabs.current[next] } as Route)
         : next === "plans"
           ? { view: "plans", planId: lastPlan.current }
@@ -2041,11 +2040,9 @@ function App() {
   const workspaceVisit = here.visit;
   const settingsTab = lastTabs.current.settings as SettingsTab;
   const setSettingsTab = (tab: SettingsTab) => go({ view: "settings", tab });
-  const checkoutsTab = lastTabs.current.checkouts;
-  const setCheckoutsTab = (tab: string) =>
-    go({ view: "checkouts", tab: tab as CheckoutsTab });
-  const checkoutsBar = useRef<HTMLDivElement>(null);
-  usePanelCap(checkoutsBar, view === "checkouts", checkoutsTab);
+  const directoriesTab = lastTabs.current.directories;
+  const directoriesBar = useRef<HTMLDivElement>(null);
+  usePanelCap(directoriesBar, view === "directories", directoriesTab);
   const settingsBar = useRef<HTMLDivElement>(null);
   // The prompt cards size themselves to the window below the tabs, which wrap
   // onto more lines in a narrow one.
@@ -2064,12 +2061,13 @@ function App() {
     };
   }, []);
   usePanelCap(settingsBar, view === "settings", settingsTab);
-  // Pull Requests and Workspace have no tab bar: their panels scroll up under
-  // the app header, so the header draws the cap. An open session covers the
+  // Workspace, Checkouts and Pull Requests have no tab bar: their panels scroll
+  // up under the app header, so the header draws the cap. An open session covers the
   // view, so the cap would land on the session's header.
   usePanelCap(
     topbarRef,
-    !sessionOpen && (view === "work" || view === "pullRequests"),
+    !sessionOpen &&
+      (view === "work" || view === "checkouts" || view === "pullRequests"),
     view,
   );
   const [reserveCheckout, setReserveCheckout] = useState<
@@ -2085,7 +2083,10 @@ function App() {
   const [cloneTarget, setCloneTarget] = useState<
     Dashboard["checkouts"][number] | null
   >(null);
-  const [showScanRootPicker, setShowScanRootPicker] = useState(false);
+  // The Add directory dialog, and whether it starts with scanning ticked.
+  const [scanRootPicker, setScanRootPicker] = useState<{
+    scan: boolean;
+  } | null>(null);
   const [addTicketsItem, setAddTicketsItem] = useState<WorkItem | null>(null);
   const [primaryTicketItem, setPrimaryTicketItem] = useState<{
     item: WorkItem;
@@ -2599,6 +2600,17 @@ function App() {
     }
   };
   const d = query.data;
+  // A session in a scan root links to that folder's record, which isn't in the
+  // Checkouts table.
+  const linkedScanRoot =
+    route.view === "checkouts" &&
+    isScanRoot(d?.checkouts.find((c) => c.id === route.checkoutId));
+  useEffect(() => {
+    if (linkedScanRoot)
+      navigate(routePath({ view: "directories", tab: "active" }), {
+        replace: true,
+      });
+  }, [linkedScanRoot]);
   const isWork = view === "work";
   const activeCheckoutSorts = checkoutSorts.filter(({ key }) =>
     [
@@ -2666,7 +2678,7 @@ function App() {
     isWork ? "work" : "checkouts",
     checkoutTableFilters,
     isWork ? checkoutSorts : activeCheckoutSorts,
-    isWork || (view === "checkouts" && checkoutsTab === "checkouts"),
+    isWork || view === "checkouts",
     tableInterval,
   );
   const approvalRevision = JSON.stringify(checkoutTableFilters.approvalIds);
@@ -2699,7 +2711,7 @@ function App() {
     }
   >({
     key: ["dashboard", "removed-checkouts", dashboardActor],
-    enabled: view === "checkouts" && checkoutsTab === "removed",
+    enabled: view === "directories" && directoriesTab === "removed",
     interval: 60_000,
     loadPage: (offset, signal) =>
       unwrap(
@@ -2724,10 +2736,7 @@ function App() {
   const jumpFilters =
     view === "pullRequests" ? pullRequestsFilters : checkoutsFilters;
   const canJump =
-    !!d &&
-    (view === "work" ||
-      view === "pullRequests" ||
-      (view === "checkouts" && checkoutsTab === "checkouts"));
+    !!d && (view === "work" || view === "pullRequests" || view === "checkouts");
   useEffect(() => {
     if (!checkoutJump || !canJump) return;
     const controller = new AbortController();
@@ -3385,7 +3394,6 @@ function App() {
       </>
     );
   }
-  const addRoot = () => setShowScanRootPicker(true);
   const attach = (ticket: Ticket) => setWorkspaceTicket(ticket);
   function changeStatus(item: WorkItem, target: string) {
     if (!target || target === item.status) return;
@@ -4248,6 +4256,24 @@ function App() {
                     setCheckoutsStatusFilter("");
                   }}
                 />
+                <div className="actions checkout-picker-actions">
+                  <button
+                    id="add-checkout"
+                    type="button"
+                    className="secondary"
+                    onClick={() => setAddingCheckout(true)}
+                  >
+                    + Add
+                  </button>
+                  <button
+                    id="clone-repository"
+                    type="button"
+                    className="secondary"
+                    onClick={() => setCreatingCheckout(true)}
+                  >
+                    Clone repository
+                  </button>
+                </div>
               </div>
               <div id="checkouts-filters" className="filters labelled-filters">
                 <WorkspaceComboboxFilter
@@ -4627,11 +4653,11 @@ function App() {
           <div className="empty">
             <h3>No checkouts discovered</h3>
             <p>
-              Add a directory in Settings → Checkouts to discover existing
-              GitHub checkouts.
+              Add a directory in Directories to discover existing GitHub
+              checkouts.
             </p>
-            <button onClick={() => setView("checkouts")}>
-              Manage checkouts
+            <button onClick={() => setView("directories")}>
+              Manage directories
             </button>
           </div>
         ) : checkouts.length === 0 ? (
@@ -5981,12 +6007,15 @@ function App() {
     { dashboard: d },
     <div
       className="app-shell"
-      // Pull Requests and Workspace have no tab bar, so their panels keep the
-      // page's top margin under the app header while they scroll.
+      // Workspace, Checkouts and Pull Requests have no tab bar, so their
+      // panels keep the page's top margin under the app header while they
+      // scroll.
       style={
         {
           "--panel-gap":
-            view === "work" || view === "pullRequests" ? "24px" : "0px",
+            view === "work" || view === "checkouts" || view === "pullRequests"
+              ? "24px"
+              : "0px",
         } as React.CSSProperties
       }
     >
@@ -6015,6 +6044,11 @@ function App() {
                 "plans",
                 <span className="hero-queue-list size-4" />,
                 VIEW_TITLES.plans,
+              ],
+              [
+                "directories",
+                <span className="hero-folder size-4" />,
+                VIEW_TITLES.directories,
               ],
               [
                 "checkouts",
@@ -6184,6 +6218,134 @@ function App() {
               {view === "work" && <>{checkoutPanel()}</>}
               {view === "pullRequests" && pullRequestsPanel()}
               {view === "tmux" && <TmuxSessions />}
+              {view === "directories" && (
+                <DirectoriesView
+                  tab={directoriesTab}
+                  onTab={(tab) => go({ view: "directories", tab })}
+                  bar={directoriesBar}
+                  removed={
+                    <section
+                      className="panel removed-checkouts"
+                      id="directories-removed-panel"
+                      role="tabpanel"
+                      aria-labelledby="directories-removed-tab"
+                    >
+                      <div className="toolbar">
+                        <h2>
+                          <RowCount
+                            shown={removedCheckoutsTable.count ?? 0}
+                            total={removedCheckoutsTable.count ?? 0}
+                            filtering={false}
+                            noun="removed directory"
+                            plural="removed directories"
+                          />
+                        </h2>
+                      </div>
+                      {removedCheckoutsTable.isPending ||
+                      (removedCheckoutsTable.isError &&
+                        !removedCheckoutsTable.data) ? (
+                        <TableLoadState
+                          table={removedCheckoutsTable}
+                          label="removed directories"
+                        />
+                      ) : removedCheckoutsTable.rows.length === 0 ? (
+                        <div className="empty">
+                          <p>No removed directories.</p>
+                        </div>
+                      ) : (
+                        <TableWindowScroll
+                          table={removedCheckoutsTable}
+                          className="table-window"
+                        >
+                          <TableEdge
+                            table={removedCheckoutsTable}
+                            direction="previous"
+                          />
+                          {removedCheckoutsTable.rows.map((checkout) => (
+                            <div
+                              className="root-row"
+                              key={checkout.id}
+                              data-table-row={checkout.id}
+                              data-table-anchor={checkout.id}
+                            >
+                              <span className="checkout-copy-value">
+                                <code>{checkout.path}</code>
+                                <CopyIconButton
+                                  text={checkout.path}
+                                  label={`Copy path ${checkout.path}`}
+                                  tooltip="Copy path"
+                                />
+                              </span>
+                              <button
+                                id={`restore-checkout-${checkout.id}`}
+                                className="secondary small"
+                                aria-busy={busy}
+                                disabled={busy}
+                                onClick={() =>
+                                  void run(
+                                    () =>
+                                      unwrap(
+                                        rpc.restoreCheckout({
+                                          headers: headers(),
+                                          input: { checkoutId: checkout.id },
+                                        }),
+                                      ),
+                                    "Checkout restored",
+                                  )
+                                }
+                              >
+                                Restore
+                              </button>
+                            </div>
+                          ))}
+                          <TableEdge
+                            table={removedCheckoutsTable}
+                            direction="next"
+                          />
+                          <TableRange table={removedCheckoutsTable} />
+                        </TableWindowScroll>
+                      )}
+                    </section>
+                  }
+                  onScanChange={(root, scan) =>
+                    void run(
+                      () =>
+                        unwrap(
+                          rpc.updateScanRoot({
+                            headers: headers(),
+                            input: { id: root.id, scan },
+                          }),
+                        ),
+                      scan
+                        ? "Scans will look for repositories here"
+                        : "Scans will skip this directory",
+                    )
+                  }
+                  dashboard={d}
+                  busy={busy}
+                  onScan={() =>
+                    void run(
+                      () => unwrap(rpc.rescan({ headers: headers() })),
+                      "Scan complete",
+                    )
+                  }
+                  onAdd={() => setScanRootPicker({ scan: false })}
+                  onRemove={(root) =>
+                    setDialog({
+                      title: "Remove directory",
+                      description: `${root.path}. New sessions can't start here or in checkouts beneath it, unless another directory contains them. Files, checkout history and running sessions are kept.`,
+                      submit: "Remove directory",
+                      onSubmit: () =>
+                        unwrap(
+                          rpc.removeScanRoot({
+                            headers: headers(),
+                            input: { id: root.id },
+                          }),
+                        ),
+                    })
+                  }
+                />
+              )}
               {view === "documents" &&
                 (markdownFile ? (
                   <React.Suspense
@@ -6232,7 +6394,10 @@ function App() {
                         <small>RESERVED CHECKOUTS</small>
                         <strong>
                           {d.reservations.filter((r) => !r.releasedAt).length}
-                          <span> / {d.checkouts.length}</span>
+                          <span>
+                            {" / "}
+                            {d.checkouts.filter((c) => !isScanRoot(c)).length}
+                          </span>
                         </strong>
                       </div>
                       <div id="approved-pr-checkouts-count">
@@ -6946,167 +7111,7 @@ function App() {
                   </div>
                 </>
               )}
-              {view === "checkouts" && (
-                <>
-                  <div
-                    className="checkouts-button-bar sticky-tab-bar tabs-attached"
-                    ref={checkoutsBar}
-                  >
-                    <div
-                      className="terminal-view-tabs settings-tabs joined-tabs"
-                      role="tablist"
-                      aria-label="Checkouts"
-                    >
-                      {checkoutTabs.map(({ id, label }, index) => (
-                        <button
-                          key={id}
-                          id={`checkouts-${id}-tab`}
-                          type="button"
-                          role="tab"
-                          aria-selected={checkoutsTab === id}
-                          aria-controls={`checkouts-${id}-panel`}
-                          tabIndex={checkoutsTab === id ? 0 : -1}
-                          onClick={() => setCheckoutsTab(id)}
-                          onKeyDown={(event) => {
-                            if (
-                              ![
-                                "ArrowLeft",
-                                "ArrowRight",
-                                "Home",
-                                "End",
-                              ].includes(event.key)
-                            )
-                              return;
-                            event.preventDefault();
-                            const next =
-                              event.key === "Home"
-                                ? 0
-                                : event.key === "End"
-                                  ? checkoutTabs.length - 1
-                                  : (index +
-                                      (event.key === "ArrowRight" ? 1 : -1) +
-                                      checkoutTabs.length) %
-                                    checkoutTabs.length;
-                            setCheckoutsTab(checkoutTabs[next].id);
-                            document
-                              .getElementById(
-                                `checkouts-${checkoutTabs[next].id}-tab`,
-                              )
-                              ?.focus();
-                          }}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="actions checkout-picker-actions">
-                      <button
-                        id="add-checkout"
-                        type="button"
-                        className="secondary"
-                        onClick={() => setAddingCheckout(true)}
-                      >
-                        Add
-                      </button>
-                      <button
-                        id="clone-repository"
-                        type="button"
-                        className="secondary create-checkout-button"
-                        onClick={() => setCreatingCheckout(true)}
-                      >
-                        Clone repository
-                      </button>
-                    </div>
-                  </div>
-                  {checkoutsTab === "checkouts" && (
-                    <div
-                      id="checkouts-checkouts-panel"
-                      role="tabpanel"
-                      aria-labelledby="checkouts-checkouts-tab"
-                    >
-                      {checkoutPanel()}
-                    </div>
-                  )}
-                  {checkoutsTab === "removed" && (
-                    <section
-                      className="panel removed-checkouts"
-                      id="checkouts-removed-panel"
-                      role="tabpanel"
-                      aria-labelledby="checkouts-removed-tab"
-                    >
-                      <div className="toolbar">
-                        <h2>
-                          Removed Checkouts ({removedCheckoutsTable.count ?? 0})
-                        </h2>
-                      </div>
-                      {removedCheckoutsTable.isPending ||
-                      (removedCheckoutsTable.isError &&
-                        !removedCheckoutsTable.data) ? (
-                        <TableLoadState
-                          table={removedCheckoutsTable}
-                          label="removed checkouts"
-                        />
-                      ) : removedCheckoutsTable.rows.length === 0 ? (
-                        <div className="empty">
-                          <p>No removed checkouts.</p>
-                        </div>
-                      ) : (
-                        <TableWindowScroll
-                          table={removedCheckoutsTable}
-                          className="table-window"
-                        >
-                          <TableEdge
-                            table={removedCheckoutsTable}
-                            direction="previous"
-                          />
-                          {removedCheckoutsTable.rows.map((checkout) => (
-                            <div
-                              className="root-row"
-                              key={checkout.id}
-                              data-table-row={checkout.id}
-                              data-table-anchor={checkout.id}
-                            >
-                              <span className="checkout-copy-value">
-                                <code>{checkout.path}</code>
-                                <CopyIconButton
-                                  text={checkout.path}
-                                  label={`Copy path ${checkout.path}`}
-                                  tooltip="Copy path"
-                                />
-                              </span>
-                              <button
-                                id={`restore-checkout-${checkout.id}`}
-                                className="secondary small"
-                                aria-busy={busy}
-                                disabled={busy}
-                                onClick={() =>
-                                  void run(
-                                    () =>
-                                      unwrap(
-                                        rpc.restoreCheckout({
-                                          headers: headers(),
-                                          input: { checkoutId: checkout.id },
-                                        }),
-                                      ),
-                                    "Checkout restored",
-                                  )
-                                }
-                              >
-                                Restore
-                              </button>
-                            </div>
-                          ))}
-                          <TableEdge
-                            table={removedCheckoutsTable}
-                            direction="next"
-                          />
-                          <TableRange table={removedCheckoutsTable} />
-                        </TableWindowScroll>
-                      )}
-                    </section>
-                  )}
-                </>
-              )}
+              {view === "checkouts" && checkoutPanel()}
               {view === "settings" && (
                 <div className="settings-page">
                   <div
@@ -7175,84 +7180,10 @@ function App() {
                       Applies to everyone using this application. Git state
                       refreshes while Workspace or Checkouts is visible and
                       pauses when the browser tab is in the background. Full
-                      scans of the directories below run in the background while
-                      someone is signed in and use a new interval within a
-                      minute.
+                      scans of the directories you chose to scan run in the
+                      background while someone is signed in and use a new
+                      interval within a minute.
                     </RefreshIntervals>
-                    <section id="scan-roots" className="panel">
-                      <div className="toolbar">
-                        <div className="stack-tight">
-                          <h2>Directories</h2>
-                          <p className="scan-roots-description muted">
-                            Directories are scanned for git repositories
-                          </p>
-                        </div>
-                        <div className="actions">
-                          <button
-                            className="secondary"
-                            aria-busy={busy}
-                            disabled={busy}
-                            onClick={() =>
-                              run(
-                                () =>
-                                  unwrap(rpc.rescan({ headers: headers() })),
-                                "Checkout sync complete",
-                              )
-                            }
-                          >
-                            ↻ Start scan
-                          </button>
-                          <button className="secondary" onClick={addRoot}>
-                            + Add directory
-                          </button>
-                        </div>
-                      </div>
-                      {d.roots.length ? (
-                        d.roots.map((r) => (
-                          <div className="root-row" key={r.id}>
-                            <div>
-                              <span className="checkout-copy-value">
-                                <code>{r.path}</code>
-                                <CopyIconButton
-                                  text={r.path}
-                                  label={`Copy path ${r.path}`}
-                                  tooltip="Copy path"
-                                />
-                              </span>
-                              <small>{r.error || date(r.scannedAt)}</small>
-                            </div>
-                            <div className="actions">
-                              <button
-                                className="quiet"
-                                onClick={() =>
-                                  setDialog({
-                                    title: "Remove scan root",
-                                    description: `${r.path}. Historical checkouts and reservations are retained.`,
-                                    submit: "Remove root",
-                                    onSubmit: () =>
-                                      unwrap(
-                                        rpc.removeScanRoot({
-                                          headers: headers(),
-                                          input: { id: r.id },
-                                        }),
-                                      ),
-                                  })
-                                }
-                              >
-                                Remove
-                              </button>
-                            </div>
-                          </div>
-                        ))
-                      ) : (
-                        <div className="empty">
-                          <p>
-                            Add a parent folder containing your GitHub
-                            repositories.
-                          </p>
-                        </div>
-                      )}
-                    </section>
                   </div>
                   <div
                     id="settings-prompt-panel"
@@ -7648,7 +7579,7 @@ function App() {
                                     >
                                       {jira
                                         ? "Connect Jira site"
-                                        : "Add repository"}
+                                        : "+ Add repository"}
                                     </button>
                                   </div>
                                 )}
@@ -7717,7 +7648,8 @@ function App() {
             mode={cloneTarget ? "checkout" : addingCheckout ? "add" : "create"}
             initialPath={cloneTarget?.path}
             dashboard={d}
-            onAddDirectory={addRoot}
+            // Opened to find repositories, so scanning starts ticked.
+            onAddDirectory={() => setScanRootPicker({ scan: true })}
             close={() => {
               setWorkspaceTicket(null);
               setCreatingCheckout(false);
@@ -7730,9 +7662,10 @@ function App() {
             }}
           />
         )}
-      {showScanRootPicker && (
+      {scanRootPicker && (
         <ScanRootPicker
-          close={() => setShowScanRootPicker(false)}
+          initialScan={scanRootPicker.scan}
+          close={() => setScanRootPicker(null)}
           done={refresh}
         />
       )}

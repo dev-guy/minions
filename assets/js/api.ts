@@ -41,7 +41,7 @@ export async function loadDashboardReference() {
     unwrap(
       rpc.listScanRoots({
         ...h,
-        fields: ["id", "path", "enabled", "error", "scannedAt"],
+        fields: ["id", "path", "enabled", "scan", "error", "scannedAt"],
       }),
     ),
     unwrap(

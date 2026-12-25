@@ -193,7 +193,7 @@ defmodule Minions.Workflow.CheckoutTable do
   end
 
   defp included?(row, "pullRequests"), do: is_nil(row.dir.removed_at) and not is_nil(row.url)
-  defp included?(row, _), do: is_nil(row.dir.removed_at)
+  defp included?(row, _), do: is_nil(row.dir.removed_at) and row.dir.kind != "root"
 
   defp filter(rows, filters, view) do
     name = Tables.text(filters["name"])

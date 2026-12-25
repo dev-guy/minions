@@ -931,12 +931,13 @@ export type ReviewCycleAttributesOnlySchema = {
 // ScanRoot Schema
 export type ScanRootResourceSchema = {
   __type: "Resource";
-  __primitiveFields: "enabled" | "error" | "id" | "insertedAt" | "path" | "scannedAt" | "updatedAt";
+  __primitiveFields: "enabled" | "error" | "id" | "insertedAt" | "path" | "scan" | "scannedAt" | "updatedAt";
   enabled: boolean;
   error: string | null;
   id: UUID;
   insertedAt: UtcDateTimeUsec;
   path: string;
+  scan: boolean;
   scannedAt: UtcDateTimeUsec | null;
   updatedAt: UtcDateTimeUsec;
 };
@@ -945,12 +946,13 @@ export type ScanRootResourceSchema = {
 
 export type ScanRootAttributesOnlySchema = {
   __type: "Resource";
-  __primitiveFields: "enabled" | "error" | "id" | "insertedAt" | "path" | "scannedAt" | "updatedAt";
+  __primitiveFields: "enabled" | "error" | "id" | "insertedAt" | "path" | "scan" | "scannedAt" | "updatedAt";
   enabled: boolean;
   error: string | null;
   id: UUID;
   insertedAt: UtcDateTimeUsec;
   path: string;
+  scan: boolean;
   scannedAt: UtcDateTimeUsec | null;
   updatedAt: UtcDateTimeUsec;
 };
@@ -3941,6 +3943,12 @@ export type ScanRootFilterInput = {
     stringStartsWith?: string;
   };
 
+  scan?: {
+    eq?: boolean;
+    notEq?: boolean;
+    in?: Array<boolean>;
+  };
+
   scannedAt?: {
     isNil?: boolean;
     eq?: UtcDateTimeUsec;
@@ -4540,7 +4548,7 @@ export type ReviewCheckSettingsFilterField = (typeof reviewCheckSettingsFilterFi
 export const reviewCycleFilterFields = ["completedAt", "expectedReviewers", "headSha", "id", "insertedAt", "manualReviews", "sequence", "updatedAt", "workItemId", "workItem"] as const;
 export type ReviewCycleFilterField = (typeof reviewCycleFilterFields)[number];
 
-export const scanRootFilterFields = ["enabled", "error", "id", "insertedAt", "path", "scannedAt", "updatedAt"] as const;
+export const scanRootFilterFields = ["enabled", "error", "id", "insertedAt", "path", "scan", "scannedAt", "updatedAt"] as const;
 export type ScanRootFilterField = (typeof scanRootFilterFields)[number];
 
 export const ticketFilterFields = ["archived", "assignee", "cycle", "description", "externalId", "id", "identifier", "insertedAt", "linearCreatedAt", "linearId", "linearStateType", "linearStatus", "parentIdentifier", "parentTitle", "syncedAt", "teamKey", "ticketNumber", "ticketSystemId", "title", "updatedAt", "url", "ticketSystem"] as const;
@@ -4629,7 +4637,7 @@ export type ReviewCheckSettingsSortField = (typeof reviewCheckSettingsSortFields
 export const reviewCycleSortFields = ["completedAt", "expectedReviewers", "headSha", "id", "insertedAt", "manualReviews", "sequence", "updatedAt", "workItemId"] as const;
 export type ReviewCycleSortField = (typeof reviewCycleSortFields)[number];
 
-export const scanRootSortFields = ["enabled", "error", "id", "insertedAt", "path", "scannedAt", "updatedAt"] as const;
+export const scanRootSortFields = ["enabled", "error", "id", "insertedAt", "path", "scan", "scannedAt", "updatedAt"] as const;
 export type ScanRootSortField = (typeof scanRootSortFields)[number];
 
 export const ticketSortFields = ["archived", "assignee", "cycle", "description", "externalId", "id", "identifier", "insertedAt", "linearCreatedAt", "linearId", "linearStateType", "linearStatus", "parentIdentifier", "parentTitle", "syncedAt", "teamKey", "ticketNumber", "ticketSystemId", "title", "updatedAt", "url"] as const;

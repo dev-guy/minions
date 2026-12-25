@@ -58,6 +58,7 @@ defmodule Minions.Workflow do
 
     resource Minions.Workflow.ScanRoot do
       rpc_action :list_scan_roots, :read
+      rpc_action :list_scan_roots_page, :page
     end
 
     resource Minions.Workflow.Checkout do

@@ -71,7 +71,8 @@ defmodule Minions.LocalGit.Discovery do
 
   def scan do
     roots = all(ScanRoot) |> Enum.filter(& &1.enabled)
-    results = Enum.map(roots, &scan_root/1)
+    scanned = Enum.filter(roots, & &1.scan)
+    results = Enum.map(scanned, &scan_root/1)
 
     checkouts =
       all(Checkout)
@@ -81,7 +82,7 @@ defmodule Minions.LocalGit.Discovery do
       end)
 
     Minions.Integrations.GitHub.sync_checkouts(checkouts)
-    %{roots: length(roots), discovered: Enum.sum(Enum.map(results, & &1))}
+    %{roots: length(scanned), discovered: Enum.sum(Enum.map(results, & &1))}
   end
 
   def refresh_git_state(force? \\ false) do
@@ -159,6 +160,21 @@ defmodule Minions.LocalGit.Discovery do
     refreshed?
   end
 
+  @doc """
+  Registers a scan root itself, so sessions can start in it without a Git
+  repository. Its kind, "root", keeps it out of the Checkouts and Workspace
+  tables. A root that is already a checkout keeps its record.
+  """
+  def ensure_root_checkout!(path) do
+    find(Checkout, path: path) ||
+      create(Checkout, %{
+        path: path,
+        kind: "root",
+        title: if(path == "/", do: "/", else: String.slice(Path.basename(path), 0, 120)),
+        observed_at: now()
+      })
+  end
+
   defp scan_root(root) do
     try do
       Paths.canonical!(root.path)
@@ -214,7 +230,7 @@ defmodule Minions.LocalGit.Discovery do
           |> Enum.filter(&Paths.within?(&1.path, root.path))
           |> Enum.each(fn checkout ->
             if not MapSet.member?(seen, checkout.path) do
-              if checkout.kind == "directory" do
+              if checkout.kind in ["directory", "root"] do
                 refresh_checkout(checkout)
               else
                 update(checkout, %{
@@ -272,12 +288,17 @@ defmodule Minions.LocalGit.Discovery do
           end
         end)
 
+      # macOS protects some folders, so one that can't be read is skipped.
+      {:error, _} when depth > 0 ->
+        []
+
       {:error, _} ->
         fail("scan_failed", "Cannot read directory #{path}. Check its permissions.")
     end
   end
 
-  def validate!(%{kind: "directory", repository_id: nil} = checkout) do
+  def validate!(%{kind: kind, repository_id: nil} = checkout)
+      when kind in ["directory", "root"] do
     path = Paths.allowed!(checkout.path)
     if !File.dir?(path), do: fail("not_a_directory", "Choose an accessible directory.")
 

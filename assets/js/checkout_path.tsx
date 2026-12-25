@@ -1,4 +1,4 @@
-import { checkoutRowPath } from "./routes";
+import { checkoutRowPath, routePath } from "./routes";
 import React, { useState } from "react";
 import { IconButton } from "./icon_button";
 import { LinkIcon } from "./link_icons";
@@ -62,11 +62,22 @@ export function openCheckoutRow(
   );
 }
 
-// A CheckoutPath link to the checkout's Checkouts row.
-export const checkoutRowLink = (checkoutId: string, name: string) => ({
-  href: checkoutRowPath(checkoutId),
-  label: `View ${name} in Checkouts`,
-  hint: CHECKOUTS_ROW_HINT,
+// A scan root's own record. It is listed in Directories, not Checkouts.
+export const isScanRoot = (checkout?: { kind?: string | null }) =>
+  checkout?.kind === "root";
+
+// A CheckoutPath link to the checkout's Checkouts row, or to Directories for a
+// scan root.
+export const checkoutRowLink = (
+  checkoutId: string,
+  name: string,
+  checkout?: { kind?: string | null },
+) => ({
+  href: isScanRoot(checkout)
+    ? routePath({ view: "directories", tab: "active" })
+    : checkoutRowPath(checkoutId),
+  label: `View ${name} in ${isScanRoot(checkout) ? "Directories" : "Checkouts"}`,
+  hint: isScanRoot(checkout) ? "Go to Directories" : CHECKOUTS_ROW_HINT,
   onClick: (event: React.MouseEvent<HTMLAnchorElement>) =>
     openCheckoutRow(event, checkoutId),
 });
