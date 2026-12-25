@@ -28,6 +28,7 @@
 }
 
 :root {
+  --sidebar-width: 300px;
   font-family:
     Inter,
     -apple-system,
@@ -96,7 +97,7 @@ a:hover {
   line-height: 1.5;
 }
 .sidebar {
-  width: 238px;
+  width: var(--sidebar-width);
   flex: none;
   background: #d9ebff;
   padding: 0;
@@ -1821,7 +1822,7 @@ a:hover {
   z-index: 1100;
   display: grid;
   gap: 6px;
-  max-width: calc(100vw - 260px);
+  max-width: calc(100vw - var(--sidebar-width) - 22px);
   max-height: calc(100dvh - 24px);
   overflow: hidden;
   padding: 10px 14px;
@@ -2917,8 +2918,8 @@ dialog label.checkout-conversations-toggle input {
 }
 
 @media (max-width: 1100px) {
-  .sidebar {
-    width: 190px;
+  :root {
+    --sidebar-width: 230px;
   }
   .stats {
     gap: 10px;
@@ -3589,7 +3590,7 @@ html:has(.agent-overlay) {
 .agent-overlay.session-view {
   --overlay-padding: 0px;
   top: var(--topbar-height, 70px);
-  left: 238px;
+  left: var(--sidebar-width);
   /* Under the app header (20), so its menus open over the view. */
   z-index: 19;
   /* .app-shell's 100vh minimum would push it past the bottom of the screen. */
@@ -3610,11 +3611,6 @@ html:has(.agent-overlay) {
   border-radius: 0;
   box-shadow: none;
   overflow: clip;
-}
-@media (max-width: 1100px) {
-  .agent-overlay.session-view {
-    left: 190px;
-  }
 }
 @media (max-width: 760px) {
   .agent-overlay.session-view {
