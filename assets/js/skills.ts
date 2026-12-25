@@ -5,7 +5,7 @@ export type SkillOption = { value: string; label: string };
 export type SkillFieldKind =
   "boolean" | "select" | "multiselect" | "integer" | "text" | "pattern";
 // Where a choice field reads its options when the form opens, instead of a fixed list.
-export type SkillOptionSource = "releases" | "tags" | "branches";
+export type SkillOptionSource = "releases" | "tags" | "branches" | "plans";
 export type SkillField = {
   name: string;
   label: string;

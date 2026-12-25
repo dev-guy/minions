@@ -9,6 +9,8 @@ import {
   type WorkspaceFilterProps,
   WorkspaceMultiSelectFilter,
   WorkspaceComboboxFilter,
+  hasSession,
+  SessionsFilter,
 } from "./choice_filter";
 import { TicketWorkspace } from "./ticket_workspace";
 import { appName } from "./app_name";
@@ -1529,6 +1531,7 @@ function useWorkspaceFilter(
     | "pr"
     | "branch"
     | "reservation"
+    | "sessions"
     | "checks"
     | "approval"
     | "analysis"
@@ -1577,7 +1580,8 @@ function useTicketFilter(
     | "linearStatus"
     | "cycle"
     | "archived"
-    | "hasCheckout",
+    | "hasCheckout"
+    | "sessions",
 ) {
   return useStoredFilter(`minions.ticket-filter.${field}`);
 }
@@ -1607,6 +1611,7 @@ function useCheckoutsFilter(
     | "branch"
     | "repository"
     | "reservation"
+    | "sessions"
     | "git"
     | "status",
 ) {
@@ -1873,7 +1878,7 @@ function CheckoutJumpBar({
 const settingsTabs = [
   { id: "general", label: "General" },
   { id: "roots", label: "Checkouts" },
-  { id: "git", label: "GitHub" },
+  { id: "git", label: "Git" },
   { id: "harnesses", label: "Harnesses" },
   { id: "inbox", label: "Inbox" },
   { id: "models", label: "Models" },
@@ -2128,6 +2133,8 @@ function App() {
       status: useCheckoutsFilter("status"),
       // "" shows either, otherwise "reserved" or "unreserved".
       reservation: useCheckoutsFilter("reservation"),
+      // "" shows either, otherwise "none" or "some".
+      sessions: useCheckoutsFilter("sessions"),
     },
     here.visit,
   );
@@ -2148,6 +2155,8 @@ function App() {
     checkoutsFilters.filters.status;
   const [checkoutsReservationFilter, setCheckoutsReservationFilter] =
     checkoutsFilters.filters.reservation;
+  const [checkoutsSessionsFilter, setCheckoutsSessionsFilter] =
+    checkoutsFilters.filters.sessions;
   const pullRequestsFilters = useLiftableFilters(
     {
       branch: useStoredFilter("minions.pull-requests-filter.branch"),
@@ -2159,6 +2168,7 @@ function App() {
       git: useStoredFilter("minions.pull-requests-filter.git"),
       status: useStoredFilter("minions.pull-requests-filter.status"),
       reservation: useStoredFilter("minions.pull-requests-filter.reservation"),
+      sessions: useStoredFilter("minions.pull-requests-filter.sessions"),
     },
     here.visit,
   );
@@ -2180,6 +2190,8 @@ function App() {
     pullRequestsFilters.filters.status;
   const [pullRequestsReservationFilter, setPullRequestsReservationFilter] =
     pullRequestsFilters.filters.reservation;
+  const [pullRequestsSessionsFilter, setPullRequestsSessionsFilter] =
+    pullRequestsFilters.filters.sessions;
   const [pullRequestSorts, setPullRequestSorts] = useState<
     ColumnSort<PullRequestSortKey>[]
   >([{ key: "number", descending: true }]);
@@ -2210,6 +2222,8 @@ function App() {
   // "" shows either, otherwise "reserved" or "unreserved".
   const [workspaceReservationFilter, setWorkspaceReservationFilter] =
     useWorkspaceFilter("reservation", workspaceHash, workspaceVisit);
+  const [workspaceSessionsFilter, setWorkspaceSessionsFilter] =
+    useWorkspaceFilter("sessions", workspaceHash, workspaceVisit);
   // "" shows either, otherwise "yes" or "no"; pending or unknown checks match neither.
   const [workspaceChecksFilter, setWorkspaceChecksFilter] = useWorkspaceFilter(
     "checks",
@@ -2273,6 +2287,7 @@ function App() {
     linearStatus: useTicketFilter("linearStatus"),
     archived: useTicketFilter("archived"),
     hasCheckout: useTicketFilter("hasCheckout"),
+    sessions: useTicketFilter("sessions"),
   };
   const linkedTicket = route.view === "tickets" ? route.ticket : undefined;
   // Edits made in one go there (such as Clear filters) build on each other.
@@ -2316,6 +2331,9 @@ function App() {
     ticketFilter("linearStatus");
   const [ticketArchived, setTicketArchived] = ticketFilter("archived");
   const [ticketHasCheckout, setTicketHasCheckout] = ticketFilter("hasCheckout");
+  const [ticketSessions, setTicketSessions] = ticketFilter("sessions");
+  const [directoriesSessionsFilter, setDirectoriesSessionsFilter] =
+    useStoredFilter("minions.directories-filter.sessions");
   const [ticketSorts, setTicketSorts] = useState<ColumnSort<TicketSortKey>[]>(
     [],
   );
@@ -2326,6 +2344,7 @@ function App() {
     archived: ticketArchived === "" ? undefined : ticketArchived === "true",
     hasCheckout:
       ticketHasCheckout === "" ? undefined : ticketHasCheckout === "true",
+    hasSession: hasSession(ticketSessions),
     sort: ticketSorts.map(({ key, descending }) =>
       descending ? `-${key}` : key,
     ),
@@ -2369,6 +2388,28 @@ function App() {
         )
       : undefined;
   const activeSessions = hasActiveSessions(sessionSnapshot.data);
+  // The Sessions filters depend on which checkouts have an open session, so the
+  // tables reload when that changes instead of at their next poll.
+  const occupiedCheckouts = sessionSnapshot.data
+    ? [
+        ...new Set([
+          ...sessionSnapshot.data.occupied_checkouts,
+          ...[...sessionSnapshot.data.runs, ...sessionSnapshot.data.terminals]
+            .filter((session) => !session.closed)
+            .map((session) => session.checkout_id),
+        ]),
+      ]
+        .sort()
+        .join()
+    : null;
+  const previousOccupied = useRef(occupiedCheckouts);
+  useEffect(() => {
+    const previous = previousOccupied.current;
+    previousOccupied.current = occupiedCheckouts;
+    if (previous === null || previous === occupiedCheckouts) return;
+    for (const table of ["checkout-table", "tracked-tickets", "scan-roots"])
+      void cache.invalidateQueries({ queryKey: ["dashboard", table] });
+  }, [cache, occupiedCheckouts]);
   const refreshSettings = useRefreshSettings();
   const gitRefreshInterval = refreshSettings.data
     ? (activeSessions
@@ -2644,6 +2685,7 @@ function App() {
     reservation: isWork
       ? workspaceReservationFilter
       : checkoutsReservationFilter,
+    sessions: isWork ? workspaceSessionsFilter : checkoutsSessionsFilter,
     git: filterValues(isWork ? workspaceGitFilter : checkoutsGitFilter),
     statuses: filterValues(
       isWork ? workspaceStatusFilter : checkoutsStatusFilter,
@@ -2667,6 +2709,7 @@ function App() {
     git: filterValues(knownGitFilter(pullRequestsGitFilter)),
     prStatus: filterValues(knownPrStatusFilter(pullRequestsStatusFilter)),
     reservation: pullRequestsReservationFilter,
+    sessions: pullRequestsSessionsFilter,
   };
   const tableInterval = (pages: { active?: boolean }[]) =>
     activeSessions ||
@@ -3547,7 +3590,8 @@ function App() {
       repositoryFilter ||
       gitFilter ||
       prStatusFilter ||
-      reservationFilter
+      reservationFilter ||
+      pullRequestsSessionsFilter
     );
     return (
       <section className="panel checkout-panel pull-requests-panel">
@@ -3574,6 +3618,7 @@ function App() {
                   gitFilter,
                   prStatusFilter,
                   reservationFilter,
+                  pullRequestsSessionsFilter,
                 ].filter(Boolean).length
               }
               clearLabel="Clear filters"
@@ -3587,6 +3632,7 @@ function App() {
                 setPullRequestsGitFilter("");
                 setPullRequestsStatusFilter("");
                 setPullRequestsReservationFilter("");
+                setPullRequestsSessionsFilter("");
               }}
             />
           </div>
@@ -3658,6 +3704,11 @@ function App() {
                   title: "Show pull requests whose checkout isn't reserved",
                 },
               ]}
+            />
+            <SessionsFilter
+              idPrefix="pull-requests"
+              value={pullRequestsSessionsFilter}
+              onChange={setPullRequestsSessionsFilter}
             />
             <WorkspaceChoiceFilter
               idPrefix="pull-requests"
@@ -4021,6 +4072,7 @@ function App() {
       prFilter,
       branchFilter,
       reservationFilter,
+      checkoutTableFilters.sessions,
       checksFilter,
       approvalFilter,
       analysisFilter,
@@ -4221,6 +4273,7 @@ function App() {
                         branchFilter ||
                         repositoryFilter ||
                         reservationFilter ||
+                        checkoutsSessionsFilter ||
                         gitFilter ||
                         statusFilter.length > 0
                       )
@@ -4239,6 +4292,7 @@ function App() {
                       checkoutsBranchFilter,
                       repositoryFilter,
                       checkoutsReservationFilter,
+                      checkoutsSessionsFilter,
                       checkoutsGitFilter,
                       statusFilter.length,
                     ].filter(Boolean).length
@@ -4252,6 +4306,7 @@ function App() {
                     setCheckoutsBranchFilter("");
                     setCheckoutsRepositoryFilter("");
                     setCheckoutsReservationFilter("");
+                    setCheckoutsSessionsFilter("");
                     setCheckoutsGitFilter("");
                     setCheckoutsStatusFilter("");
                   }}
@@ -4351,6 +4406,11 @@ function App() {
                     },
                   ]}
                 />
+                <SessionsFilter
+                  idPrefix="checkouts"
+                  value={checkoutsSessionsFilter}
+                  onChange={setCheckoutsSessionsFilter}
+                />
                 <WorkspaceChoiceFilter
                   idPrefix="checkouts"
                   field="git"
@@ -4395,6 +4455,7 @@ function App() {
                       setWorkspacePrFilter("");
                       setWorkspaceBranchFilter("");
                       setWorkspaceReservationFilter("");
+                      setWorkspaceSessionsFilter("");
                       setWorkspaceChecksFilter("");
                       setWorkspaceApprovalFilter("");
                       setWorkspaceAnalysisFilter("");
@@ -4429,6 +4490,11 @@ function App() {
                         title: "Show checkouts without a ticket",
                       },
                     ]}
+                  />
+                  <SessionsFilter
+                    idPrefix="workspace"
+                    value={workspaceSessionsFilter}
+                    onChange={setWorkspaceSessionsFilter}
                   />
                   <WorkspaceChoiceFilter
                     field="checks"
@@ -4880,6 +4946,46 @@ function App() {
                             path={dir.path}
                             title={dir.title}
                             nameClassName="checkout-parent-name"
+                            // Renaming lives in the Checkouts table only.
+                            after={
+                              view === "checkouts" && (
+                                <IconButton
+                                  id={`rename-checkout-${dir.id}`}
+                                  icon="hero-pencil-square"
+                                  label={`Rename ${dir.checkoutName}`}
+                                  tooltip="Rename checkout"
+                                  onClick={() =>
+                                    setDialog({
+                                      title: "Rename checkout",
+                                      description: dir.path,
+                                      fields: [
+                                        {
+                                          name: "title",
+                                          label: "Display title",
+                                          value:
+                                            dir.title ||
+                                            dir.path
+                                              .split("/")
+                                              .filter(Boolean)
+                                              .at(-1),
+                                        },
+                                      ],
+                                      submit: "Save title",
+                                      onSubmit: (values) =>
+                                        unwrap(
+                                          rpc.renameCheckout({
+                                            headers: headers(),
+                                            input: {
+                                              checkoutId: dir.id,
+                                              title: values.title,
+                                            },
+                                          }),
+                                        ),
+                                    })
+                                  }
+                                />
+                              )
+                            }
                             link={
                               view === "checkouts"
                                 ? {
@@ -4899,43 +5005,6 @@ function App() {
                                   }
                             }
                           />
-                          {/* Renaming lives in the Checkouts table only. */}
-                          {view === "checkouts" && (
-                            <button
-                              className="secondary small"
-                              onClick={() =>
-                                setDialog({
-                                  title: "Rename checkout",
-                                  description: dir.path,
-                                  fields: [
-                                    {
-                                      name: "title",
-                                      label: "Display title",
-                                      value:
-                                        dir.title ||
-                                        dir.path
-                                          .split("/")
-                                          .filter(Boolean)
-                                          .at(-1),
-                                    },
-                                  ],
-                                  submit: "Save title",
-                                  onSubmit: (values) =>
-                                    unwrap(
-                                      rpc.renameCheckout({
-                                        headers: headers(),
-                                        input: {
-                                          checkoutId: dir.id,
-                                          title: values.title,
-                                        },
-                                      }),
-                                    ),
-                                })
-                              }
-                            >
-                              Rename
-                            </button>
-                          )}
                           {view === "checkouts" && (
                             <button
                               id={`remove-checkout-${dir.id}`}
@@ -6223,6 +6292,8 @@ function App() {
                   tab={directoriesTab}
                   onTab={(tab) => go({ view: "directories", tab })}
                   bar={directoriesBar}
+                  sessionsFilter={directoriesSessionsFilter}
+                  onSessionsFilter={setDirectoriesSessionsFilter}
                   removed={
                     <section
                       className="panel removed-checkouts"
@@ -6820,7 +6891,8 @@ function App() {
                                   ticketLinearStatus ||
                                   ticketCycle ||
                                   ticketArchived ||
-                                  ticketHasCheckout
+                                  ticketHasCheckout ||
+                                  ticketSessions
                                 )
                               }
                               noun="ticket"
@@ -6836,6 +6908,7 @@ function App() {
                                 ticketCycle,
                                 ticketArchived,
                                 ticketHasCheckout,
+                                ticketSessions,
                               ].filter(Boolean).length
                             }
                             clearLabel="Clear filters"
@@ -6846,6 +6919,7 @@ function App() {
                               setTicketCycle("");
                               setTicketArchived("");
                               setTicketHasCheckout("");
+                              setTicketSessions("");
                             }}
                           />
                         </div>
@@ -6947,6 +7021,11 @@ function App() {
                                 title: "Show tickets without a checkout",
                               },
                             ]}
+                          />
+                          <SessionsFilter
+                            idPrefix="tickets"
+                            value={ticketSessions}
+                            onChange={setTicketSessions}
                           />
                         </div>
                       </div>
@@ -7074,6 +7153,7 @@ function App() {
                             ticketLinearStatus ||
                             ticketArchived ||
                             ticketHasCheckout ||
+                            ticketSessions ||
                             ticketMetadata.data?.total
                               ? "No matching tickets"
                               : "Your next project starts here"}
@@ -7085,6 +7165,7 @@ function App() {
                             ticketLinearStatus ||
                             ticketArchived ||
                             ticketHasCheckout ||
+                            ticketSessions ||
                             ticketMetadata.data?.total
                               ? "Try another search or adjust the filters."
                               : "Connect a ticket system in Settings → Tickets, then search for tickets to track. Add directories in Settings to discover your repositories."}
@@ -7095,6 +7176,7 @@ function App() {
                             !ticketLinearStatus &&
                             !ticketArchived &&
                             !ticketHasCheckout &&
+                            !ticketSessions &&
                             !ticketMetadata.data?.total && (
                               <button
                                 className="secondary"

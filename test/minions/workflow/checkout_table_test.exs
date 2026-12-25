@@ -2,7 +2,17 @@ defmodule Minions.Workflow.CheckoutTableTest do
   use Minions.DataCase, async: true
 
   alias Minions.Agents.Actions
-  alias Minions.Workflow.{Checkout, Repository, Store}
+
+  alias Minions.Workflow.{
+    Checkout,
+    Repository,
+    Reservation,
+    ScanRoot,
+    Store,
+    Ticket,
+    WorkItem,
+    WorkItemTicket
+  }
 
   test "projection filters and sorts before slicing and locates an evicted checkout" do
     actor = Ash.Seed.seed!(Minions.Accounts.User, %{email: "checkout-table@example.test"})
@@ -65,5 +75,101 @@ defmodule Minions.Workflow.CheckoutTableTest do
                Map.put(options, "locate", Enum.at(checkouts, 1).id),
                actor
              )
+  end
+
+  test "the sessions filter counts any account's open agent sessions and shells" do
+    [actor, other] =
+      for name <- ~w(mine other),
+          do: Ash.Seed.seed!(Minions.Accounts.User, %{email: "#{name}@example.test"})
+
+    [_empty, closed, agent, shell] =
+      for name <- ~w(empty closed agent shell),
+          do: Store.create(Checkout, %{path: "/example/#{name}", kind: "clone"})
+
+    for {resource, checkout, attrs} <- [
+          {Minions.Agents.Session, closed, %{closed_at: DateTime.utc_now()}},
+          {Minions.Agents.Session, agent, %{}},
+          {Minions.Agents.ShellSession, shell, %{name: "Shell"}}
+        ] do
+      Ash.Seed.seed!(
+        resource,
+        Map.merge(attrs, %{
+          tmux_name: "test-#{checkout.id}",
+          checkout_id: checkout.id,
+          owner_id: other.id
+        })
+      )
+    end
+
+    names = fn sessions ->
+      {:ok, %{results: rows}} =
+        Actions.run(
+          "checkout_table",
+          %{
+            "view" => "checkouts",
+            "filters" => %{"sessions" => sessions},
+            "sort" => [%{"key" => "checkout", "descending" => false}]
+          },
+          actor
+        )
+
+      Enum.map(rows, & &1["checkoutName"])
+    end
+
+    assert names.("some") == ~w(agent shell)
+    assert names.("none") == ~w(closed empty)
+    assert names.("") == ~w(agent closed empty shell)
+
+    for checkout <- [agent, closed],
+        do: Store.create(ScanRoot, %{path: checkout.path})
+
+    # No session can start in a folder without a checkout record.
+    Store.create(ScanRoot, %{path: "/example"})
+
+    roots = fn args ->
+      ScanRoot
+      |> Ash.Query.for_read(:page, args)
+      |> Ash.read!(page: [limit: 25, count: true])
+      |> Map.fetch!(:results)
+      |> Enum.map(& &1.path)
+    end
+
+    assert roots.(%{has_session: true}) == ["/example/agent"]
+    assert roots.(%{has_session: false}) == ["/example", "/example/closed"]
+    assert roots.(%{}) == ["/example", "/example/agent", "/example/closed"]
+    assert roots.(%{descending: true}) == Enum.reverse(roots.(%{}))
+
+    repo = Store.create(Repository, %{name: "Example", remote: "https://example.test/repo.git"})
+
+    [primary, additional, idle, _unreserved] =
+      for n <- 1..4,
+          do: Store.create(Ticket, %{linear_id: "T-#{n}", identifier: "T-#{n}", title: "Ticket"})
+
+    [item, _] =
+      for {ticket, checkout} <- [{primary, shell}, {idle, closed}] do
+        item =
+          Store.create(WorkItem, %{
+            ticket_id: ticket.id,
+            repository_id: repo.id,
+            status: "in_development"
+          })
+
+        Store.create(Reservation, %{work_item_id: item.id, checkout_id: checkout.id})
+        item
+      end
+
+    Store.create(WorkItemTicket, %{work_item_id: item.id, ticket_id: additional.id})
+
+    tickets = fn args ->
+      Ticket
+      |> Ash.Query.for_read(:list, args)
+      |> Ash.read!(page: [limit: 25, count: true])
+      |> Map.fetch!(:results)
+      |> Enum.map(& &1.identifier)
+    end
+
+    assert tickets.(%{has_session: true}) == ~w(T-1 T-2)
+    assert tickets.(%{has_session: false}) == ~w(T-3 T-4)
+    assert length(tickets.(%{})) == 4
   end
 end

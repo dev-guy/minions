@@ -321,7 +321,7 @@ and what it's running. Click a row to open one of your running sessions.
 
 6. **Connect your tools.**
    - In **Settings → Tickets**, [connect ticket systems](#ticket-systems).
-   - **Settings → GitHub:** run **Check connection & sync**. minions uses your
+   - **Settings → Git:** run **Check connection & sync**. minions uses your
      existing `gh` sign-in. To act as different GitHub accounts per repository
      or work item, see [GitHub identities](#github-identities).
    - **Directories:** add the folders that contain your checkouts, ticking
@@ -496,7 +496,9 @@ before it replaces skills you already have.
 Each skill has:
 
 - a **Name**, shown in the **New session** menu, and a **Key**, filled in from
-  the name until you edit it, which matches the skill on import;
+  the name until you edit it, which matches the skill on import. The name
+  is at the top of the editor; choose the pencil next to it to rename the skill,
+  then save;
 - an optional **command** the agent runs, such as `my-skills:implement`. Claude
   Code and Antigravity receive it as `/command`, Codex as `$command`;
 - the harnesses it runs on (**Runs on**); with none ticked, it runs on every
@@ -506,9 +508,10 @@ Each skill has:
   **Arguments template** and follows the command. Without one, it's the
   **Prompt template** and is the whole prompt. Antigravity gets the arguments on
   the first line and the instructions on the next;
-- optional **launch-form fields**: text, pattern, integer, boolean, select
-  and multiselect. A select's options can be typed in, or read from the
-  repository's releases, tags or branches each time the form opens;
+- optional **launch-form fields**: text, pattern, integer, boolean, select,
+  multiselect and plan. A select's options can be typed in, or loaded each time
+  the form opens from the repository's releases, tags or branches. **Choose a
+  plan** lists your plans by name and gives the template the plan's ID;
 - **requirements**, a Git repository, a pull request or a reserved ticket, and
   branches it refuses to run on. A folder without `.git` doesn't list a skill
   with any of the first three under **New session**. They're checked when the
@@ -703,7 +706,7 @@ machine uses.
 
 1. Sign each account in to `gh` with `gh auth login`. minions only offers
    accounts `gh` is signed in to on github.com.
-2. **Settings → GitHub → Repository identities** sets the account for each
+2. **Settings → Git → Repository identities** sets the account for each
    repository. Left blank, the repository uses `gh`'s active account.
 3. A work item can override its repository. Choose **History** on the row of its
    checkout, ticket or pull request, then pick a **GitHub identity** on the work
@@ -714,7 +717,7 @@ The account that applies is the work item's own, then its repository's, then
 `gh`'s active account. A checkout follows the work item reserved in it, or its
 repository when nothing is reserved.
 
-![Settings → GitHub: the gh account each repository uses](images/settings-github.webp)
+![Settings → Git: the gh account each repository uses](images/settings-github.webp)
 
 **What happens when a skill or agent runs**
 
@@ -1321,7 +1324,7 @@ applies to everyone using the installation:
   active and while idle, and full checkout scans.
 - **Settings → Tickets → Refresh:** incomplete tracked tickets,
   whichever ticket system they come from.
-- **Settings → GitHub → Refresh:** pull request, review and merge checks.
+- **Settings → Git → Refresh:** pull request, review and merge checks.
 - **Settings → Harnesses → Usage checks:** each harness's usage.
 
 [PR assessments that run on their own](#pull-request-assessments) are checked for
@@ -1364,6 +1367,12 @@ background. Saving one tab's intervals leaves the others as they were.
   and Pull Requests), Workflow status, and Cycle on **Tickets → Tracked** open
   a list of checkboxes; check several to see rows matching any of them. Cycle
   includes **No cycle**.
+- **The Sessions filter** on Workspace, Checkouts, Pull Requests,
+  **Tickets → Tracked** and **Directories → Active** shows only rows with no
+  open agent session or shell (**None**), or only those with at least one
+  (**Some**). It counts everyone's sessions, not just yours. A ticket's
+  sessions are those in the checkouts reserved for it; a directory's are those
+  in the folder itself, not in checkouts beneath it.
 - **The Checkout filter suggests names.** Type a few letters in order to narrow
   it: `cpm` finds `customer-profile-manager`. Use the arrow keys and **Enter**,
   or click, to pick one; picking a name shows only that checkout. **Esc** closes

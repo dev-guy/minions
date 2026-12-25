@@ -26,8 +26,8 @@ defmodule Minions.Agents.SkillForm do
 
   @doc """
   Typed values for every field, keyed by name. Hidden fields are nil and unchecked;
-  an empty optional field is nil. `options` holds the options of fields that read
-  them from the checkout, keyed by field name; nil means they could not be read.
+  an empty optional field is nil. `options` holds the options of fields that load
+  them from a source, keyed by field name; nil means they could not be read.
   """
   def validate!(definition, raw, context, options \\ %{}) do
     raw = if is_map(raw), do: raw, else: %{}

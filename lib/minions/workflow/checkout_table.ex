@@ -96,7 +96,7 @@ defmodule Minions.Workflow.CheckoutTable do
   end
 
   defp read(actor) do
-    checkouts = Ash.read!(Checkout, actor: actor, load: [:has_git])
+    checkouts = Ash.read!(Checkout, actor: actor, load: [:has_git, :has_open_session])
 
     reservations =
       Reservation
@@ -227,6 +227,7 @@ defmodule Minions.Workflow.CheckoutTable do
         (is_nil(ticket) or Enum.any?(row.tickets, &Tables.contains?(&1.identifier, ticket))) and
         matches_text?(row, view, text) and
         matches_reservation?(row.item, reserved) and
+        matches_sessions?(row.dir.has_open_session, filters["sessions"]) and
         matches_choice?(row.approval, filters["approval"]) and
         matches_choice?(row.analysis, filters["analysis"]) and
         matches_boolean?(row.checks, filters["checks"]) and
@@ -271,6 +272,9 @@ defmodule Minions.Workflow.CheckoutTable do
   defp matches_reservation?(item, "reserved"), do: not is_nil(item)
   defp matches_reservation?(item, "unreserved"), do: is_nil(item)
   defp matches_reservation?(_, _), do: true
+  defp matches_sessions?(open?, "some"), do: open?
+  defp matches_sessions?(open?, "none"), do: not open?
+  defp matches_sessions?(_, _), do: true
   defp matches_choice?(value, expected), do: expected in [nil, ""] or value == expected
   defp matches_boolean?(value, "yes"), do: value == true
   defp matches_boolean?(value, "no"), do: value == false

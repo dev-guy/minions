@@ -1,12 +1,13 @@
 defmodule Minions.Agents.SkillSources do
   @moduledoc """
-  Reads the repository facts skill forms can use: the latest GitHub release, recent
-  releases, the checkout's tags and its remote branches. Each read returns
+  Reads the choices and facts skill forms can use: the latest GitHub release, recent
+  releases, the checkout's tags, its remote branches and the saved plans. Each read returns
   `{:ok, value}` or `{:error, message}` and never raises, so a form can still open
   when GitHub is unreachable.
   """
   alias Minions.Agents.SkillCache
   alias Minions.LocalGit.Command
+  alias Minions.Workflow.Plan
 
   @releases 30
   @tags 50
@@ -84,6 +85,25 @@ defmodule Minions.Agents.SkillSources do
              "refs/remotes/origin"
            ]),
          do: {:ok, output |> lines() |> Enum.reject(&(&1 == "HEAD")) |> Enum.map(&option/1)}
+  end
+
+  @doc """
+  Every plan as select options, active plans first and newest first within each group.
+  The value is the plan's ID, since two plans can share a name.
+  """
+  def plans do
+    # Any signed-in user can read every plan, and only they can open a skill form.
+    case Ash.read(Plan, action: :list, authorize?: false) do
+      {:ok, plans} ->
+        {active, inactive} = Enum.split_with(plans, & &1.active)
+
+        {:ok,
+         Enum.map(active, &%{value: &1.id, label: &1.name}) ++
+           Enum.map(inactive, &%{value: &1.id, label: "#{&1.name} (inactive)"})}
+
+      {:error, _} ->
+        {:error, "Could not read the plans."}
+    end
   end
 
   defp release(release),

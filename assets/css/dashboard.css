@@ -7209,17 +7209,12 @@ input[id^="rename-terminal-name-"]::selection {
   background: #245fa5;
   color: #fff;
 }
-/* Each choice explains itself on hover. Filters sit at the right of their
-   row, so the tooltip opens leftward from the button's right edge. */
-.app-shell .workspace-segmented-filter button[data-tooltip] {
-  position: relative;
-}
-.app-shell .workspace-segmented-filter button[data-tooltip]::after {
-  content: attr(data-tooltip);
-  position: absolute;
-  bottom: calc(100% + 6px);
-  right: 0;
-  z-index: 20;
+/* Each choice explains itself on hover. choice_filter.tsx places it. */
+.filter-tooltip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  border: 0;
   width: max-content;
   max-width: 260px;
   padding: 4px 8px;
@@ -7229,21 +7224,7 @@ input[id^="rename-terminal-name-"]::selection {
   font-size: 0.75rem;
   font-weight: 500;
   line-height: 1.35;
-  text-align: left;
-  white-space: normal;
   pointer-events: none;
-  opacity: 0;
-  transform: translateY(2px);
-  transition:
-    opacity 120ms ease,
-    transform 120ms ease;
-}
-.app-shell .workspace-segmented-filter button[data-tooltip]:hover::after,
-.app-shell
-  .workspace-segmented-filter
-  button[data-tooltip]:focus-visible::after {
-  opacity: 1;
-  transform: translateY(0);
 }
 
 .app-shell .terminal-icon-button[data-copied="true"] {
@@ -7460,6 +7441,9 @@ input[id^="rename-terminal-name-"]::selection {
 }
 .checkout-identity-cell > .checkout-path {
   margin-bottom: 0.5rem;
+}
+.directory-remove {
+  margin-top: 0.5rem;
 }
 /* A Git branch: a monospace chip, linked to the branch on GitHub when the
    repository is known. Long names are cut; the tooltip has it all. */
@@ -8119,6 +8103,27 @@ dialog button.reminder-dismiss {
   align-items: center;
   gap: 8px;
 }
+.skill-editor-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.skill-editor-title h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.skill-editor-title h2:has(input) {
+  flex: 1;
+}
+
+.skill-editor-title input {
+  width: 100%;
+  max-width: 32rem;
+  font: inherit;
+}
+
 .skill-editor-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -8334,7 +8339,7 @@ dialog button.reminder-dismiss {
   align-items: center;
   gap: 8px;
 }
-/* Checkouts, Pull requests and Tickets label each filter above its control,
+/* Checkouts, Pull requests, Tickets and Directories label each filter above its control,
    as Workspace does, with the controls lined up along the bottom. */
 .filters.labelled-filters {
   align-items: flex-end;

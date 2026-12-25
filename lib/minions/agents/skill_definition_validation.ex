@@ -64,11 +64,11 @@ defmodule Minions.Agents.SkillDefinitionValidation do
   defp field(field, fields) do
     cond do
       field.options_from && field.kind not in [:select, :multiselect] ->
-        {:error, :fields, "Only a choice field can read its options from the checkout."}
+        {:error, :fields, "Only a choice field can load its options from a source."}
 
       field.options_from && field.options not in [nil, []] ->
         {:error, :fields,
-         "#{field.label} reads its options from the checkout; remove its fixed options."}
+         "#{field.label} loads its options from a source; remove its fixed options."}
 
       field.kind in [:select, :multiselect] and is_nil(field.options_from) and
           field.options in [nil, []] ->

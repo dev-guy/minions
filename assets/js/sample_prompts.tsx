@@ -227,10 +227,11 @@ export function SamplePromptsEditor({
         id={`${id}-add-sample-prompt`}
         type="button"
         className="secondary"
+        aria-label="Add sample prompt"
         disabled={prompts.length >= 50}
         onClick={() => onChange([...prompts, newSamplePromptDraft()])}
       >
-        + Add sample prompt
+        + Add
       </button>
     </>
   );

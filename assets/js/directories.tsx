@@ -1,7 +1,10 @@
-import React from "react";
+import React, { useState } from "react";
 import { AgentActions } from "./agent_actions";
 import { headers, rpc, unwrap, type Dashboard } from "./api";
 import { dashboardActor } from "./dashboard_actor";
+import { FilterCountChip } from "./filter_count_chip";
+import { JumpToFilters } from "./jump_to_filters";
+import { hasSession, SessionsFilter } from "./choice_filter";
 import type { DirectoriesTab } from "./routes";
 import { CopyIconButton } from "./checkout_path";
 import { formatDateTime } from "./dates";
@@ -82,6 +85,8 @@ export function DirectoriesView({
   removed,
   dashboard,
   busy,
+  sessionsFilter,
+  onSessionsFilter,
   onScanChange,
   onScan,
   onAdd,
@@ -94,13 +99,22 @@ export function DirectoriesView({
   removed: React.ReactNode;
   dashboard: Dashboard;
   busy: boolean;
+  sessionsFilter: string;
+  onSessionsFilter: (value: string) => void;
   onScanChange: (root: ScanRoot, scan: boolean) => void;
   onScan: () => void;
   onAdd: () => void;
   onRemove: (root: ScanRoot) => void;
 }) {
+  const [descending, setDescending] = useState(false);
   const table = useInfiniteTable<ScanRoot, TablePage<ScanRoot>>({
-    key: ["dashboard", "scan-roots", dashboardActor],
+    key: [
+      "dashboard",
+      "scan-roots",
+      dashboardActor,
+      sessionsFilter,
+      descending,
+    ],
     enabled: tab === "active",
     interval: 60_000,
     loadPage: (offset, signal) =>
@@ -109,11 +123,13 @@ export function DirectoriesView({
           headers: headers(),
           fields: ["id", "path", "enabled", "scan", "error", "scannedAt"],
           fetchOptions: { signal },
+          input: { hasSession: hasSession(sessionsFilter), descending },
           page: { offset, limit: TABLE_PAGE_SIZE, count: true },
         }),
       ),
   });
-  const count = table.count ?? dashboard.roots.length;
+  const filtering = sessionsFilter !== "";
+  const count = table.count ?? (filtering ? 0 : dashboard.roots.length);
   const active = (
     <section
       id="directories-active-panel"
@@ -121,60 +137,95 @@ export function DirectoriesView({
       role="tabpanel"
       aria-labelledby="directories-active-tab"
     >
-      <div className="toolbar">
-        <h2>
-          <RowCount
-            shown={count}
-            total={count}
-            filtering={false}
-            noun="directory"
-            plural="directories"
+      <div className="toolbar toolbar-start">
+        <div className="row-count-heading">
+          <h2>
+            <RowCount
+              shown={count}
+              total={filtering ? dashboard.roots.length : count}
+              filtering={filtering}
+              noun="directory"
+              plural="directories"
+            />
+          </h2>
+          <FilterCountChip
+            id="clear-directories-filters"
+            count={filtering ? 1 : 0}
+            clearLabel="Clear filters"
+            onClear={() => onSessionsFilter("")}
           />
-        </h2>
-        <div className="actions">
-          <button
-            id="start-scan"
-            type="button"
-            className="secondary"
-            aria-busy={busy}
-            disabled={busy || !dashboard.roots.some((root) => root.scan)}
-            onClick={onScan}
-          >
-            ↻ Start scan
-          </button>
-          <button
-            id="add-directory"
-            type="button"
-            className="secondary"
-            aria-label="Add directory"
-            onClick={onAdd}
-          >
-            + Add
-          </button>
+          <div className="actions checkout-picker-actions">
+            <button
+              id="start-scan"
+              type="button"
+              className="secondary"
+              aria-busy={busy}
+              disabled={busy || !dashboard.roots.some((root) => root.scan)}
+              onClick={onScan}
+            >
+              ↻ Start scan
+            </button>
+            <button
+              id="add-directory"
+              type="button"
+              className="secondary"
+              aria-label="Add directory"
+              onClick={onAdd}
+            >
+              + Add
+            </button>
+          </div>
+        </div>
+        <div id="directories-filters" className="filters labelled-filters">
+          <SessionsFilter
+            idPrefix="directories"
+            value={sessionsFilter}
+            onChange={onSessionsFilter}
+          />
         </div>
       </div>
+      <JumpToFilters id="directories-jump-to-filters" />
       {table.isPending || (table.isError && !table.data) ? (
         <TableLoadState table={table} label="directories" />
       ) : table.rows.length === 0 ? (
-        <div className="empty">
-          <p>
-            Add a directory to run sessions in, such as your home folder or the
-            parent folder of your GitHub repositories.
-          </p>
-        </div>
+        filtering ? (
+          <div className="empty" role="status">
+            No directories match these filters.
+          </div>
+        ) : (
+          <div className="empty">
+            <p>
+              Add a directory to run sessions in, such as your home folder or
+              the parent folder of your GitHub repositories.
+            </p>
+          </div>
+        )
       ) : (
         <TableScroll table={table}>
           <table id="directories-table">
             <thead>
               <tr>
                 <th>Sessions</th>
-                <th>Directory</th>
+                <th aria-sort={descending ? "descending" : "ascending"}>
+                  <button
+                    id="sort-directories-path"
+                    type="button"
+                    className="quiet small"
+                    title="Click to reverse the order."
+                    aria-label={`Sort by Directory, ${descending ? "descending" : "ascending"}`}
+                    onClick={() => setDescending((current) => !current)}
+                  >
+                    Directory
+                    <span className="sort-precedence">
+                      {descending ? "↓" : "↑"}
+                    </span>
+                  </button>
+                </th>
                 <th>Scan for repositories</th>
-                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-              <TableEdge table={table} direction="previous" columns={4} />
+              <TableEdge table={table} direction="previous" columns={3} />
               {table.rows.map((root) => {
                 const checkout = dashboard.checkouts.find(
                   (c) => c.path === root.path,
@@ -224,6 +275,17 @@ export function DirectoriesView({
                           {checkout.error || "Unavailable"}
                         </p>
                       )}
+                      <div className="directory-remove">
+                        <button
+                          id={`remove-directory-${root.id}`}
+                          type="button"
+                          className="secondary small"
+                          aria-label={`Remove ${root.path}`}
+                          onClick={() => onRemove(root)}
+                        >
+                          Remove
+                        </button>
+                      </div>
                     </td>
                     <td>
                       <label className="directory-scan">
@@ -250,21 +312,10 @@ export function DirectoriesView({
                         )}
                       </label>
                     </td>
-                    <td>
-                      <button
-                        id={`remove-directory-${root.id}`}
-                        type="button"
-                        className="quiet"
-                        aria-label={`Remove ${root.path}`}
-                        onClick={() => onRemove(root)}
-                      >
-                        Remove
-                      </button>
-                    </td>
                   </tr>
                 );
               })}
-              <TableEdge table={table} direction="next" columns={4} />
+              <TableEdge table={table} direction="next" columns={3} />
             </tbody>
           </table>
         </TableScroll>

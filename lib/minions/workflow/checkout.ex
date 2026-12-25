@@ -77,6 +77,8 @@ defmodule Minions.Workflow.Checkout do
 
   relationships do
     belongs_to :repository, Minions.Workflow.Repository, public?: true
+    has_many :agent_sessions, Minions.Agents.Session
+    has_many :shell_sessions, Minions.Agents.ShellSession
   end
 
   calculations do
@@ -85,6 +87,15 @@ defmodule Minions.Workflow.Checkout do
       allow_nil?: false,
       filterable?: false,
       sortable?: false
+
+    # Whether any account has an open agent session or shell here. The Sessions
+    # filters on every page use it.
+    calculate :has_open_session,
+              :boolean,
+              expr(
+                exists(agent_sessions, is_nil(closed_at)) or
+                  exists(shell_sessions, is_nil(closed_at))
+              )
 
     calculate :checkout_sort_name,
               :string,

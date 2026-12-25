@@ -122,7 +122,8 @@ function SkillFieldInput({
         </label>
       );
     case "select":
-      return options.length <= 5 ? (
+      // A plan list grows and shrinks, so it stays a dropdown at any length.
+      return options.length <= 5 && field.optionsFrom !== "plans" ? (
         <fieldset
           className="skill-field skill-field-group"
           id={id}
@@ -156,7 +157,9 @@ function SkillFieldInput({
             onChange={(event) => onChange(event.target.value || null)}
             disabled={disabled}
           >
-            <option value="">Choose…</option>
+            <option value="">
+              {options.length ? "Choose…" : "Nothing to choose from"}
+            </option>
             {options.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}

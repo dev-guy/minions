@@ -1,6 +1,6 @@
 defmodule Minions.Agents.SkillContextTest do
   # Swaps the GitHub command through application config.
-  use ExUnit.Case, async: false
+  use Minions.DataCase, async: false
   alias Minions.Agents.{SkillContext, SkillField, SkillSources}
   alias Minions.Workflow.Error
 
@@ -83,6 +83,34 @@ defmodule Minions.Agents.SkillContextTest do
     {plain, %{}, []} = SkillContext.prepare(definition("{{branch}}"), context)
     assert plain == context
     refute_received {:gh, _}
+  end
+
+  test "a plan field lists plans by name, active ones first", %{context: context} do
+    plan = fn name, active, day ->
+      Ash.Seed.seed!(Minions.Workflow.Plan, %{
+        name: name,
+        active: active,
+        inserted_at: DateTime.new!(Date.new!(2026, 1, day), ~T[00:00:00.000000])
+      }).id
+    end
+
+    old = plan.("Cycle 1", true, 1)
+    new = plan.("Cycle 2", true, 2)
+    done = plan.("Cycle 0", false, 3)
+
+    {_, options, []} =
+      SkillContext.prepare(
+        definition("{{plan}}", [%{name: "plan", kind: :select, options_from: :plans}]),
+        context
+      )
+
+    assert options == %{
+             "plan" => [
+               %{value: new, label: "Cycle 2"},
+               %{value: old, label: "Cycle 1"},
+               %{value: done, label: "Cycle 0 (inactive)"}
+             ]
+           }
   end
 
   test "a repository without releases resolves to nil", %{context: context} do
