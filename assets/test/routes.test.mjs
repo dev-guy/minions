@@ -55,7 +55,7 @@ test("each page and tab reads back from the path it writes", () => {
 });
 
 test("settings tabs use their labels in the path", () => {
-  assert.equal(routePath({ view: "settings", tab: "git" }), "/settings/github");
+  assert.equal(routePath({ view: "settings", tab: "git" }), "/settings/git");
   assert.equal(
     routePath({ view: "settings", tab: "session" }),
     "/settings/sign-in",
@@ -165,6 +165,8 @@ test("paths from before Checkouts and Directories map to their path", () => {
   assert.equal(legacyPath("/directories/roots"), "/directories");
   assert.equal(legacyPath("/settings/linear"), "/settings");
   assert.equal(legacyPath("/settings/refresh"), "/settings");
+  assert.equal(legacyPath("/settings/github"), "/settings/git");
+  assert.equal(legacyPath("/settings/git"), null);
   assert.equal(legacyPath("/settings/guide"), "/guide");
   assert.equal(legacyPath("/settings/root-directories"), "/directories");
   assert.equal(legacyPath("/settings/directories"), "/directories");

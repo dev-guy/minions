@@ -147,7 +147,7 @@ export type SkillFieldResourceSchema = {
   min: number | null;
   multiline: boolean;
   name: string;
-  optionsFrom: "branches" | "releases" | "tags" | null;
+  optionsFrom: "branches" | "plans" | "releases" | "tags" | null;
   pattern: string | null;
   placeholder: string | null;
   required: boolean;
@@ -168,7 +168,7 @@ export type SkillFieldAttributesOnlySchema = {
   min: number | null;
   multiline: boolean;
   name: string;
-  optionsFrom: "branches" | "releases" | "tags" | null;
+  optionsFrom: "branches" | "plans" | "releases" | "tags" | null;
   pattern: string | null;
   placeholder: string | null;
   required: boolean;
@@ -187,7 +187,7 @@ export type SkillFieldInputSchema = {
   multiline?: boolean | undefined;
   name: string;
   options?: Array<SkillOptionInputSchema> | null | undefined;
-  optionsFrom?: "branches" | "releases" | "tags" | null | undefined;
+  optionsFrom?: "branches" | "plans" | "releases" | "tags" | null | undefined;
   pattern?: string | null | undefined;
   placeholder?: string | null | undefined;
   required?: boolean | undefined;
@@ -1687,13 +1687,13 @@ export type SkillFieldFilterInput = {
 
   optionsFrom?: {
     isNil?: boolean;
-    eq?: "branches" | "releases" | "tags";
-    notEq?: "branches" | "releases" | "tags";
-    in?: Array<"branches" | "releases" | "tags">;
-    lessThan?: "branches" | "releases" | "tags";
-    greaterThan?: "branches" | "releases" | "tags";
-    lessThanOrEqual?: "branches" | "releases" | "tags";
-    greaterThanOrEqual?: "branches" | "releases" | "tags";
+    eq?: "branches" | "plans" | "releases" | "tags";
+    notEq?: "branches" | "plans" | "releases" | "tags";
+    in?: Array<"branches" | "plans" | "releases" | "tags">;
+    lessThan?: "branches" | "plans" | "releases" | "tags";
+    greaterThan?: "branches" | "plans" | "releases" | "tags";
+    lessThanOrEqual?: "branches" | "plans" | "releases" | "tags";
+    greaterThanOrEqual?: "branches" | "plans" | "releases" | "tags";
   };
 
   pattern?: {

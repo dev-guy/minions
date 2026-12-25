@@ -253,6 +253,7 @@ type TicketListOptions = {
   cycles?: string[];
   archived?: boolean;
   hasCheckout?: boolean;
+  hasSession?: boolean;
   // Columns in precedence order; a leading "-" sorts descending.
   sort?: string[];
 };

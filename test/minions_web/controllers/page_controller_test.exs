@@ -21,7 +21,7 @@ defmodule MinionsWeb.PageControllerTest do
 
     for path <-
           ~w(/documents /workspace/tickets/REV-1 /tickets/search /checkouts/removed /directories/d1
-             /pull-requests /sessions /settings/github /guide) do
+             /pull-requests /sessions /settings/git /guide) do
       conn =
         build_conn()
         |> init_test_session(%{})

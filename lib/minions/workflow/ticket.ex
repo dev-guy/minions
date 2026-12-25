@@ -56,6 +56,8 @@ defmodule Minions.Workflow.Ticket do
       argument :archived, :boolean, allow_nil?: true
       # True keeps tickets with an active reservation; false keeps those without.
       argument :has_checkout, :boolean, allow_nil?: true
+      # True keeps tickets with an open session in a checkout reserved for them.
+      argument :has_session, :boolean, allow_nil?: true
 
       # Columns in precedence order; a leading "-" sorts that column descending.
       argument :sort, {:array, :string},
@@ -168,6 +170,26 @@ defmodule Minions.Workflow.Ticket do
                 query,
                 not exists(work_items, not is_nil(active_reservation.id)) and
                   not exists(additional_work_items, not is_nil(active_reservation.id))
+              )
+          end
+
+        query =
+          case Ash.Query.get_argument(query, :has_session) do
+            nil ->
+              query
+
+            true ->
+              Ash.Query.filter(
+                query,
+                exists(work_items.active_reservation.checkout, has_open_session) or
+                  exists(additional_work_items.active_reservation.checkout, has_open_session)
+              )
+
+            false ->
+              Ash.Query.filter(
+                query,
+                not exists(work_items.active_reservation.checkout, has_open_session) and
+                  not exists(additional_work_items.active_reservation.checkout, has_open_session)
               )
           end
 

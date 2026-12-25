@@ -18,7 +18,7 @@ defmodule Minions.Agents.SkillContext do
   @keys @eager ++ @lazy
   def keys, do: @keys
 
-  @option_sources [:releases, :tags, :branches]
+  @option_sources [:releases, :tags, :branches, :plans]
   def option_sources, do: @option_sources
 
   def build(item, checkout, info) do
@@ -171,6 +171,7 @@ defmodule Minions.Agents.SkillContext do
   defp options_of(:releases, context), do: SkillSources.releases(context["repository"])
   defp options_of(:tags, context), do: SkillSources.tags(context["checkout.path"])
   defp options_of(:branches, context), do: SkillSources.branches(context["checkout.path"])
+  defp options_of(:plans, _context), do: SkillSources.plans()
 
   defp value_names(definition) do
     defaults =

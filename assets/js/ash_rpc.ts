@@ -9608,6 +9608,11 @@ export async function validateListReviewCycles(
 }
 
 
+export type ListScanRootsPageInput = {
+  hasSession?: boolean | null | undefined;
+  descending?: boolean | undefined;
+};
+
 export type ListScanRootsPageFields = UnifiedFieldSelection<ScanRootResourceSchema>[];
 
 
@@ -9635,6 +9640,7 @@ export type ListScanRootsPageResult<Fields extends Readonly<ListScanRootsPageFie
 export async function listScanRootsPage<Fields extends Readonly<ListScanRootsPageFields>>(
   config: {
   tenant?: string;
+  input?: ListScanRootsPageInput;
   fields: Fields;
   filter?: ScanRootFilterInput;
   sort?: SortString<ScanRootSortField> | SortString<ScanRootSortField>[];
@@ -9653,6 +9659,7 @@ export async function listScanRootsPage<Fields extends Readonly<ListScanRootsPag
   const payload = {
     action: "list_scan_roots_page",
     ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input,
     ...(config.fields !== undefined && { fields: config.fields }),
     ...(config.filter && { filter: config.filter }),
     ...(config.sort && { sort: Array.isArray(config.sort) ? config.sort.join(",") : config.sort }),
@@ -9675,6 +9682,7 @@ export async function listScanRootsPage<Fields extends Readonly<ListScanRootsPag
 export async function validateListScanRootsPage(
   config: {
   tenant?: string;
+  input?: ListScanRootsPageInput;
   headers?: Record<string, string>;
   fetchOptions?: RequestInit;
   customFetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -9682,7 +9690,8 @@ export async function validateListScanRootsPage(
 ): Promise<ValidationResult> {
   const payload = {
     action: "list_scan_roots_page",
-    ...(config.tenant !== undefined && { tenant: config.tenant })
+    ...(config.tenant !== undefined && { tenant: config.tenant }),
+    input: config.input
   };
 
   return executeValidationRpcRequest<ValidationResult>(
@@ -9872,6 +9881,7 @@ export type ListTicketsInput = {
   linearStatus?: string | null | undefined;
   archived?: boolean | null | undefined;
   hasCheckout?: boolean | null | undefined;
+  hasSession?: boolean | null | undefined;
   sort?: Array<string> | null | undefined;
 };
 

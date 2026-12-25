@@ -45,6 +45,7 @@ const optionSources: Record<SkillOptionSource, string> = {
   releases: "Recent GitHub releases",
   tags: "The checkout's git tags",
   branches: "Branches on origin",
+  plans: "Plans",
 };
 
 const kindLabels: Record<SkillFieldKind, string> = {
@@ -55,6 +56,25 @@ const kindLabels: Record<SkillFieldKind, string> = {
   text: "Text",
   pattern: "Text matching a regular expression",
 };
+
+// The types the editor offers. "Choose a plan" is stored as a "Choose one" field
+// that takes its options from the plans.
+const PLAN_TYPE = "plan";
+const fieldTypes: [string, string][] = Object.entries(kindLabels).flatMap(
+  ([kind, label]): [string, string][] =>
+    kind === "multiselect"
+      ? [
+          [kind, label],
+          [PLAN_TYPE, "Choose a plan"],
+        ]
+      : [[kind, label]],
+);
+const fieldType = (field: Pick<FieldDraft, "kind" | "optionsFrom">) =>
+  field.kind === "select" && field.optionsFrom === "plans"
+    ? PLAN_TYPE
+    : field.kind;
+const fieldTypeLabel = (field: Pick<FieldDraft, "kind" | "optionsFrom">) =>
+  fieldTypes.find(([type]) => type === fieldType(field))?.[1];
 
 // Form state: numbers and options stay text until saved.
 type FieldDraft = {
@@ -717,6 +737,76 @@ export function SkillSettings() {
   );
 }
 
+// The skill's name heads its editor, and the pencil edits it in place. A new
+// skill has no name yet, so it starts as an input and stays one until named.
+// Like every other setting here, a new name is stored only by Save.
+function SkillName({
+  id,
+  name,
+  onChange,
+}: {
+  id: string;
+  name: string;
+  onChange: (name: string) => void;
+}) {
+  // The name to go back to on Escape or when left blank; null when not renaming.
+  const [previous, setPrevious] = useState<string | null>(name ? null : "");
+  const renameId = `${id}-rename`;
+  const finish = () => {
+    if (name.trim() === "") {
+      if (!previous) return;
+      onChange(previous);
+    }
+    setPrevious(null);
+  };
+  const refocus = () =>
+    requestAnimationFrame(() => document.getElementById(renameId)?.focus());
+  return (
+    <div className="skill-editor-title">
+      <h2 id={`${id}-title`}>
+        {previous === null ? (
+          name
+        ) : (
+          <input
+            id={`${id}-label`}
+            form={id}
+            required
+            aria-label="Skill name"
+            placeholder="New skill name"
+            maxLength={80}
+            value={name}
+            autoFocus
+            onFocus={(event) => event.target.select()}
+            onChange={(event) => onChange(event.target.value)}
+            onBlur={finish}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                finish();
+                refocus();
+              } else if (event.key === "Escape" && previous) {
+                event.preventDefault();
+                event.stopPropagation();
+                onChange(previous);
+                setPrevious(null);
+                refocus();
+              }
+            }}
+          />
+        )}
+      </h2>
+      {previous === null && (
+        <IconButton
+          id={renameId}
+          icon="hero-pencil-square"
+          label="Rename skill"
+          onClick={() => setPrevious(name)}
+        />
+      )}
+    </div>
+  );
+}
+
 function SkillEditor({
   draft: initial,
   onCancel,
@@ -786,29 +876,19 @@ function SkillEditor({
 
   return (
     <section className="panel settings-note" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>
-        {draft.id ? `Edit ${initial.label}` : "New skill"}
-      </h2>
+      <SkillName
+        id={id}
+        name={draft.label}
+        onChange={(label) =>
+          setDraft((previous) => ({
+            ...previous,
+            label,
+            key: keyEdited ? previous.key : keyFromName(label),
+          }))
+        }
+      />
       <form id={id} className="agent-form skill-editor" onSubmit={save}>
         <fieldset disabled={saving} className="skill-editor-grid">
-          <label htmlFor={`${id}-label`}>
-            Name
-            <input
-              id={`${id}-label`}
-              required
-              maxLength={80}
-              value={draft.label}
-              onChange={(e) => {
-                const label = e.target.value;
-                setDraft((previous) => ({
-                  ...previous,
-                  label,
-                  key: keyEdited ? previous.key : keyFromName(label),
-                }));
-              }}
-              placeholder="Reviews & feedback"
-            />
-          </label>
           <label htmlFor={`${id}-key`}>
             Key
             <input
@@ -948,7 +1028,7 @@ function SkillEditor({
               <fieldset key={index} id={fid} className="skill-field-editor">
                 <legend>
                   {field.label || field.name}{" "}
-                  <small className="muted">{kindLabels[field.kind]}</small>
+                  <small className="muted">{fieldTypeLabel(field)}</small>
                 </legend>
                 <div className="skill-editor-grid">
                   <label htmlFor={`${fid}-label`}>
@@ -993,14 +1073,24 @@ function SkillEditor({
                     Type
                     <select
                       id={`${fid}-kind`}
-                      value={field.kind}
-                      onChange={(e) =>
-                        setField(index, {
-                          kind: e.target.value as SkillFieldKind,
-                        })
-                      }
+                      value={fieldType(field)}
+                      onChange={(e) => {
+                        const type = e.target.value;
+                        setField(
+                          index,
+                          type === PLAN_TYPE
+                            ? { kind: "select", optionsFrom: "plans" }
+                            : {
+                                kind: type as SkillFieldKind,
+                                optionsFrom:
+                                  field.optionsFrom === "plans"
+                                    ? ""
+                                    : field.optionsFrom,
+                              },
+                        );
+                      }}
                     >
-                      {Object.entries(kindLabels).map(([value, label]) => (
+                      {fieldTypes.map(([value, label]) => (
                         <option key={value} value={value}>
                           {label}
                         </option>
@@ -1024,7 +1114,13 @@ function SkillEditor({
                     </label>
                   )}
                 </div>
-                {choices && (
+                {fieldType(field) === PLAN_TYPE && (
+                  <small className="muted">
+                    Lists plans by name each time the form opens, active ones
+                    first. The template gets the plan's ID.
+                  </small>
+                )}
+                {choices && fieldType(field) !== PLAN_TYPE && (
                   <label htmlFor={`${fid}-options-from`}>
                     Options from
                     <select
@@ -1037,16 +1133,23 @@ function SkillEditor({
                       }
                     >
                       <option value="">A fixed list</option>
-                      {Object.entries(optionSources).map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
+                      {Object.entries(optionSources)
+                        // One plan has its own type.
+                        .filter(
+                          ([value]) =>
+                            value !== "plans" || field.kind === "multiselect",
+                        )
+                        .map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
                     </select>
                     {field.optionsFrom && (
                       <small>
-                        Read from the checkout each time the form opens, newest
-                        first.
+                        {field.optionsFrom === "plans"
+                          ? "Lists plans by name each time the form opens, active ones first. The template gets their IDs."
+                          : "Read from the checkout each time the form opens, newest first."}
                       </small>
                     )}
                   </label>
@@ -1154,11 +1257,13 @@ function SkillEditor({
                         id={`${fid}-default`}
                         value={field.default}
                         placeholder={
-                          field.optionsFrom === "releases"
-                            ? "{{release.latest.tag}}"
-                            : choices
-                              ? "value other-value"
-                              : "{{ticket.identifier}}"
+                          field.optionsFrom === "plans"
+                            ? "A plan's ID"
+                            : field.optionsFrom === "releases"
+                              ? "{{release.latest.tag}}"
+                              : choices
+                                ? "value other-value"
+                                : "{{ticket.identifier}}"
                         }
                         onChange={(e) =>
                           setField(index, { default: e.target.value })
@@ -1251,11 +1356,12 @@ function SkillEditor({
             id={`${id}-add-field`}
             type="button"
             className="secondary"
+            aria-label="Add field"
             onClick={() =>
               set("fields", [...draft.fields, blankField(draft.fields.length)])
             }
           >
-            + Add field
+            + Add
           </button>
         </fieldset>
 

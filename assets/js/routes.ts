@@ -48,7 +48,6 @@ const VIEW_PATHS: Record<View, string> = {
 // Settings tabs whose path segment differs from their id, named after their labels.
 const SETTINGS_SEGMENTS: Record<string, string> = {
   roots: "checkouts",
-  git: "github",
   session: "sign-in",
   prompt: "prompts",
 };
@@ -303,6 +302,8 @@ export function legacyPath(path: string): string | null {
   // Linear became Tickets, and Refresh's intervals moved to the tabs they belong to.
   if (first === "settings" && (second === "linear" || second === "refresh"))
     return "/settings";
+  // The Git tab was named GitHub.
+  if (first === "settings" && second === "github") return "/settings/git";
   // The guide was also a Settings tab.
   if (first === "settings" && second === "guide") return "/guide";
   return null;

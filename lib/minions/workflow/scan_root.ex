@@ -19,7 +19,25 @@ defmodule Minions.Workflow.ScanRoot do
 
     # The Directories table, a page at a time.
     read :page do
-      prepare build(sort: [path: :asc, id: :asc])
+      # True keeps directories with an open session in the folder itself; false
+      # keeps the rest.
+      argument :has_session, :boolean, allow_nil?: true
+      # Directories sort by path, A to Z unless this is true.
+      argument :descending, :boolean, allow_nil?: false, default: false
+
+      filter expr(
+               is_nil(^arg(:has_session)) or
+                 ^arg(:has_session) ==
+                   exists(
+                     Minions.Workflow.Checkout,
+                     path == parent(path) and has_open_session
+                   )
+             )
+
+      prepare fn query, _context ->
+        direction = if Ash.Query.get_argument(query, :descending), do: :desc, else: :asc
+        Ash.Query.sort(query, path: direction, id: :asc)
+      end
 
       pagination offset?: true,
                  keyset?: false,

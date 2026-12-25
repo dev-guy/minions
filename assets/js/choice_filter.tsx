@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { FilterCountChip } from "./filter_count_chip";
 import { fuzzyMatch, fuzzyRank } from "./fuzzy_match";
 
@@ -8,6 +8,34 @@ export type WorkspaceFilterProps = {
   value: string;
   onChange: (value: string) => void;
 };
+
+// One tooltip shared by a filter's buttons. It is a popover, so it shows above
+// everything on the page and the panel's edges can't cut it off.
+function useFilterTooltip() {
+  const ref = useRef<HTMLSpanElement>(null);
+  const hide = () => {
+    const tip = ref.current;
+    if (tip?.matches(":popover-open")) tip.hidePopover();
+  };
+  const show = (button: HTMLElement, text?: string) => {
+    const tip = ref.current;
+    if (!tip || !text) return;
+    tip.textContent = text;
+    if (!tip.matches(":popover-open")) tip.showPopover();
+    const at = button.getBoundingClientRect();
+    const { width, height } = tip.getBoundingClientRect();
+    const right = document.documentElement.clientWidth - width - 8;
+    const above = at.top - height - 6;
+    tip.style.left = `${Math.max(8, Math.min(at.left, right))}px`;
+    tip.style.top = `${above < 8 ? at.bottom + 6 : above}px`;
+  };
+  // It doesn't follow its button, so scrolling closes it.
+  useEffect(() => {
+    window.addEventListener("scroll", hide, { passive: true, capture: true });
+    return () => window.removeEventListener("scroll", hide, { capture: true });
+  }, []);
+  return { ref, show, hide };
+}
 
 // A labelled row of toggle buttons; pressing the selected one clears it. With
 // multiple, several can be pressed at once, saved as a comma-separated list.
@@ -25,6 +53,7 @@ export function WorkspaceChoiceFilter({
   multiple?: boolean;
 }) {
   const id = `${idPrefix}-${field}`;
+  const tooltip = useFilterTooltip();
   const selected = value.split(",").filter(Boolean);
   const pressed = (option: string) =>
     multiple ? selected.includes(option) : value === option;
@@ -57,8 +86,16 @@ export function WorkspaceChoiceFilter({
             id={`${id}-${option.value.replace(" ", "-")}`}
             type="button"
             aria-pressed={pressed(option.value)}
-            data-tooltip={option.title}
             aria-description={option.title}
+            onMouseEnter={(event) =>
+              tooltip.show(event.currentTarget, option.title)
+            }
+            onMouseLeave={tooltip.hide}
+            onFocus={(event) => {
+              if (event.currentTarget.matches(":focus-visible"))
+                tooltip.show(event.currentTarget, option.title);
+            }}
+            onBlur={tooltip.hide}
             onClick={() => onChange(toggle(option.value))}
             onKeyDown={(event) => {
               const directions: Record<string, number> = {
@@ -84,6 +121,12 @@ export function WorkspaceChoiceFilter({
           </button>
         ))}
       </div>
+      <span
+        ref={tooltip.ref}
+        popover="manual"
+        className="filter-tooltip"
+        aria-hidden="true"
+      />
     </div>
   );
 }
@@ -409,3 +452,36 @@ export function WorkspaceComboboxFilter({
     </div>
   );
 }
+
+// Saved as "" for either, "none" or "some". A session is an agent session or a
+// shell, opened from any account.
+export function SessionsFilter({
+  idPrefix,
+  value,
+  onChange,
+}: {
+  idPrefix: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <WorkspaceChoiceFilter
+      idPrefix={idPrefix}
+      field="sessions"
+      label="Sessions"
+      value={value}
+      onChange={onChange}
+      options={[
+        { value: "none", label: "None", title: "No open session or shell" },
+        {
+          value: "some",
+          label: "Some",
+          title: "At least one open session or shell, from any account",
+        },
+      ]}
+    />
+  );
+}
+
+export const hasSession = (value: string) =>
+  value === "" ? undefined : value === "some";

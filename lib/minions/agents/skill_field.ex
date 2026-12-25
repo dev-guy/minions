@@ -23,8 +23,8 @@ defmodule Minions.Agents.SkillField do
     attribute :required, :boolean, public?: true, allow_nil?: false, default: false
     attribute :options, {:array, Minions.Agents.SkillOption}, public?: true, default: []
 
-    # Reads a choice field's options from the checkout when the form opens, instead
-    # of the fixed `options`.
+    # Loads a choice field's options from this source when the form opens, instead
+    # of using the fixed `options`.
     attribute :options_from, :atom,
       public?: true,
       constraints: [one_of: Minions.Agents.SkillContext.option_sources()]
