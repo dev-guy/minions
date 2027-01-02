@@ -29,7 +29,7 @@ defmodule Minions.Agents.Harnesses.Codex do
 
   # Fast mode is the fast service tier, behind its feature flag.
   defp fast_args(true), do: ["--enable", "fast_mode", "-c", ~s(service_tier="fast")]
-  defp fast_args(false), do: []
+  defp fast_args(false), do: ["-c", ~s(service_tier="default")]
 
   defp permission_args(true), do: ["--dangerously-bypass-approvals-and-sandbox"]
 
@@ -91,6 +91,8 @@ defmodule Minions.Agents.Harnesses.Codex do
         check.model,
         "--config",
         "model_reasoning_effort=#{Jason.encode!(check.effort)}",
+        "--config",
+        ~s(service_tier="default"),
         "--ephemeral",
         "--skip-git-repo-check",
         "--cd",

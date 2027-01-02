@@ -135,7 +135,8 @@ defmodule Minions.Agents.HarnessesTest do
 
     test "the executable comes from the row, and an empty prompt adds no -i", ctx do
       assert Runtime.agent_argv(run(%{}), "/cwd", ["ignored"]) ==
-               [ctx.agy, "--model", "gemini-x", "--effort", "high"]
+               [ctx.agy, "--model", "gemini-x", "--effort", "high"] ++
+                 ["--settings", ~s({"toolPermission":"request-review"})]
     end
 
     test "YOLO and the shared prompt", ctx do

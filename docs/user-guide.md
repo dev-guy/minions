@@ -1932,10 +1932,14 @@ background. Saving one tab's intervals leaves the others as they were.
   minions will run, without running it.
 - **Fast mode costs more.** **Fast**, for Claude Code and Codex, gives quicker
   replies on models that support it, but can use up your limits or credits
-  sooner.
+  sooner. Unchecked, the session starts with fast mode off, even if the harness's
+  own settings turn it on. Pull request assessments never use it.
 - **YOLO mode never sticks.** The **YOLO** checkbox on the launch form is
   not saved: it starts off every time you start a harness, because running
   without approval prompts or a sandbox is too dangerous to do by accident.
+  Unchecked, it is off even if the harness's own settings skip approvals: Claude
+  Code starts in auto mode, Codex in its workspace sandbox, and Antigravity
+  asking for review.
   Resuming a conversation shows what its last run used, in red when YOLO was on,
   and asks before it starts.
 - **Closing the panel doesn't stop the agent.** Sessions keep running in tmux.

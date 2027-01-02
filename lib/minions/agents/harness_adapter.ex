@@ -7,7 +7,10 @@ defmodule Minions.Agents.HarnessAdapter do
   @type run :: map()
   @type harness :: map()
 
-  @doc "The command that starts the agent, executable first."
+  @doc """
+  The command that starts the agent, executable first. YOLO and fast mode are passed
+  when off as well as on, so the CLI's own saved defaults never decide them.
+  """
   @callback argv(run, harness, cwd :: String.t(), hook_args :: [String.t()]) :: [String.t()]
 
   @doc "Whether the prompt is on the command line or typed once `ready?` sees the screen."
@@ -40,7 +43,8 @@ defmodule Minions.Agents.HarnessAdapter do
   @doc """
   How the harness runs a read-only pull request assessment: the arguments before
   the prompt, the command options, and how to read the report from its output.
-  The report must match the JSON schema at `schema`.
+  The report must match the JSON schema at `schema`. Fast mode is always off, and
+  like `argv`, the arguments say so, and say when YOLO is off.
   """
   @callback review_check(%{
               model: String.t(),

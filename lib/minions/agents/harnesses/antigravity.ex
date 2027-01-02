@@ -12,13 +12,20 @@ defmodule Minions.Agents.Harnesses.Antigravity do
   def argv(run, harness, _cwd, _hook_args) do
     [Runtime.executable!(Runtime.agent_executable(harness.key))] ++
       ["--model", run.model, "--effort", run.effort] ++
-      if(Map.get(run, :yolo, false), do: ["--dangerously-skip-permissions"], else: []) ++
+      permission_args(Map.get(run, :yolo, false)) ++
       case {Map.get(run, :inputs, %{})["resume_conversation_id"], invocation(run, harness)} do
         {nil, ""} -> []
         {nil, prompt} -> ["-i", prompt]
         {id, _} -> ["--conversation", id]
       end
   end
+
+  # A saved always-proceed setting is YOLO under another name, and it overrides every
+  # --mode, so without YOLO this session's settings replace it.
+  defp permission_args(true), do: ["--dangerously-skip-permissions"]
+
+  defp permission_args(false),
+    do: ["--settings", Jason.encode!(%{"toolPermission" => "request-review"})]
 
   @impl true
   def prompt_delivery, do: :argv
@@ -78,8 +85,8 @@ defmodule Minions.Agents.Harnesses.Antigravity do
         "--json-schema",
         check.schema
       ] ++
-        if(check.yolo, do: ["--dangerously-skip-permissions"], else: ["--mode", "plan"]) ++
-        ["-p"]
+        permission_args(check.yolo) ++
+        if(check.yolo, do: [], else: ["--mode", "plan"]) ++ ["-p"]
 
     message = fn output ->
       case Jason.decode(output) do

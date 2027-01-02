@@ -49,7 +49,8 @@ defmodule Minions.Agents.LaunchCharacterizationTest do
     test "inline, prompted, no prompt", ctx do
       assert Runtime.agent_argv(run("claude"), "/cwd", []) ==
                [ctx.env, "CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1", ctx.exe["claude"]] ++
-                 ["--model", "m1", "--effort", "high"]
+                 ["--model", "m1", "--effort", "high", "--permission-mode", "auto"] ++
+                 ["--settings", ~s({"fastMode":false})]
     end
 
     test "fullscreen, YOLO, hooks and the shared prompt", ctx do
@@ -59,12 +60,12 @@ defmodule Minions.Agents.LaunchCharacterizationTest do
         Runtime.agent_argv(
           run("claude", %{fullscreen: true, yolo: true}),
           "/cwd",
-          ["--settings", "/hooks.json"]
+          ["--h"]
         )
 
       assert argv ==
                [ctx.exe["claude"], "--model", "m1", "--effort", "high"] ++
-                 ["--dangerously-skip-permissions", "--settings", "/hooks.json"] ++
+                 ["--dangerously-skip-permissions", "--settings", ~s({"fastMode":false}), "--h"] ++
                  [~s|Shared instructions (JSON string): "Be careful."|]
     end
 
@@ -76,7 +77,10 @@ defmodule Minions.Agents.LaunchCharacterizationTest do
         expected =
           if(fullscreen, do: [], else: [ctx.env, "CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1"]) ++
             [ctx.exe["claude"], "--model", "m1", "--effort", "high"] ++
-            if(yolo, do: ["--dangerously-skip-permissions"], else: []) ++ hooks
+            if(yolo,
+              do: ["--dangerously-skip-permissions"],
+              else: ["--permission-mode", "auto"]
+            ) ++ ["--settings", ~s({"fastMode":false})] ++ hooks
 
         assert argv == expected
       end
@@ -87,13 +91,14 @@ defmodule Minions.Agents.LaunchCharacterizationTest do
       File.write!(path, Jason.encode!(%{"hooks" => %{"Stop" => []}}))
       on_exit(fn -> File.rm(path) end)
 
-      argv = Runtime.agent_argv(run("claude", %{fast: true}), "/c", ["--settings", path])
-      [settings] = for {"--settings", i} <- Enum.with_index(argv), do: Enum.at(argv, i + 1)
-      assert Enum.count(argv, &(&1 == "--settings")) == 1
-      assert Jason.decode!(settings) == %{"hooks" => %{"Stop" => []}, "fastMode" => true}
+      for fast <- [true, false] do
+        argv = Runtime.agent_argv(run("claude", %{fast: fast}), "/c", ["--settings", path])
+        [settings] = for {"--settings", i} <- Enum.with_index(argv), do: Enum.at(argv, i + 1)
+        assert Jason.decode!(settings) == %{"hooks" => %{"Stop" => []}, "fastMode" => fast}
 
-      assert Enum.take(Runtime.agent_argv(run("claude", %{fast: true}), "/c", []), -2) ==
-               ["--settings", ~s({"fastMode":true})]
+        assert Enum.take(Runtime.agent_argv(run("claude", %{fast: fast}), "/c", []), -2) ==
+                 ["--settings", ~s({"fastMode":#{fast}})]
+      end
     end
 
     test "a skill run puts instructions in the system prompt", ctx do
@@ -132,6 +137,7 @@ defmodule Minions.Agents.LaunchCharacterizationTest do
               do: ["--dangerously-bypass-approvals-and-sandbox"],
               else: ["--sandbox", "workspace-write", "--ask-for-approval", "on-request"]
             ) ++
+            ["-c", ~s(service_tier="default")] ++
             hooks ++
             ["--model", "m1", "-c", ~s(model_reasoning_effort="high")] ++
             ["--enable", "multi_agent", "-C", "/cwd"]
