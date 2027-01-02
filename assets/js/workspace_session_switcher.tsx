@@ -36,29 +36,27 @@ export const agentSessionName = (
     ? harnessLabel(harnesses, run.agent)
     : run.inputs.label || run.skill;
 
-// An open session's checkout and tab name, as the sidebar shows them.
+// The open session a path names: its tab name, its checkout's name, and an agent
+// session's harness key.
 export function openSessionLabel(
   location: SessionLocation | null,
   snapshot: WorkspaceSessions | undefined,
   checkouts: { id: string; path: string; title?: string | null }[] | undefined,
   harnesses: Harness[] | undefined,
-): string | undefined {
+): { name: string; checkout?: string; harness?: string } | undefined {
   if (!location) return undefined;
-  const run =
-    location.kind === "agent"
-      ? snapshot?.runs.find((r) => r.session_id === location.sessionId)
-      : undefined;
-  const shell =
-    location.kind === "shell"
-      ? snapshot?.terminals.find((t) => t.session_id === location.sessionId)
-      : undefined;
+  const run = snapshot?.runs.find((r) => r.session_id === location.sessionId);
+  const shell = snapshot?.terminals.find(
+    (t) => t.session_id === location.sessionId,
+  );
   const session = run ?? shell;
   if (!session || session.closed) return undefined;
-  const name = run
-    ? run.name || agentSessionName(run, harnesses)
-    : session.name;
   const checkout = checkouts?.find((c) => c.id === session.checkout_id);
-  return checkout ? `${checkoutName(checkout)} · ${name}` : (name ?? undefined);
+  return {
+    name: run ? run.name || agentSessionName(run, harnesses) : shell!.name,
+    checkout: checkout && checkoutName(checkout),
+    harness: run?.agent,
+  };
 }
 
 export function useWorkspaceSessions(checkoutId: string) {

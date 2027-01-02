@@ -115,7 +115,6 @@ const checkoutFields = [
   "repositoryId",
   "error",
   "observedAt",
-  "lastTerminalUsedAt",
   "hasGit",
   "removedAt",
 ] as const;
@@ -173,7 +172,6 @@ export async function loadWorkspace() {
             "prApprovalSyncedAt",
             "repositoryId",
             "error",
-            "lastTerminalUsedAt",
             "hasGit",
             "removedAt",
           ],

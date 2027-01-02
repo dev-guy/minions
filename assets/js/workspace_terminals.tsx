@@ -285,9 +285,7 @@ export function WorkspaceTerminals({
   // The Session and Help views are paths, so Back returns to the view before.
   const linked = parseSessionPath(here.path);
   const onPath =
-    linked && currentSessionKey === `${linked.kind}:${linked.sessionId}`
-      ? linked
-      : null;
+    linked && activeSession?.session_id === linked.sessionId ? linked : null;
   const view: TerminalView = onPath ? (onPath.view ?? "terminal") : localView;
   const setView = (next: TerminalView) => {
     if (!onPath) return setLocalView(next);

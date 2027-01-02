@@ -3,6 +3,7 @@ import { agentSessionName } from "./workspace_session_switcher";
 import { harnessLabel, useHarnesses } from "./harnesses";
 import { HarnessName } from "./harness_name";
 import { SessionHarnessIcon } from "./session_harness_icon";
+import { HelpTip } from "./help_tip";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -73,8 +74,7 @@ type SessionSortKey =
   | "socket"
   | "status"
   | "command"
-  | "lastUsed"
-  | "checkoutLastUsed";
+  | "lastUsed";
 const checkoutFilterKey = "minions.tmux-sessions-filter.checkout";
 const nameFilterKey = "minions.tmux-sessions-filter.name";
 const ticketFilterKey = "minions.tmux-sessions-filter.ticket";
@@ -87,15 +87,14 @@ const statusFilterKey = "minions.tmux-sessions-filter.status";
 const harnessFilterKey = "minions.tmux-sessions-filter.harness";
 
 const sessionColumns: [SessionSortKey, string][] = [
-  ["checkout", "Checkout"],
   ["terminal", "Name"],
+  ["checkout", "Checkout"],
   ["ticket", "Ticket"],
   ["pullRequest", "Pull request"],
   ["branch", "Branch"],
   ["status", "Status"],
   ["command", "Command"],
   ["lastUsed", "Last used"],
-  ["checkoutLastUsed", "Checkout last used"],
   ["session", "tmux session"],
   ["socket", "tmux socket"],
   ["user", "User"],
@@ -313,14 +312,6 @@ export function TmuxSessions() {
       (pr, index) => prs.findIndex((p) => p.url === pr.url) === index,
     );
   };
-  // The latest time Minions recorded a terminal opened or typed into in any of
-  // the session's workspace checkouts.
-  const checkoutLastUsed = (session: TmuxSession) =>
-    sessionCheckouts(session)
-      .map((dir) => dir.lastTerminalUsedAt)
-      .filter((at): at is string => !!at)
-      .sort()
-      .at(-1) ?? null;
   const sortHeader = (key: SessionSortKey, label: string) => {
     const index = sorts.findIndex((sort) => sort.key === key);
     const sort = sorts[index];
@@ -417,18 +408,11 @@ export function TmuxSessions() {
                 noun="session"
               />
             )}{" "}
-            <button
+            <HelpTip
               id="tmux-sessions-help"
-              type="button"
-              className="table-icon-button table-icon-button-small help-tip"
-              aria-label="About sessions"
-              data-tooltip="Machine-wide tmux sessions across all users, Set Status to Closed to page through your ended harness sessions that can resume. Protected servers are listed separately when OS permissions prevent access. Click a row to open running sessions."
-            >
-              <span
-                className="hero-question-mark-circle size-3.5"
-                aria-hidden="true"
-              />
-            </button>
+              label="About sessions"
+              text="Set status to Closed to view harness sessions that can be resumed. Click a row to open running sessions."
+            />
           </h2>
           <FilterCountChip
             id="clear-tmux-session-filters"
@@ -641,7 +625,7 @@ export function TmuxSessions() {
                 {sessionColumns.map(([key, label]) => (
                   <React.Fragment key={key}>
                     {sortHeader(key, label)}
-                    {key === "terminal" && <th>Checkout notes</th>}
+                    {key === "checkout" && <th>Checkout notes</th>}
                   </React.Fragment>
                 ))}
               </tr>
@@ -778,6 +762,18 @@ export function TmuxSessions() {
                       )}
                     </td>
                     <td>
+                      {harness && <SessionHarnessIcon harnessKey={harness} />}
+                      {(session.app_session &&
+                        (terminalName(session.app_session) ||
+                          session.conversation?.terminal_name)) || (
+                        <span className="muted">
+                          {session.app_session
+                            ? "Unnamed"
+                            : "Not created by minions"}
+                        </span>
+                      )}
+                    </td>
+                    <td>
                       {session.checkout
                         ? session.checkout
                             .split(", ")
@@ -798,31 +794,17 @@ export function TmuxSessions() {
                         : "Unknown"}
                     </td>
                     <td>
-                      {harness && <SessionHarnessIcon harnessKey={harness} />}
-                      {(session.app_session &&
-                        (terminalName(session.app_session) ||
-                          session.conversation?.terminal_name)) || (
-                        <span className="muted">
-                          {session.app_session
-                            ? "Unnamed"
-                            : "Not created by minions"}
-                        </span>
-                      )}
-                    </td>
-                    <td>
-                      {dir ? (
+                      {dir && (
                         <CheckoutCommentCell
                           id={`tmux-session-comment-${session.key}`}
                           checkoutId={dir.id}
                           comment={dir.comment}
                           wrap
                         />
-                      ) : (
-                        <span className="muted">—</span>
                       )}
                     </td>
                     <td>
-                      {sessionTickets(session).length ? (
+                      {sessionTickets(session).length > 0 && (
                         <div className="stack-tight">
                           {sessionTickets(session).map((ticket) => (
                             <TicketLink
@@ -831,12 +813,10 @@ export function TmuxSessions() {
                             />
                           ))}
                         </div>
-                      ) : (
-                        <span className="muted">—</span>
                       )}
                     </td>
                     <td>
-                      {sessionPullRequests(session).length ? (
+                      {sessionPullRequests(session).length > 0 && (
                         <div className="stack-tight">
                           {sessionPullRequests(session).map((pr) => (
                             <PullRequestLink
@@ -849,12 +829,10 @@ export function TmuxSessions() {
                             </PullRequestLink>
                           ))}
                         </div>
-                      ) : (
-                        <span className="muted">—</span>
                       )}
                     </td>
                     <td className="tmux-session-branch">
-                      {sessionCheckouts(session).length ? (
+                      {sessionCheckouts(session).length > 0 && (
                         <div className="stack-tight">
                           {sessionCheckouts(session).map(
                             (dir) =>
@@ -869,8 +847,6 @@ export function TmuxSessions() {
                               ),
                           )}
                         </div>
-                      ) : (
-                        <span className="muted">Unknown</span>
                       )}
                     </td>
                     <td>
@@ -885,9 +861,6 @@ export function TmuxSessions() {
                     <td>{session.command}</td>
                     <td>
                       <LastUsed at={session.last_activity_at} />
-                    </td>
-                    <td>
-                      <LastUsed at={checkoutLastUsed(session)} />
                     </td>
                     <td className="tmux-session-name">
                       <code>{session.name}</code>

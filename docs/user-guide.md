@@ -563,7 +563,8 @@ Click anywhere in a skill's row to edit it. The editor has its own address,
 `/settings/skills/` followed by the skill's ID, which you can bookmark or share.
 **Enabled** hides or shows a skill in the **New session** menu, and
 its place in the list is its place there: drag a row, or use **↑** and **↓**, to
-move it. Clear the filter first; a filtered list can't be reordered. **Duplicate**
+move it. Clear the filter first; a filtered list can't be reordered. **Undo reorder** puts
+the last skill you moved back where it was. **Duplicate**
 (the two squares) adds a copy just below, named "Copy of" and the skill's name. The copy starts
 disabled; check its **Enabled** box when it's ready. Check skills to **Export** or **Delete**
 several at once.
@@ -1050,7 +1051,8 @@ shows where to drop.
 
 Opening a session shows a panel with a tab for each of the checkout's sessions.
 The top bar names the checkout and the active tab, such as
-**Sessions · dp2 · Codex**.
+**Sessions · dp2 · Codex**, with the harness's logo, or a terminal icon for a
+shell, before the tab's name.
 
 - **+** at the left of the tabs opens the **New session** menu.
 - **Tabs** can be renamed and given a color. To rename the selected tab, click

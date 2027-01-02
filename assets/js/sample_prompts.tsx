@@ -226,7 +226,6 @@ export function SamplePromptsEditor({
       <button
         id={`${id}-add-sample-prompt`}
         type="button"
-        className="secondary"
         aria-label="Add sample prompt"
         disabled={prompts.length >= 50}
         onClick={() => onChange([...prompts, newSamplePromptDraft()])}
@@ -274,7 +273,6 @@ export function SamplePrompts({
                 <button
                   id={`${id}-add-${index}`}
                   type="button"
-                  className="secondary"
                   disabled={disabled || !text || tooLong}
                   title={
                     tooLong

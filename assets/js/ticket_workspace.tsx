@@ -408,7 +408,6 @@ export function TicketWorkspace({
           <div className="actions">
             <button
               type="button"
-              className="secondary"
               disabled={busy || scanning}
               onClick={onAddDirectory}
             >

@@ -2813,9 +2813,11 @@ dialog button.small {
   background: #fff;
   overflow: hidden;
 }
-/* hidden would make the panel a scroll container and stop the row range or the
-   plan's save bar sticking to the bottom of the viewport. */
-.panel:where(:has(.table-window-range, .plan-save-bar)) {
+/* hidden would make the panel a scroll container and stop the row range, a
+   save bar or a sticky heading from sticking to the viewport. */
+.panel:where(
+  :has(.table-window-range, .plan-save-bar, .sticky-heading, .skill-toolbar)
+) {
   overflow: clip;
 }
 .toolbar {
@@ -4037,7 +4039,7 @@ label.reservation-work-item-option {
     .checkout-identity-cell,
     .work-item-ticket
   )
-  button.secondary.small {
+  button:is(.secondary, .table-comment-add).small {
   justify-self: start;
   align-self: flex-start;
 }
@@ -6632,6 +6634,11 @@ html:has(.agent-overlay) {
   max-height: none;
   margin-top: 0;
 }
+/* Set when the menu would reach past the panel's right edge. */
+.workspace-filter-control [data-align="end"] {
+  right: 0;
+  left: auto;
+}
 .workspace-combobox-options {
   position: absolute;
   top: calc(100% + 6px);
@@ -6690,8 +6697,8 @@ html:has(.agent-overlay) {
 .checkout-panel {
   overflow: clip;
 }
-/* An open Workflow status menu reaches past the panel when the table is short. */
-.checkout-panel:has(.labelled-filters details[open]) {
+/* An open filter menu reaches past the panel when the table is short. */
+.panel:has(.ticket-search-filter[open], .workspace-combobox-options) {
   overflow: visible;
 }
 .workspace-card-controls {
@@ -8995,13 +9002,14 @@ dialog button.reminder-dismiss {
 }
 .skill-settings-heading {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
 }
 .skill-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin: 12px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -9085,6 +9093,23 @@ dialog button.reminder-dismiss {
   gap: 6px;
   font-weight: 600;
 }
+/* Cancel and Save stay in view however long the form is. */
+.skill-editor > .agent-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding-block: 12px;
+  background: #fff;
+}
+/* Keyboard focus stops clear of them and of the heading. */
+.skill-editor
+  > :not(.agent-footer)
+  :is(a, button, input, select, textarea, .ql-editor) {
+  scroll-margin-top: calc(
+    var(--topbar-height, 70px) + var(--settings-tabs-height, 50px) + 110px
+  );
+  scroll-margin-bottom: 80px;
+}
 .skill-editor label.skill-branch-not {
   margin-top: 20px;
 }
@@ -9150,15 +9175,36 @@ dialog button.danger:hover:not(:disabled) {
 
 /* Skills settings: filter, bulk actions and the import review. */
 .skill-toolbar {
+  /* Stays in view under Settings' tabs, which draw the panel's rounded top over
+     its padding. */
+  position: sticky;
+  top: calc(var(--topbar-height, 70px) + var(--settings-tabs-height, 50px));
+  z-index: 4;
+  margin-inline: -24px;
+  background: #fff;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 16px;
+  /* The left lines its checkbox up with the rows', past the panel's padding and
+     their border, padding, grip and gap. */
+  padding: 12px 24px 12px calc(24px + 1px + 14px + 16px + 12px);
 }
-.skill-toolbar input[type="search"] {
-  flex: 1 1 220px;
-  min-width: 0;
+/* Keyboard focus stops clear of the toolbar. */
+.skill-list :is(button, input) {
+  scroll-margin-top: calc(
+    var(--topbar-height, 70px) + var(--settings-tabs-height, 50px) + 70px
+  );
+}
+/* A line sets the filter apart from the selection's actions below it. The
+   margins take it over the panel's padding, to both edges. */
+.skill-filter {
+  margin: 16px -24px 0;
+  padding: 0 24px 12px;
+  border-bottom: 1px solid #c4d9f1;
+}
+.skill-filter input[type="search"] {
+  width: 100%;
 }
 .skill-summary input[type="checkbox"] {
   align-self: center;
@@ -9505,6 +9551,7 @@ dialog button.danger:hover:not(:disabled) {
   max-width: 320px;
   white-space: normal;
   line-height: 1.4;
+  text-align: left;
 }
 
 /* Skill sample prompts: rich-text editors in Settings, readable cards on launch. */
@@ -10837,6 +10884,31 @@ button.agent-inbox-toast-inbox:hover {
 .skill-editor-title .document-title {
   max-width: 100%;
 }
+/* A plan's or skill's way back, name and tabs stay in view under the app header.
+   The margins reach over the panel's padding, so nothing shows beside it, and
+   half the top padding tucks away while it's stuck. */
+.sticky-heading {
+  position: sticky;
+  top: calc(var(--topbar-height, 70px) - 12px);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  margin: -24px -24px 0;
+  padding: 24px 24px 0;
+  background: #fff;
+}
+.plans > .sticky-heading {
+  gap: 14px;
+}
+/* Under Settings' tabs, which draw the panel's rounded top over it. */
+.settings-note > .sticky-heading {
+  top: calc(
+    var(--topbar-height, 70px) + var(--settings-tabs-height, 50px) - 12px
+  );
+  z-index: 4;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #dce3e8;
+}
 .plans-back {
   align-self: flex-start;
   font-size: 13px;
@@ -11115,8 +11187,9 @@ a.plan-state:focus-visible {
 .app-shell .content .plan-save-bar > .table-window-range {
   position: static;
 }
-/* Keyboard focus stops clear of the bar. */
-.plans :is(a, button, input, select) {
+/* Keyboard focus stops clear of the bar and the heading. */
+.plans > :not(.sticky-heading) :is(a, button, input, select) {
+  scroll-margin-top: calc(var(--topbar-height, 70px) + 150px);
   scroll-margin-bottom: 80px;
 }
 .plan-unassigned {

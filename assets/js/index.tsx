@@ -63,6 +63,9 @@ import {
 } from "./checkout_sort";
 import { AgentActions } from "./agent_actions";
 import { useHarnesses } from "./harnesses";
+import { useSkillDefinitions } from "./skills";
+import { HarnessIcon } from "./harness_icon";
+import { SessionHarnessIcon } from "./session_harness_icon";
 import { openSessionLabel } from "./workspace_session_switcher";
 import { TmuxSessions } from "./tmux_sessions";
 import { BranchName } from "./branch_name";
@@ -80,7 +83,7 @@ import {
 import { PromptSettings } from "./prompt_settings";
 import { SkillSettings } from "./skill_settings";
 import { DocumentsView } from "./documents";
-import { PLAN_TABS, PlanView } from "./plans";
+import { PLAN_TABS, PlanView, usePlan } from "./plans";
 import { PlansList } from "./plans_list";
 import { useStoredFilter } from "./use_stored_filter";
 import { ReserveExisting } from "./reserve_existing";
@@ -1961,6 +1964,12 @@ function App() {
   }, [here]);
   const sessionOpen = useSessionPanelOpen();
   const harnesses = useHarnesses().data;
+  const skillDefinitions = useSkillDefinitions().data;
+  // Shares the open plan's query, which its page refreshes more often.
+  const openPlan = usePlan(
+    (route.view === "plans" && route.planId) || "",
+    60_000,
+  ).data;
   // Each view, and each plan or document, keeps its own scroll position; one
   // not yet visited opens at the top.
   const documentId =
@@ -2614,14 +2623,30 @@ function App() {
     }
   };
   const d = query.data;
-  const sessionLabel = openSessionLabel(
+  const openSession = openSessionLabel(
     parseSessionPath(here.path),
     sessionSnapshot.data,
     d?.checkouts,
     harnesses,
   );
   const titleView = sessionOpen ? "tmux" : view;
-  const tabLabel = sessionOpen ? sessionLabel : routeTabLabel(route);
+  // The saved name of the open plan, or of the skill open in Settings' editor.
+  const openName =
+    route.view === "plans"
+      ? openPlan?.name
+      : route.view === "settings" && route.skillId
+        ? skillDefinitions?.find(({ id }) => id === route.skillId)?.label
+        : undefined;
+  const tabLabel = sessionOpen
+    ? openSession &&
+      [openSession.checkout, openSession.name].filter(Boolean).join(" · ")
+    : // A plan has tabs of its own; a skill is within its tab.
+      (route.view === "plans"
+        ? [openName, routeTabLabel(route)]
+        : [routeTabLabel(route), openName]
+      )
+        .filter(Boolean)
+        .join(" · ");
   const pageTitle = tabLabel
     ? `${VIEW_TITLES[titleView]} · ${tabLabel}`
     : VIEW_TITLES[titleView];
@@ -4366,7 +4391,6 @@ function App() {
                   <button
                     id="add-checkout"
                     type="button"
-                    className="secondary"
                     onClick={() => setAddingCheckout(true)}
                   >
                     + Add
@@ -6209,7 +6233,31 @@ function App() {
       <main>
         <header ref={topbarRef} className="topbar">
           <h1 id="page-title" className="topbar-title">
-            {pageTitle}
+            {sessionOpen && openSession ? (
+              <>
+                {[VIEW_TITLES.tmux, openSession.checkout, ""]
+                  .filter((part) => part !== undefined)
+                  .join(" · ")}
+                {openSession.harness ? (
+                  <SessionHarnessIcon
+                    harnessKey={openSession.harness}
+                    size={18}
+                  />
+                ) : (
+                  <span
+                    className="session-harness-icon"
+                    role="img"
+                    aria-label="Terminal"
+                    title="Terminal"
+                  >
+                    <HarnessIcon name="terminal" size={18} />
+                  </span>
+                )}
+                {openSession.name}
+              </>
+            ) : (
+              pageTitle
+            )}
           </h1>
           <div className="topbar-account">
             {!sessionOpen &&

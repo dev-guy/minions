@@ -257,7 +257,7 @@ export function CheckoutCommentCell({
     <button
       id={id}
       type="button"
-      className={`secondary small ${addClassName}`}
+      className={`small ${addClassName}`}
       title="Add checkout notes"
       aria-label="Add checkout notes"
       aria-haspopup="dialog"

@@ -178,9 +178,7 @@ export function ModelLibrary({ harness }: { harness: Harness }) {
           aria-label={`New ${harness.label} model`}
           placeholder={`Add ${harness.label} model`}
         />
-        <button className="secondary" disabled={add.isPending}>
-          + Add
-        </button>
+        <button disabled={add.isPending}>+ Add</button>
       </form>
     </div>
   );

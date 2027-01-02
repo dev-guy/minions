@@ -54,8 +54,8 @@ export function showingSession(key: string | null) {
     const linked = parseSessionPath(window.location.pathname);
     if (!linked) returnPath = window.location.pathname;
     // A path already naming this session keeps its Help view.
-    if (linked?.kind !== kind || linked.sessionId !== sessionId)
-      navigate(sessionPath({ kind, sessionId }), { replace: !!linked });
+    if (linked?.sessionId !== sessionId)
+      navigate(sessionPath({ sessionId }), { replace: !!linked });
   }
   return () => {
     if (shown !== key) return;
@@ -65,6 +65,7 @@ export function showingSession(key: string | null) {
 }
 
 export const shownSession = () => shown;
+export const shownSessionId = () => shown?.split(/:(.*)/)[1] ?? null;
 
 export function useShownSession() {
   return useSyncExternalStore(subscribe, shownSession);

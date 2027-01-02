@@ -5,6 +5,8 @@ import { HarnessName } from "./harness_name";
 import { IconButton } from "./icon_button";
 import { useQueryClient } from "@tanstack/react-query";
 import { headers, rpc, unwrap } from "./api";
+import { HelpTip } from "./help_tip";
+import { RowCount } from "./row_count";
 import { followLink, modifiedClick, navigate, routePath } from "./routes";
 import { PlanDialog } from "./plans";
 import { TableRange } from "./table_window";
@@ -293,6 +295,12 @@ export function SkillSettings({ skillId }: { skillId?: string }) {
   const [order, setOrder] = useState<string[] | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [savingOrder, setSavingOrder] = useState(false);
+  // The last moved skill's name and the skill IDs in their order before it.
+  // Undoing the move or duplicating a skill drops it.
+  const [lastMove, setLastMove] = useState<{
+    label: string;
+    before: string[];
+  } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const refresh = () => cache.invalidateQueries({ queryKey: skillsKey });
 
@@ -325,6 +333,12 @@ export function SkillSettings({ skillId }: { skillId?: string }) {
     : list;
   // Export and delete act only on checked skills the filter shows.
   const selected = shown.filter((skill) => chosen.has(skill.key));
+  const selectedCount = selected.length > 0 && (
+    <>
+      {" "}
+      <span className="row-count-chip">{selected.length}</span>
+    </>
+  );
   const allShownSelected =
     shown.length > 0 && shown.every((skill) => chosen.has(skill.key));
   const toggle = (keys: string[], on: boolean) =>
@@ -337,6 +351,7 @@ export function SkillSettings({ skillId }: { skillId?: string }) {
   // Positions are renumbered on every move, so order stays stable after edits.
   async function saveOrder(next: SkillDefinition[]) {
     setOrder(next.map((skill) => skill.id));
+    setLastMove(null);
     setSavingOrder(true);
     await run(async () => {
       const saves = await Promise.allSettled(
@@ -370,6 +385,31 @@ export function SkillSettings({ skillId }: { skillId?: string }) {
     next.splice(to, 0, skill);
     return next;
   };
+
+  // Saves the order after moving one skill, keeping the order before it to undo.
+  async function reorder(skill: SkillDefinition, next: SkillDefinition[]) {
+    const before = stored.map(({ id }) => id);
+    await saveOrder(next);
+    setLastMove({ label: skill.label, before });
+  }
+
+  function drop() {
+    const skill = stored.find(({ id }) => id === dragging);
+    setDragging(null);
+    // Dropped where it started.
+    if (!skill || list.every(({ id }, index) => id === stored[index].id))
+      setOrder(null);
+    else void reorder(skill, list);
+  }
+
+  // Skills added since the move go last.
+  function undoReorder() {
+    if (!lastMove) return;
+    const { before } = lastMove;
+    const was = ({ id }: SkillDefinition) =>
+      before.includes(id) ? before.indexOf(id) : before.length;
+    void saveOrder([...list].sort((a, b) => was(a) - was(b)));
+  }
 
   // The copy goes just below the original.
   async function duplicate(skill: SkillDefinition) {
@@ -529,6 +569,23 @@ export function SkillSettings({ skillId }: { skillId?: string }) {
       aria-label="Skills"
     >
       <div className="skill-settings-heading">
+        <h2 id="skill-count">
+          {skills.data ? (
+            <RowCount
+              shown={shown.length}
+              total={list.length}
+              filtering={!!query}
+              noun="skill"
+            />
+          ) : (
+            <span className="muted">Skills</span>
+          )}{" "}
+          <HelpTip
+            id="skills-help"
+            label="About skills"
+            text="Select a skill to edit."
+          />
+        </h2>
         <div className="skill-row-actions">
           <input
             ref={fileInput}
@@ -659,21 +716,7 @@ export function SkillSettings({ skillId }: { skillId?: string }) {
         </p>
       ) : (
         <>
-          <div className="skill-toolbar">
-            <label className="agent-yolo-toggle">
-              <input
-                type="checkbox"
-                aria-label="Select every skill shown"
-                checked={allShownSelected}
-                disabled={shown.length === 0}
-                onChange={(event) =>
-                  toggle(
-                    shown.map((skill) => skill.key),
-                    event.target.checked,
-                  )
-                }
-              />
-            </label>
+          <div className="skill-filter">
             <input
               id="skill-filter"
               type="search"
@@ -682,6 +725,34 @@ export function SkillSettings({ skillId }: { skillId?: string }) {
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
             />
+          </div>
+          <div className="skill-toolbar">
+            <input
+              type="checkbox"
+              aria-label="Select every skill shown"
+              checked={allShownSelected}
+              disabled={shown.length === 0}
+              onChange={(event) =>
+                toggle(
+                  shown.map((skill) => skill.key),
+                  event.target.checked,
+                )
+              }
+            />
+            <button
+              id="undo-skill-reorder"
+              type="button"
+              className="secondary"
+              title={
+                lastMove
+                  ? `Move ${lastMove.label} back to where it was`
+                  : "No reorder to undo"
+              }
+              disabled={!lastMove || !canReorder}
+              onClick={undoReorder}
+            >
+              Undo reorder
+            </button>
             <button
               id="export-skills"
               type="button"
@@ -689,7 +760,7 @@ export function SkillSettings({ skillId }: { skillId?: string }) {
               disabled={selected.length === 0}
               onClick={() => void exportSelected()}
             >
-              Export {selected.length || ""}
+              Export{selectedCount}
             </button>
             {confirmBulkDelete ? (
               <>
@@ -717,7 +788,7 @@ export function SkillSettings({ skillId }: { skillId?: string }) {
                 disabled={selected.length === 0}
                 onClick={() => setConfirmBulkDelete(true)}
               >
-                Delete {selected.length || ""}
+                Delete{selectedCount}
               </button>
             )}
           </div>
@@ -736,8 +807,7 @@ export function SkillSettings({ skillId }: { skillId?: string }) {
               onDrop={(event) => {
                 if (!dragging) return;
                 event.preventDefault();
-                setDragging(null);
-                void saveOrder(list);
+                drop();
               }}
             >
               {shown.map((skill) => {
@@ -775,6 +845,11 @@ export function SkillSettings({ skillId }: { skillId?: string }) {
                     <div className="skill-summary">
                       <span
                         className="skill-grip hero-bars-2"
+                        title={
+                          query
+                            ? "Clear the filter to reorder"
+                            : "Drag to reorder"
+                        }
                         aria-hidden="true"
                       />
                       <input
@@ -830,7 +905,9 @@ export function SkillSettings({ skillId }: { skillId?: string }) {
                         label={`Move ${skill.label} up`}
                         tooltip="Move up"
                         disabled={index === 0 || !canReorder}
-                        onClick={() => void saveOrder(moved(index, index - 1))}
+                        onClick={() =>
+                          void reorder(skill, moved(index, index - 1))
+                        }
                       />
                       <IconButton
                         id={`move-skill-down-${skill.id}`}
@@ -838,7 +915,9 @@ export function SkillSettings({ skillId }: { skillId?: string }) {
                         label={`Move ${skill.label} down`}
                         tooltip="Move down"
                         disabled={index === list.length - 1 || !canReorder}
-                        onClick={() => void saveOrder(moved(index, index + 1))}
+                        onClick={() =>
+                          void reorder(skill, moved(index, index + 1))
+                        }
                       />
                       <IconButton
                         id={`duplicate-skill-${skill.id}`}
@@ -1036,20 +1115,33 @@ function SkillEditor({
       className="panel settings-note"
       aria-label={draft.label.trim() || "New skill"}
     >
-      <a
-        id={`${id}-all-skills`}
-        className="plans-back"
-        href={skillsPath}
-        onClick={(event) => {
-          if (modifiedClick(event)) return;
-          event.preventDefault();
-          if (JSON.stringify(draft) !== JSON.stringify(opened))
-            setLeaving(true);
-          else onClose();
-        }}
-      >
-        ← All skills
-      </a>
+      <div className="sticky-heading">
+        <a
+          id={`${id}-all-skills`}
+          className="plans-back"
+          href={skillsPath}
+          onClick={(event) => {
+            if (modifiedClick(event)) return;
+            event.preventDefault();
+            if (JSON.stringify(draft) !== JSON.stringify(opened))
+              setLeaving(true);
+            else onClose();
+          }}
+        >
+          ← All skills
+        </a>
+        <SkillName
+          id={id}
+          name={draft.label}
+          onChange={(label) =>
+            setDraft((previous) => ({
+              ...previous,
+              label,
+              key: keyEdited ? previous.key : keyFromName(label),
+            }))
+          }
+        />
+      </div>
       {leaving && (
         <PlanDialog
           id="discard-skill-edit"
@@ -1065,17 +1157,6 @@ function SkillEditor({
           <p>Your changes to this skill aren't saved.</p>
         </PlanDialog>
       )}
-      <SkillName
-        id={id}
-        name={draft.label}
-        onChange={(label) =>
-          setDraft((previous) => ({
-            ...previous,
-            label,
-            key: keyEdited ? previous.key : keyFromName(label),
-          }))
-        }
-      />
       <form id={id} className="agent-form skill-editor" onSubmit={save}>
         <label className="agent-yolo-toggle" htmlFor={`${id}-enabled`}>
           <input
@@ -1566,7 +1647,6 @@ function SkillEditor({
           <button
             id={`${id}-add-field`}
             type="button"
-            className="secondary"
             aria-label="Add field"
             onClick={() =>
               set("fields", [...draft.fields, blankField(draft.fields.length)])

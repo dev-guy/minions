@@ -938,7 +938,11 @@ function PlanTicketPicker({
                     </span>
                     <button
                       type="button"
-                      className="secondary small"
+                      className={
+                        action(node).startsWith("+")
+                          ? "small"
+                          : "secondary small"
+                      }
                       id={`add-plan-ticket-${node.id}${page.suffix}`}
                       aria-label={`${action(node)}: ${node.identifier}${repository ? ` in ${repository.name}` : ""}`}
                       aria-busy={
@@ -1548,31 +1552,34 @@ export function PlanView({
 
   return (
     <section className="panel plans" id="plan">
-      <a
-        id="all-plans"
-        className="plans-back"
-        href={routePath({ view: "plans" })}
-        onClick={followLink}
-      >
-        ← All plans
-      </a>
+      <div className="sticky-heading">
+        <a
+          id="all-plans"
+          className="plans-back"
+          href={routePath({ view: "plans" })}
+          onClick={followLink}
+        >
+          ← All plans
+        </a>
+        {plan.data && (
+          <div className="plans-header">
+            <PlanName
+              key={plan.data.id}
+              id={plan.data.id}
+              name={plan.data.name}
+            />
+            {!plan.data.active && <span className="badge">Inactive</span>}
+            <PlanActiveToggle id={plan.data.id} active={plan.data.active} />
+          </div>
+        )}
+        {plan.data && <PlanTabs tab={tab} onTab={onTab} />}
+      </div>
       {plan.error && (
         <p role="alert" className="error">
           {plan.error.message}
         </p>
       )}
       {plan.isPending && <p role="status">Loading plan…</p>}
-      {plan.data && (
-        <div className="plans-header">
-          <PlanName
-            key={plan.data.id}
-            id={plan.data.id}
-            name={plan.data.name}
-          />
-          {!plan.data.active && <span className="badge">Inactive</span>}
-          <PlanActiveToggle id={plan.data.id} active={plan.data.active} />
-        </div>
-      )}
       {leavingTo !== null &&
         createPortal(
           <PlanDialog
@@ -1601,7 +1608,6 @@ export function PlanView({
         )}
       {plan.data && (
         <>
-          <PlanTabs tab={tab} onTab={onTab} />
           <div
             id="plan-edit-panel"
             role="tabpanel"

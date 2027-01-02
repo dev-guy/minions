@@ -29,7 +29,7 @@ export function TerminalComment({ checkoutId }: { checkoutId: string }) {
           checkoutId={checkout.id}
           comment={checkout.comment}
           className="terminal-comment-text"
-          addClassName="terminal-comment-add"
+          addClassName="secondary terminal-comment-add"
           addContent={ADD_NOTES}
         />
       ) : (

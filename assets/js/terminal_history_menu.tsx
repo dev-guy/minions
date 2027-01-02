@@ -29,6 +29,7 @@ import { WorkspaceContextHeader } from "./workspace_context";
 import {
   closeSessionPanels,
   shownSession,
+  shownSessionId,
   useSessionPanelOpen,
   useShownSession,
 } from "./session_panel";
@@ -140,7 +141,7 @@ export function TerminalHistoryProvider({
   );
 }
 
-// Opens the session a /sessions/<kind>/<id> path names, on load or after a
+// Opens the session a /sessions/<id> path names, on load or after a
 // link, Back or Forward; a path without a session closes any open one. A
 // session that has ended leaves the Sessions list showing, with a notice.
 function SessionPathOpener({
@@ -154,22 +155,19 @@ function SessionPathOpener({
   const snapshot = useSessionSnapshot();
   const harnesses = useHarnesses().data;
   const linked = parseSessionPath(here.path);
-  const key = linked && `${linked.kind}:${linked.sessionId}`;
   const ready = !!dashboard && snapshot.isSuccess;
   useEffect(() => {
     if (!linked) {
       if (shownSession()) closeSessionPanels();
       return;
     }
-    if (!ready || shownSession() === key) return;
-    const run =
-      linked.kind === "agent"
-        ? snapshot.data.runs.find((r) => r.session_id === linked.sessionId)
-        : undefined;
-    const shell =
-      linked.kind === "shell"
-        ? snapshot.data.terminals.find((t) => t.session_id === linked.sessionId)
-        : undefined;
+    if (!ready || shownSessionId() === linked.sessionId) return;
+    const run = snapshot.data.runs.find(
+      (r) => r.session_id === linked.sessionId,
+    );
+    const shell = snapshot.data.terminals.find(
+      (t) => t.session_id === linked.sessionId,
+    );
     const session = run ?? shell;
     const checkout =
       session &&
@@ -182,7 +180,7 @@ function SessionPathOpener({
     }
     open({
       sessionId: linked.sessionId,
-      kind: linked.kind,
+      kind: run ? "agent" : "shell",
       checkoutId: checkout.id,
       checkoutName:
         checkout.title ||

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { headers, rpc, unwrap } from "./api";
 import { WorkspaceChoiceFilter, WorkspaceSearchFilter } from "./choice_filter";
 import { FilterCountChip } from "./filter_count_chip";
+import { HelpTip } from "./help_tip";
 import { JumpToFilters } from "./jump_to_filters";
 import { toggleCheckoutSort, type ColumnSort } from "./checkout_sort";
 import { CycleLink } from "./cycle_link";
@@ -139,6 +140,11 @@ export function PlansList({
                 total={filtering ? (total.data ?? count) : count}
                 filtering={filtering}
                 noun="plan"
+              />{" "}
+              <HelpTip
+                id="plans-help"
+                label="About plans"
+                text="Select a plan to edit."
               />
             </h2>
             <FilterCountChip
@@ -154,7 +160,6 @@ export function PlansList({
               <button
                 id="new-plan-open"
                 type="button"
-                className="secondary"
                 aria-label="Add plan"
                 onClick={() => setCreating(true)}
               >

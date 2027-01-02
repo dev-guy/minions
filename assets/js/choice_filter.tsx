@@ -37,6 +37,19 @@ function useFilterTooltip() {
   return { ref, show, hide };
 }
 
+// Lines an open menu up with its control's right edge when it would otherwise
+// reach past the panel's right edge.
+function alignMenu(menu: HTMLElement | null) {
+  const control = menu?.closest(".workspace-filter-control");
+  const panel = menu?.closest(".panel");
+  if (!menu || !control || !panel) return;
+  const { left, right } = control.getBoundingClientRect();
+  const bounds = panel.getBoundingClientRect();
+  const width = menu.offsetWidth;
+  const alignEnd = left + width > bounds.right && right - width >= bounds.left;
+  menu.dataset.align = alignEnd ? "end" : "start";
+}
+
 // A labelled row of toggle buttons; pressing the selected one clears it. With
 // multiple, several can be pressed at once, saved as a comma-separated list.
 export function WorkspaceChoiceFilter({
@@ -267,6 +280,14 @@ export function WorkspaceMultiSelectFilter({
         <details
           id={`${id}-filter`}
           className="ticket-search-filter workspace-status-filter"
+          onToggle={(event) => {
+            if (event.currentTarget.open)
+              alignMenu(
+                event.currentTarget.querySelector<HTMLElement>(
+                  ".ticket-search-filter-menu",
+                ),
+              );
+          }}
         >
           <summary
             id={`${id}-filter-toggle`}
@@ -427,6 +448,7 @@ export function WorkspaceComboboxFilter({
         />
         {expanded && (
           <ul
+            ref={alignMenu}
             id={listId}
             role="listbox"
             aria-label={`${label} suggestions`}

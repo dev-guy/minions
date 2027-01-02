@@ -123,34 +123,28 @@ test("document paths carry the full page and the version", () => {
   assert.equal(parseDocumentPath("/workspace"), null);
 });
 
-test("session paths name the kind and id", () => {
-  assert.equal(
-    sessionPath({ kind: "shell", sessionId: "s1" }),
+test("session paths name the id", () => {
+  assert.equal(sessionPath({ sessionId: "s1" }), "/sessions/s1");
+  // The older paths also named the session's kind.
+  for (const path of [
+    "/sessions/s1",
+    "/sessions/harness/s1",
+    "/sessions/agent/s1",
     "/sessions/shell/s1",
-  );
-  assert.equal(
-    sessionPath({ kind: "agent", sessionId: "a1" }),
-    "/sessions/harness/a1",
-  );
-  for (const path of ["/sessions/harness/a1", "/sessions/agent/a1"])
-    assert.deepEqual(parseSessionPath(path), {
-      kind: "agent",
-      sessionId: "a1",
-    });
+  ])
+    assert.deepEqual(parseSessionPath(path), { sessionId: "s1" });
   assert.equal(parseSessionPath("/sessions"), null);
-  assert.equal(parseSessionPath("/sessions/other/x"), null);
-  assert.deepEqual(parse("/sessions/harness/a1"), { view: "tmux" });
+  assert.equal(parseSessionPath("/sessions/harness"), null);
+  assert.deepEqual(parse("/sessions/s1"), { view: "tmux" });
 });
 
 test("session paths name the Help view", () => {
-  const help = { kind: "agent", sessionId: "a1", view: "help" };
-  assert.equal(sessionPath(help), "/sessions/harness/a1/help");
-  assert.deepEqual(parseSessionPath("/sessions/harness/a1/help"), help);
-  assert.deepEqual(parseSessionPath("/sessions/shell/s1/other"), {
-    kind: "shell",
-    sessionId: "s1",
-  });
-  assert.deepEqual(parse("/sessions/shell/s1/help"), { view: "tmux" });
+  const help = { sessionId: "s1", view: "help" };
+  assert.equal(sessionPath(help), "/sessions/s1/help");
+  assert.deepEqual(parseSessionPath("/sessions/s1/help"), help);
+  assert.deepEqual(parseSessionPath("/sessions/harness/s1/help"), help);
+  assert.deepEqual(parseSessionPath("/sessions/s1/other"), { sessionId: "s1" });
+  assert.deepEqual(parse("/sessions/s1/help"), { view: "tmux" });
 });
 
 test("links from before paths map to their path", () => {
@@ -194,8 +188,10 @@ test("paths from before Checkouts and Directories map to their path", () => {
     legacyPath("/sessions/harness/a1/settings"),
     "/settings/terminal",
   );
-  assert.equal(legacyPath("/sessions/shell/settings"), null);
-  assert.equal(legacyPath("/sessions/harness/a1/help"), null);
+  assert.equal(legacyPath("/sessions/harness/a1/help"), "/sessions/a1/help");
+  assert.equal(legacyPath("/sessions/agent/a1"), "/sessions/a1");
+  assert.equal(legacyPath("/sessions/shell/s1"), "/sessions/s1");
+  assert.equal(legacyPath("/sessions/s1/help"), null);
   assert.equal(legacyPath("/settings/root-directories"), "/directories");
   assert.equal(legacyPath("/settings/directories"), "/directories");
   assert.equal(legacyPath("/settings/checkouts"), null);

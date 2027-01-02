@@ -181,33 +181,24 @@ export function localFileFromUrl(href: string): string | null {
   }
 }
 
-// An open session's path: /sessions/harness/<id> or /sessions/shell/<id>,
-// then /help for the session's Help view.
-// /sessions/agent/<id> is the harness path's earlier name.
+// An open session's path: /sessions/<id>, then /help for its Help view.
 export type SessionView = "help";
-export type SessionLocation = {
-  kind: "agent" | "shell";
-  sessionId: string;
-  view?: SessionView;
-};
+export type SessionLocation = { sessionId: string; view?: SessionView };
+
+// Session paths once named the kind before the id, as /sessions/harness/<id>.
+const SESSION_KINDS = ["harness", "agent", "shell"];
 
 export function parseSessionPath(path: string): SessionLocation | null {
-  const [first, kind, id, view] = path
-    .split("/")
-    .filter(Boolean)
-    .map(decodeSegment);
-  if (first !== "sessions" || !id) return null;
-  const location: SessionLocation | null =
-    kind === "harness" || kind === "agent"
-      ? { kind: "agent" as const, sessionId: id }
-      : kind === "shell"
-        ? { kind: "shell", sessionId: id }
-        : null;
-  return location && view === "help" ? { ...location, view } : location;
+  const [first, ...rest] = path.split("/").filter(Boolean).map(decodeSegment);
+  if (first !== "sessions") return null;
+  if (SESSION_KINDS.includes(rest[0])) rest.shift();
+  const [sessionId, view] = rest;
+  if (!sessionId) return null;
+  return view === "help" ? { sessionId, view } : { sessionId };
 }
 
-export const sessionPath = ({ kind, sessionId, view }: SessionLocation) =>
-  `/sessions/${kind === "agent" ? "harness" : kind}/${segment(sessionId)}${view ? `/${view}` : ""}`;
+export const sessionPath = ({ sessionId, view }: SessionLocation) =>
+  `/sessions/${segment(sessionId)}${view ? `/${view}` : ""}`;
 
 // Asks the page to show a short notice, e.g. that a linked session has ended.
 export const SHOW_NOTICE = "minions:show-notice";
@@ -327,6 +318,9 @@ export function legacyPath(path: string): string | null {
   // A session's Settings view was a copy of the Terminal tab.
   if (first === "sessions" && rest[1] === "settings")
     return "/settings/terminal";
+  // A session's path named its kind.
+  if (first === "sessions" && SESSION_KINDS.includes(second))
+    return ["/sessions", ...rest].join("/");
   // The guide was also a Settings tab.
   if (first === "settings" && second === "guide") return "/guide";
   return null;

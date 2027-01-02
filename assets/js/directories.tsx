@@ -190,7 +190,6 @@ export function DirectoriesView({
             <button
               id="add-directory"
               type="button"
-              className="secondary"
               aria-label="Add directory"
               onClick={onAdd}
             >

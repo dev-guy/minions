@@ -5,7 +5,7 @@ defmodule Minions.Agents.SessionTable do
   alias Minions.DashboardTables, as: Tables
   alias Minions.Workflow.CheckoutTable
 
-  @fields ~w(user checkout ticket pullRequest branch terminal session socket status command lastUsed checkoutLastUsed)a
+  @fields ~w(user checkout ticket pullRequest branch terminal session socket status command lastUsed)a
 
   def context(actor), do: CheckoutTable.session_context(actor)
 
@@ -109,12 +109,7 @@ defmodule Minions.Agents.SessionTable do
         socket: session.socket,
         status: session.status,
         command: empty(session.command),
-        lastUsed: timestamp(session.last_activity_at),
-        checkoutLastUsed:
-          checkouts
-          |> Enum.map(&timestamp(&1.dir.last_terminal_used_at))
-          |> Enum.reject(&is_nil/1)
-          |> Enum.max(fn -> nil end)
+        lastUsed: timestamp(session.last_activity_at)
       }
     }
   end

@@ -288,7 +288,7 @@ function PlanItemSession({
   return (
     <span className="session-plan-session">
       <a
-        href={sessionPath({ kind, sessionId: session.session_id })}
+        href={sessionPath({ sessionId: session.session_id })}
         title={`Open ${name} in ${checkoutName(checkout)}`}
         onClick={(event) => {
           if (!openSession || modifiedClick(event)) return;
