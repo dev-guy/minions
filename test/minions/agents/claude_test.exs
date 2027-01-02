@@ -87,6 +87,10 @@ defmodule Minions.Agents.ClaudeTest do
              ["--model", "sonnet", "--effort", "max", "--dangerously-skip-permissions"] ++
                ["--settings", ~s({"fastMode":false}), prompt]
 
+    # A YOLO launch leaves the saved auto mode choice alone.
+    owner = Ash.get!(Minions.Accounts.User, ctx.owner.id, authorize?: false)
+    assert "claude" in owner.auto_harnesses
+
     # The model and effort chosen at launch prefill the next plain session.
     assert {:ok, %{profile: %{model: "sonnet", effort: "max"}}} =
              Actions.run("harness_details", %{"harness" => "claude"}, ctx.owner)
@@ -142,6 +146,27 @@ defmodule Minions.Agents.ClaudeTest do
     owner = Ash.get!(Minions.Accounts.User, ctx.owner.id, authorize?: false)
     assert owner.fast_harnesses == ["claude"]
     assert {:ok, %{fast: true}} = Actions.run("harness_details", %{"harness" => "claude"}, owner)
+  end
+
+  test "turning auto mode off starts Claude asking, and the choice is remembered", ctx do
+    assert {:ok, run} =
+             Actions.run(
+               "start_harness",
+               %{"harness" => "claude", "checkout_id" => ctx.checkout.id, "auto" => false},
+               ctx.owner
+             )
+
+    session = Store.get(Session, run.session_id)
+    on_exit(fn -> Runtime.stop(session.tmux_name) end)
+
+    assert ["--permission-mode", "manual" | _] =
+             Enum.drop_while(await_launch(ctx.launch), &(&1 != "--permission-mode"))
+
+    refute Store.get(ActionRun, run.id).auto
+
+    owner = Ash.get!(Minions.Accounts.User, ctx.owner.id, authorize?: false)
+    refute "claude" in owner.auto_harnesses
+    assert {:ok, %{auto: false}} = Actions.run("harness_details", %{"harness" => "claude"}, owner)
   end
 
   test "with notifications on, Claude gets Minions-owned hooks and a launch ID", ctx do

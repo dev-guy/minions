@@ -15,6 +15,7 @@ export type Conversation = Pick<
   agent: string | null;
   model: string | null;
   effort: string | null;
+  auto: boolean;
   yolo: boolean;
   branch: string | null;
   last_interaction_at: string;
@@ -35,6 +36,7 @@ export function branchSuggestion(
 export type ResumeSettings = {
   model: string;
   effort: string;
+  auto: boolean;
   yolo: boolean;
   fast: boolean;
 };
@@ -57,8 +59,8 @@ export async function agentAction<T>(
   )) as T;
 }
 
-// Asks for a resumed conversation's model, reasoning effort and YOLO mode, which
-// start as the previous run's, and fast mode, which starts as the harness's saved
+// Asks for a resumed conversation's model, reasoning effort, auto mode and YOLO,
+// which start as the previous run's, and fast mode, which starts as the harness's saved
 // choice. Mount it once the harnesses have loaded.
 export function ResumeForm({
   id,
@@ -91,6 +93,7 @@ export function ResumeForm({
         row.effort && harness?.efforts.includes(row.effort)
           ? row.effort
           : harness?.defaultEffort || "",
+      auto: row.auto,
       yolo: row.yolo,
     }),
   );
@@ -143,6 +146,25 @@ export function ResumeForm({
             ))}
           </select>
         </label>
+        <label className="agent-yolo-toggle">
+          <input
+            id={`resume-auto-${id}`}
+            type="checkbox"
+            checked={settings.auto}
+            onChange={(event) =>
+              setSettings({
+                ...settings,
+                auto: event.target.checked,
+                yolo: settings.yolo && !event.target.checked,
+              })
+            }
+          />{" "}
+          Auto mode
+        </label>
+        <small>
+          Approves many actions without asking you, and asks about risky ones.
+          With this and YOLO both off, the agent asks for your approval.
+        </small>
         <label
           className={`agent-yolo-toggle ${settings.yolo ? "yolo-on" : ""}`}
         >
@@ -151,7 +173,11 @@ export function ResumeForm({
             type="checkbox"
             checked={settings.yolo}
             onChange={(event) =>
-              setSettings({ ...settings, yolo: event.target.checked })
+              setSettings({
+                ...settings,
+                yolo: event.target.checked,
+                auto: settings.auto && !event.target.checked,
+              })
             }
           />{" "}
           YOLO

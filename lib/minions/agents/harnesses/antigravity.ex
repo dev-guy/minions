@@ -12,7 +12,7 @@ defmodule Minions.Agents.Harnesses.Antigravity do
   def argv(run, harness, _cwd, _hook_args) do
     [Runtime.executable!(Runtime.agent_executable(harness.key))] ++
       ["--model", run.model, "--effort", run.effort] ++
-      permission_args(Map.get(run, :yolo, false)) ++
+      permission_args(Runtime.permission_mode(run)) ++
       case {Map.get(run, :inputs, %{})["resume_conversation_id"], invocation(run, harness)} do
         {nil, ""} -> []
         {nil, prompt} -> ["-i", prompt]
@@ -22,10 +22,15 @@ defmodule Minions.Agents.Harnesses.Antigravity do
 
   # A saved always-proceed setting is YOLO under another name, and it overrides every
   # --mode, so without YOLO this session's settings replace it.
-  defp permission_args(true), do: ["--dangerously-skip-permissions"]
+  defp permission_args(:yolo), do: ["--dangerously-skip-permissions"]
+  defp permission_args(:auto), do: review_settings(%{}) ++ ["--mode", "auto"]
 
-  defp permission_args(false),
-    do: ["--settings", Jason.encode!(%{"toolPermission" => "request-review"})]
+  # agy starts in auto mode unless told otherwise. --mode has no name for the mode
+  # that asks; the agentMode setting does, and it is the empty string.
+  defp permission_args(:manual), do: review_settings(%{"agentMode" => ""})
+
+  defp review_settings(settings),
+    do: ["--settings", Jason.encode!(Map.put(settings, "toolPermission", "request-review"))]
 
   @impl true
   def prompt_delivery, do: :argv
@@ -85,8 +90,10 @@ defmodule Minions.Agents.Harnesses.Antigravity do
         "--json-schema",
         check.schema
       ] ++
-        permission_args(check.yolo) ++
-        if(check.yolo, do: [], else: ["--mode", "plan"]) ++ ["-p"]
+        if(check.yolo,
+          do: permission_args(:yolo),
+          else: review_settings(%{}) ++ ["--mode", "plan"]
+        ) ++ ["-p"]
 
     message = fn output ->
       case Jason.decode(output) do

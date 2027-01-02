@@ -18,6 +18,7 @@ defmodule Minions.Agents.ActionRun do
         :agent,
         :status,
         :inputs,
+        :auto,
         :yolo,
         :fullscreen,
         :fast,
@@ -48,6 +49,9 @@ defmodule Minions.Agents.ActionRun do
       constraints: [match: ~r/^(starting|resetting|running|exited|failed|interrupted|stopped)$/]
 
     attribute :inputs, :map, allow_nil?: false
+    # The harness approves routine actions itself and asks about risky ones.
+    # Never set together with YOLO.
+    attribute :auto, :boolean, allow_nil?: false, default: false
     attribute :yolo, :boolean, allow_nil?: false, default: false
     attribute :fullscreen, :boolean, allow_nil?: false, default: false
     # The harness's fast mode: a faster, costlier tier of the same model.

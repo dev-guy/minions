@@ -136,7 +136,18 @@ defmodule Minions.Agents.HarnessesTest do
     test "the executable comes from the row, and an empty prompt adds no -i", ctx do
       assert Runtime.agent_argv(run(%{}), "/cwd", ["ignored"]) ==
                [ctx.agy, "--model", "gemini-x", "--effort", "high"] ++
-                 ["--settings", ~s({"toolPermission":"request-review"})]
+                 ["--settings", ~s({"agentMode":"","toolPermission":"request-review"})]
+    end
+
+    test "auto mode is named, and YOLO wins over it", ctx do
+      base = [ctx.agy, "--model", "gemini-x", "--effort", "high"]
+
+      assert Runtime.agent_argv(run(%{auto: true}), "/cwd", []) ==
+               base ++
+                 ["--settings", ~s({"toolPermission":"request-review"}), "--mode", "auto"]
+
+      assert Runtime.agent_argv(run(%{auto: true, yolo: true}), "/cwd", []) ==
+               base ++ ["--dangerously-skip-permissions"]
     end
 
     test "YOLO and the shared prompt", ctx do
@@ -197,6 +208,26 @@ defmodule Minions.Agents.HarnessesTest do
 
       assert {:ok, %{fullscreen: false}} =
                Actions.run("harness_details", %{"harness" => "codex"}, owner)
+    end
+
+    test "auto mode starts on where the CLI's own default is, and is remembered", ctx do
+      auto = fn owner, key ->
+        {:ok, details} = Actions.run("harness_details", %{"harness" => key}, owner)
+        details.auto
+      end
+
+      assert auto.(ctx.owner, "claude")
+      assert auto.(ctx.owner, "antigravity")
+      refute auto.(ctx.owner, "codex")
+
+      owner =
+        Ash.update!(ctx.owner, %{auto_harnesses: ["codex"]},
+          action: :update_auto,
+          actor: ctx.owner
+        )
+
+      assert auto.(owner, "codex")
+      refute auto.(owner, "claude")
     end
 
     test "fast mode is remembered per harness", ctx do

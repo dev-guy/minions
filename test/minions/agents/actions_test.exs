@@ -1270,14 +1270,19 @@ defmodule Minions.Agents.ActionsTest do
         assert {:ok, resumed} =
                  Actions.run(
                    "resume_conversation",
-                   %{"session_id" => independent_session.id, "effort" => "low", "yolo" => true},
+                   %{
+                     "session_id" => independent_session.id,
+                     "effort" => "low",
+                     "yolo" => true
+                   },
                    ctx.owner
                  )
 
         resumed_session = Store.get(Session, resumed.session_id)
         on_exit(fn -> Runtime.stop(resumed_session.tmux_name) end)
         assert resumed.session_id != independent_session.id
-        assert %{model: "original-model", effort: "low", yolo: true} = resumed
+        assert %{model: "original-model", effort: "low", auto: false, yolo: true} = resumed
+
         assert resumed.inputs["resume_conversation_id"] == conversation
         assert resumed.inputs["branch"] != "an-earlier-branch"
         assert resumed.plan_id == plan_id

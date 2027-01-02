@@ -6,21 +6,43 @@ defmodule Minions.Agents.LaunchOptionsTest do
 
   test "defaults and explicit per-run overrides" do
     assert LaunchOptions.resolve(@harness, @defaults, %{}) ==
-             Map.merge(@defaults, %{yolo: false, fullscreen: false, fast: false})
+             Map.merge(@defaults, %{auto: false, yolo: false, fullscreen: false, fast: false})
 
     assert LaunchOptions.resolve(@harness, @defaults, %{
              "model" => "other-model",
              "effort" => "high",
+             "auto" => true,
              "yolo" => true,
              "fullscreen" => true,
              "fast" => true
-           }) == %{model: "other-model", effort: "high", yolo: true, fullscreen: true, fast: true}
+           }) == %{
+             model: "other-model",
+             effort: "high",
+             auto: false,
+             yolo: true,
+             fullscreen: true,
+             fast: true
+           }
   end
 
   test "fast mode defaults to the user's saved choice" do
     defaults = Map.put(@defaults, :fast, true)
     assert LaunchOptions.resolve(@harness, defaults, %{}).fast == true
     assert LaunchOptions.resolve(@harness, defaults, %{"fast" => false}).fast == false
+  end
+
+  test "YOLO turns auto mode off, chosen or saved" do
+    defaults = Map.put(@defaults, :auto, true)
+
+    for params <- [%{"yolo" => true}, %{"yolo" => true, "auto" => true}] do
+      assert %{auto: false, yolo: true} = LaunchOptions.resolve(@harness, defaults, params)
+    end
+  end
+
+  test "auto mode defaults to the user's saved choice" do
+    defaults = Map.put(@defaults, :auto, true)
+    assert LaunchOptions.resolve(@harness, defaults, %{}).auto == true
+    assert LaunchOptions.resolve(@harness, defaults, %{"auto" => false}).auto == false
   end
 
   test "fullscreen mode defaults to the user's saved choice" do
@@ -31,6 +53,7 @@ defmodule Minions.Agents.LaunchOptionsTest do
 
   test "invalid overrides cannot enable permissions or inject configuration" do
     for params <- [
+          %{"auto" => "true"},
           %{"yolo" => "true"},
           %{"fullscreen" => "true"},
           %{"fast" => "true"},

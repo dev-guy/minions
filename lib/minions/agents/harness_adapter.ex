@@ -8,8 +8,9 @@ defmodule Minions.Agents.HarnessAdapter do
   @type harness :: map()
 
   @doc """
-  The command that starts the agent, executable first. YOLO and fast mode are passed
-  when off as well as on, so the CLI's own saved defaults never decide them.
+  The command that starts the agent, executable first. Auto mode, YOLO and fast mode
+  are passed when off as well as on, so the CLI's own saved defaults never decide
+  them. A run never has both auto mode and YOLO.
   """
   @callback argv(run, harness, cwd :: String.t(), hook_args :: [String.t()]) :: [String.t()]
 

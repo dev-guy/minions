@@ -6,6 +6,7 @@ defmodule Minions.Agents.LaunchOptions do
   def resolve(harness, defaults, params) do
     model = Map.get(params, "model", defaults.model)
     effort = Map.get(params, "effort", defaults.effort)
+    auto = Map.get(params, "auto", Map.get(defaults, :auto, false))
     yolo = Map.get(params, "yolo", false)
     fullscreen = Map.get(params, "fullscreen", Map.get(defaults, :fullscreen, false))
     fast = Map.get(params, "fast", Map.get(defaults, :fast, false))
@@ -16,6 +17,7 @@ defmodule Minions.Agents.LaunchOptions do
     unless effort in harness.efforts,
       do: fail("invalid_effort", "Choose a reasoning effort #{harness.label} supports.")
 
+    unless is_boolean(auto), do: fail("invalid_mode", "Auto mode must be true or false.")
     unless is_boolean(yolo), do: fail("invalid_mode", "YOLO mode must be true or false.")
 
     unless is_boolean(fullscreen),
@@ -23,7 +25,15 @@ defmodule Minions.Agents.LaunchOptions do
 
     unless is_boolean(fast), do: fail("invalid_mode", "Fast mode must be true or false.")
 
-    %{model: model, effort: effort, yolo: yolo, fullscreen: fullscreen, fast: fast}
+    %{
+      model: model,
+      effort: effort,
+      # Never both: YOLO turns auto mode off.
+      auto: auto and not yolo,
+      yolo: yolo,
+      fullscreen: fullscreen,
+      fast: fast
+    }
   end
 
   def guidance do

@@ -49,7 +49,7 @@ defmodule Minions.Agents.LaunchCharacterizationTest do
     test "inline, prompted, no prompt", ctx do
       assert Runtime.agent_argv(run("claude"), "/cwd", []) ==
                [ctx.env, "CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1", ctx.exe["claude"]] ++
-                 ["--model", "m1", "--effort", "high", "--permission-mode", "auto"] ++
+                 ["--model", "m1", "--effort", "high", "--permission-mode", "manual"] ++
                  ["--settings", ~s({"fastMode":false})]
     end
 
@@ -69,17 +69,20 @@ defmodule Minions.Agents.LaunchCharacterizationTest do
                  [~s|Shared instructions (JSON string): "Be careful."|]
     end
 
-    test "every combination of YOLO, fullscreen and hooks", ctx do
-      for yolo <- [true, false], fullscreen <- [true, false], hooks <- [[], ["--h"]] do
-        argv =
-          Runtime.agent_argv(run("claude", %{yolo: yolo, fullscreen: fullscreen}), "/c", hooks)
+    test "every combination of auto mode, YOLO, fullscreen and hooks", ctx do
+      for auto <- [true, false],
+          yolo <- [true, false],
+          fullscreen <- [true, false],
+          hooks <- [[], ["--h"]] do
+        run = run("claude", %{auto: auto, yolo: yolo, fullscreen: fullscreen})
+        argv = Runtime.agent_argv(run, "/c", hooks)
 
         expected =
           if(fullscreen, do: [], else: [ctx.env, "CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1"]) ++
             [ctx.exe["claude"], "--model", "m1", "--effort", "high"] ++
             if(yolo,
               do: ["--dangerously-skip-permissions"],
-              else: ["--permission-mode", "auto"]
+              else: ["--permission-mode", if(auto, do: "auto", else: "manual")]
             ) ++ ["--settings", ~s({"fastMode":false})] ++ hooks
 
         assert argv == expected
@@ -125,18 +128,28 @@ defmodule Minions.Agents.LaunchCharacterizationTest do
   end
 
   describe "Codex argv" do
-    test "every combination of YOLO, fullscreen and hooks", ctx do
-      for yolo <- [true, false], fullscreen <- [true, false], hooks <- [[], ["-c", "h"]] do
-        argv =
-          Runtime.agent_argv(run("codex", %{yolo: yolo, fullscreen: fullscreen}), "/cwd", hooks)
+    test "every combination of auto mode, YOLO, fullscreen and hooks", ctx do
+      for auto <- [true, false],
+          yolo <- [true, false],
+          fullscreen <- [true, false],
+          hooks <- [[], ["-c", "h"]] do
+        run = run("codex", %{auto: auto, yolo: yolo, fullscreen: fullscreen})
+        argv = Runtime.agent_argv(run, "/cwd", hooks)
 
         expected =
           [ctx.exe["codex"]] ++
             if(fullscreen, do: [], else: ["--no-alt-screen"]) ++
-            if(yolo,
-              do: ["--dangerously-bypass-approvals-and-sandbox"],
-              else: ["--sandbox", "workspace-write", "--ask-for-approval", "on-request"]
-            ) ++
+            cond do
+              yolo ->
+                ["--dangerously-bypass-approvals-and-sandbox"]
+
+              auto ->
+                ["--approve-for-me"]
+
+              true ->
+                ["--sandbox", "workspace-write", "--ask-for-approval", "on-request"] ++
+                  ["-c", ~s(approvals_reviewer="user")]
+            end ++
             ["-c", ~s(service_tier="default")] ++
             hooks ++
             ["--model", "m1", "-c", ~s(model_reasoning_effort="high")] ++

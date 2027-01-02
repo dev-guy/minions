@@ -50,6 +50,8 @@ type LaunchDetails = {
   fullscreen: boolean;
   // The user's last fast mode choice for this harness.
   fast: boolean;
+  // The same for auto mode.
+  auto: boolean;
   // Plain agents: the shared prompt they start with.
   prompt?: string;
   // Skills: workspace values and the form's starting values.
@@ -80,6 +82,7 @@ export type Run = {
   agent: string;
   model: string;
   effort: string;
+  auto: boolean;
   yolo: boolean;
   closed: boolean;
   error?: string;
@@ -368,6 +371,7 @@ export function AgentDialog({
     setEffort(null);
     setFullscreen(null);
     setFast(null);
+    setAuto(null);
   };
   // Plain agents start in the checkout itself, not on its reserved work item.
   const target =
@@ -405,6 +409,7 @@ export function AgentDialog({
   // Each agent remembers its own choice, so a harness switch resets it.
   const [fullscreen, setFullscreen] = useState<boolean | null>(null);
   const [fast, setFast] = useState<boolean | null>(null);
+  const [auto, setAuto] = useState<boolean | null>(null);
   const [chosenToken, setChosenToken] = useState<string | null>(null);
   const tokens = details.data?.tokens ?? [];
   // A token revoked since it was chosen gives way to the preselected one.
@@ -516,6 +521,7 @@ export function AgentDialog({
     harness: agent,
     model: (model ?? details.data?.profile.model)?.trim(),
     effort: effort ?? details.data?.profile.effort,
+    auto: auto ?? details.data?.auto ?? false,
     yolo,
     fullscreen: fullscreen ?? details.data?.fullscreen ?? false,
     fast: fastAvailable && (fast ?? details.data?.fast ?? false),
@@ -531,7 +537,7 @@ export function AgentDialog({
         launchParams(),
       );
       void cache.invalidateQueries({ queryKey: workspaceSessionsKey });
-      // The next launch prefills the fullscreen and fast choices just saved.
+      // The next launch prefills the auto, fullscreen and fast choices just saved.
       void cache.invalidateQueries({ queryKey: ["agent-launch"] });
       // A newly entered model joins the list.
       void cache.invalidateQueries({ queryKey: harnessesKey });
@@ -673,11 +679,31 @@ export function AgentDialog({
                 </select>
               </label>
             )}
+            <label className="agent-yolo-toggle">
+              <input
+                type="checkbox"
+                id={`agent-auto-${formId}`}
+                checked={auto ?? details.data?.auto ?? false}
+                onChange={(event) => {
+                  setAuto(event.target.checked);
+                  if (event.target.checked) setYolo(false);
+                }}
+              />{" "}
+              Auto mode (Saved)
+            </label>
+            <small>
+              {agentName} approves many actions without asking you, and asks
+              about risky ones. With this and YOLO both off, it asks for your
+              approval.
+            </small>
             <label className={`agent-yolo-toggle ${yolo ? "yolo-on" : ""}`}>
               <input
                 type="checkbox"
                 checked={yolo}
-                onChange={(event) => setYolo(event.target.checked)}
+                onChange={(event) => {
+                  setYolo(event.target.checked);
+                  if (event.target.checked) setAuto(false);
+                }}
               />{" "}
               YOLO
             </label>
