@@ -1,0 +1,20 @@
+{
+  "name": "minions-plugins",
+  "interface": {
+    "displayName": "Minions"
+  },
+  "plugins": [
+    {
+      "name": "minions",
+      "source": {
+        "source": "local",
+        "path": "./codex"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Engineering"
+    }
+  ]
+}

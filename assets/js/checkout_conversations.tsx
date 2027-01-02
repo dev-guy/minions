@@ -1,0 +1,293 @@
+import { Pager } from "./pager";
+import React, { useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Run } from "./agent_actions";
+import { formatDateTime } from "./dates";
+import { harnessLabel, useHarnesses } from "./harnesses";
+import {
+  agentAction as action,
+  ResumeForm,
+  branchSuggestion,
+  unavailable,
+  type Conversation,
+} from "./resume_conversation";
+import { useOpenSession } from "./terminal_history_menu";
+import { expectResumedTerminal } from "./workflow_motion";
+import { workspaceSessionsKey } from "./workspace_sessions";
+
+// Sessions per page, as the server pages them.
+const CONVERSATION_PAGE_SIZE = 10;
+
+export function CheckoutConversations({
+  id,
+  path,
+  name,
+  branch,
+}: {
+  id: string;
+  path: string;
+  name: string;
+  branch?: string | null;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState<string>();
+  const [error, setError] = useState("");
+  const [page, setPage] = useState(0);
+  const [includeStopped, setIncludeStopped] = useState(false);
+  // The conversation whose run settings are being chosen.
+  const [resuming, setResuming] = useState<Conversation>();
+  const client = useQueryClient();
+  const harnesses = useHarnesses().data;
+  const terminal = useOpenSession();
+  const key = ["checkout-conversations", id];
+  const rowsKey = [...key, page, includeStopped];
+  const query = useQuery({
+    queryKey: rowsKey,
+    queryFn: () =>
+      action<{ rows: Conversation[]; has_more: boolean; total: number }>(
+        "checkout_conversations",
+        {
+          checkout_id: id,
+          offset: page * CONVERSATION_PAGE_SIZE,
+          include_stopped: includeStopped,
+        },
+      ),
+    enabled: open,
+  });
+
+  useEffect(() => {
+    if (open && !dialog.current?.open) dialog.current?.showModal();
+  }, [open]);
+
+  function chooseSettings(row: Conversation) {
+    setError("");
+    setResuming(row);
+  }
+
+  async function openConversation(
+    row: Conversation,
+    settings: Record<string, unknown> = {},
+  ) {
+    if (!terminal || pending) return;
+    setError("");
+    setPending(row.session_id);
+    try {
+      const run = await action<Run>(
+        row.kind === "shell"
+          ? "attach_terminal"
+          : row.conversation_action === "open"
+            ? "attach"
+            : "resume_conversation",
+        { session_id: row.session_id, ...settings },
+      );
+      void client.invalidateQueries({ queryKey: key });
+      void client.invalidateQueries({ queryKey: workspaceSessionsKey });
+      // A resume saves its fast mode choice for the next launch.
+      void client.invalidateQueries({ queryKey: ["agent-launch"] });
+      if (
+        row.kind !== "shell" &&
+        row.conversation_action === "resume" &&
+        run.session_id !== row.session_id &&
+        !run.closed &&
+        run.status === "running"
+      ) {
+        expectResumedTerminal(run.session_id);
+      }
+      terminal.open({
+        kind: row.kind,
+        sessionId: run.session_id,
+        checkoutId: id,
+        checkoutName: name,
+        path,
+        name:
+          run.name ||
+          row.name ||
+          (row.agent ? harnessLabel(harnesses, row.agent) : "Shell"),
+        ticket: run.ticket || row.ticket || undefined,
+        visitedAt: Date.now(),
+      });
+      dialog.current?.close();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to open this conversation.",
+      );
+      void query.refetch();
+    } finally {
+      setPending(undefined);
+    }
+  }
+
+  return (
+    <>
+      <button
+        id={`browse-sessions-${id}`}
+        className="secondary small"
+        type="button"
+        title="Browse and resume this checkout's sessions"
+        aria-haspopup="dialog"
+        aria-label={`All sessions for ${name}`}
+        onClick={() => {
+          setError("");
+          setPage(0);
+          setIncludeStopped(false);
+          setResuming(undefined);
+          setOpen(true);
+        }}
+      >
+        All sessions
+      </button>
+      {open && (
+        <dialog
+          ref={dialog}
+          className="checkout-conversations-dialog"
+          aria-labelledby={`checkout-conversations-${id}`}
+          onClose={() => setOpen(false)}
+          onCancel={(event) => {
+            if (pending) event.preventDefault();
+          }}
+        >
+          <h2 id={`checkout-conversations-${id}`}>Sessions · {name}</h2>
+          <p>
+            <code>{path}</code>
+          </p>
+          {resuming ? (
+            <ResumeForm
+              id={id}
+              row={resuming}
+              branchHint={branchSuggestion(resuming, branch)}
+              pending={!!pending}
+              error={error}
+              onCancel={() => {
+                setError("");
+                setResuming(undefined);
+              }}
+              onSubmit={(settings) => void openConversation(resuming, settings)}
+            />
+          ) : (
+            <>
+              <label className="checkout-conversations-toggle">
+                <input
+                  type="checkbox"
+                  checked={includeStopped}
+                  onChange={(event) => {
+                    setIncludeStopped(event.target.checked);
+                    setPage(0);
+                  }}
+                  disabled={!!pending}
+                />{" "}
+                Show closed harness sessions
+              </label>
+              {query.isPending && <p role="status">Loading sessions…</p>}
+              {query.isError && <p role="alert">Could not load sessions.</p>}
+              {query.data?.rows.length === 0 && (
+                <p>No sessions to show for this checkout.</p>
+              )}
+              {error && (
+                <p className="error" role="alert">
+                  {error}
+                </p>
+              )}
+              <ul className="checkout-conversations-list">
+                {query.data?.rows.map((row) => {
+                  const live = row.conversation_action === "open";
+                  const resumable = row.conversation_action === "resume";
+                  const branchHint = resumable
+                    ? branchSuggestion(row, branch)
+                    : undefined;
+                  const label = row.agent
+                    ? harnessLabel(harnesses, row.agent)
+                    : "Shell";
+                  const state = live
+                    ? "Live"
+                    : row.status === "stopped"
+                      ? "Explicitly closed"
+                      : row.status === "interrupted"
+                        ? "Interrupted"
+                        : row.conversation_action === "starting"
+                          ? "Starting"
+                          : "Ended";
+                  return (
+                    <li key={row.session_id} className="stack-tight">
+                      <strong>
+                        {row.name ? `${row.name} (${label})` : label}
+                      </strong>
+                      <small>
+                        {row.yolo && (
+                          <>
+                            <strong className="yolo-on">YOLO</strong>
+                            {" · "}
+                          </>
+                        )}
+                        {[
+                          state,
+                          formatDateTime(row.last_interaction_at),
+                          row.branch,
+                          row.ticket &&
+                            `${row.ticket.identifier}: ${row.ticket.title}`,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </small>
+                      <div className="actions">
+                        {(live || resumable) && (
+                          <button
+                            className="secondary small"
+                            type="button"
+                            disabled={!!pending || !terminal}
+                            onClick={() =>
+                              live
+                                ? void openConversation(row)
+                                : chooseSettings(row)
+                            }
+                          >
+                            {pending === row.session_id
+                              ? "Opening…"
+                              : live
+                                ? "Open terminal"
+                                : "Resume conversation…"}
+                          </button>
+                        )}
+                        {branchHint && <small>{branchHint}</small>}
+                        {!live && !resumable && (
+                          <small>{unavailable[row.conversation_action]}</small>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="dialog-footer">
+                {(page > 0 || query.data?.has_more) && (
+                  <Pager
+                    id="checkout-conversations"
+                    label="Session pagination"
+                    className="actions checkout-conversations-pagination"
+                    page={page}
+                    pageSize={CONVERSATION_PAGE_SIZE}
+                    shown={query.data?.rows.length ?? 0}
+                    total={query.data?.total}
+                    hasMore={!!query.data?.has_more}
+                    busy={!!pending || query.isFetching}
+                    small
+                    onPage={setPage}
+                  />
+                )}
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={!!pending}
+                  onClick={() => dialog.current?.close()}
+                >
+                  Close
+                </button>
+              </div>
+            </>
+          )}
+        </dialog>
+      )}
+    </>
+  );
+}

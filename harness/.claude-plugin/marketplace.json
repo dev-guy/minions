@@ -1,0 +1,14 @@
+{
+  "name": "minions-plugins",
+  "owner": {
+    "name": "Dev Guy"
+  },
+  "plugins": [
+    {
+      "name": "minions",
+      "source": "./claude",
+      "description": "Take a ticket from an idea to a release: write it, build it, review it, merge it, and deploy it."
+    }
+  ],
+  "description": "Take a ticket from an idea to a release: write it, build it, review it, merge it, and deploy it."
+}

@@ -1,0 +1,243 @@
+defmodule Minions.LocalGit.Prepare do
+  import Minions.Workflow.Store
+  alias Minions.Workflow.{Actions, WorkItem, Checkout, Ticket}
+  alias Minions.LocalGit.{Command, Discovery}
+
+  def run(id), do: locked(id, fn -> prepare(id) end)
+
+  def reconcile(id),
+    do:
+      locked(id, fn ->
+        {:ok, result} =
+          transaction(fn ->
+            item = get(WorkItem, id)
+
+            if item.preparation != "running",
+              do: fail("not_interrupted", "Only interrupted preparations need reconciliation.")
+
+            reservation =
+              Actions.active_reservation(id) ||
+                fail("not_reserved", "The reservation no longer exists.")
+
+            checkout = get(Checkout, reservation.checkout_id)
+            info = Discovery.validate!(checkout)
+            ticket = get(Ticket, item.ticket_id)
+            succeeded = info.branch == ticket.identifier
+
+            update(item, %{
+              preparation: if(succeeded, do: "succeeded", else: "failed"),
+              branch: if(succeeded, do: ticket.identifier, else: item.branch),
+              preparation_error:
+                if(succeeded,
+                  do: nil,
+                  else: "Interrupted attempt reconciled. Inspect Git state before retrying."
+                )
+            })
+
+            Actions.event(item, "branch_preparation_reconciled", %{
+              evidence: %{observed_branch: info.branch, succeeded: succeeded}
+            })
+
+            %{succeeded: succeeded}
+          end)
+
+        result
+      end)
+
+  defp locked(id, fun) do
+    lock = {{__MODULE__, id}, self()}
+
+    if not :global.set_lock(lock, [node()], 0),
+      do: fail("preparation_running", "Preparation is still running. Wait for it to finish.")
+
+    try do
+      fun.()
+    after
+      :global.del_lock(lock, [node()])
+    end
+  end
+
+  defp prepare(id) do
+    # A durable running marker survives process failure. An interrupted attempt is
+    # never retried automatically: its branch must first be inspected by the user.
+    {:ok, {item, checkout, branch}} =
+      transaction(fn ->
+        item = get(WorkItem, id)
+
+        if item.preparation in ["running", "succeeded"],
+          do:
+            fail(
+              "already_prepared",
+              "Preparation already ran or was interrupted. Inspect the recorded branch and checkout before further Git changes."
+            )
+
+        reservation =
+          Actions.active_reservation(id) || fail("not_reserved", "Reserve a checkout first.")
+
+        if Minions.Agents.CheckoutSessions.open_agent?(reservation.checkout_id),
+          do: fail("agent_active", "Stop the agent sessions before preparing another branch.")
+
+        checkout = get(Checkout, reservation.checkout_id)
+        ticket = get(Ticket, item.ticket_id)
+
+        unless valid_branch?(ticket),
+          do: fail("invalid_branch", "This ticket identifier cannot be used as a branch name.")
+
+        safe!(checkout, ticket.identifier)
+        update(item, %{preparation: "running", preparation_error: nil})
+
+        Actions.event(item, "branch_preparation_started", %{
+          evidence: %{path: checkout.path, branch: ticket.identifier}
+        })
+
+        {item, checkout, ticket.identifier}
+      end)
+
+    result =
+      try do
+        Command.git!(
+          checkout.path,
+          ["fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"],
+          env: Minions.Integrations.GitHubIdentity.env(item)
+        )
+
+        safe!(checkout, branch)
+        update_main!(checkout.path)
+
+        Command.git!(checkout.path, [
+          "switch",
+          "--no-guess",
+          "--create",
+          branch,
+          "refs/remotes/origin/main"
+        ])
+
+        {:ok, nil}
+      rescue
+        e in Minions.Workflow.Error -> {:error, Exception.message(e)}
+      end
+
+    {:ok, _} =
+      transaction(fn ->
+        current = get(WorkItem, id)
+
+        case result do
+          {:ok, _} ->
+            update(current, %{branch: branch, preparation: "succeeded", preparation_error: nil})
+            update(checkout, %{branch: branch, dirty: false, observed_at: now()})
+
+            Actions.event(item, "branch_prepared", %{
+              evidence: %{branch: branch, path: checkout.path}
+            })
+
+          {:error, message} ->
+            update(current, %{preparation: "failed", preparation_error: message})
+            Actions.event(item, "branch_preparation_failed", %{rationale: message})
+        end
+      end)
+
+    case result do
+      {:ok, _} -> %{branch: branch}
+      {:error, message} -> fail("preparation_failed", message <> " Reservation retained.")
+    end
+  end
+
+  defp update_main!(path) do
+    case Command.git(path, ["show-ref", "--verify", "--quiet", "refs/heads/main"]) do
+      {_, 0} -> fast_forward_main!(path)
+      {_, 1} -> Command.git!(path, ["switch", "--create", "main", "--track", "origin/main"])
+      _ -> fail("branch_check_failed", "Unable to check local main.")
+    end
+  end
+
+  defp fast_forward_main!(path) do
+    case Command.git(path, ["merge-base", "--is-ancestor", "main", "origin/main"]) do
+      {_, 0} ->
+        :ok
+
+      {_, 1} ->
+        fail(
+          "local_main_diverged",
+          "Local main has commits absent from origin/main. Reconcile it before preparing a branch."
+        )
+
+      _ ->
+        fail("branch_check_failed", "Unable to compare local main with origin/main.")
+    end
+
+    if Command.git!(path, ["rev-parse", "refs/heads/main"]) !=
+         Command.git!(path, ["rev-parse", "refs/remotes/origin/main"]) do
+      checkout_main!(path)
+      Command.git!(path, ["merge", "--ff-only", "refs/remotes/origin/main"])
+    end
+  end
+
+  defp checkout_main!(path) do
+    case Command.git(path, ["switch", "--no-guess", "main"]) do
+      {_, 0} ->
+        :ok
+
+      _ ->
+        fail(
+          "main_unavailable",
+          "Cannot check out local main to update it. If main is open in another worktree, update it there before preparing this branch."
+        )
+    end
+  end
+
+  defp valid_branch?(%{linear_id: id, identifier: key}) when is_binary(id),
+    do: Regex.match?(~r/\A[A-Z][A-Z0-9]*-\d+\z/, key)
+
+  defp valid_branch?(ticket) do
+    system = Minions.Workflow.Store.get(Minions.Workflow.TicketSystem, ticket.ticket_system_id)
+
+    case system.provider do
+      "jira" ->
+        Regex.match?(~r/\A[a-z0-9-]+\/[A-Z][A-Z0-9_]*-\d+\z/, ticket.identifier)
+
+      "github" ->
+        Regex.match?(~r/\A[a-z0-9-]+\/[a-z0-9_.-]+#\d+\z/, ticket.identifier) and
+          not String.contains?(ticket.identifier, "..")
+
+      _ ->
+        false
+    end
+  end
+
+  defp safe!(checkout, branch) do
+    info = Discovery.validate!(checkout)
+
+    if info.dirty,
+      do:
+        fail(
+          "dirty_checkout",
+          "Commit or stash tracked and untracked changes before preparing a branch."
+        )
+
+    Enum.each(
+      ~w(MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply BISECT_LOG sequencer),
+      fn marker ->
+        marker_path =
+          Command.git!(checkout.path, ["rev-parse", "--git-path", marker])
+          |> Path.expand(checkout.path)
+
+        if File.exists?(marker_path),
+          do: fail("git_operation_active", "Finish or abort the current Git operation first.")
+      end
+    )
+
+    case Command.git(checkout.path, ["show-ref", "--verify", "--quiet", "refs/heads/#{branch}"]) do
+      {_, 0} ->
+        fail(
+          "branch_exists",
+          "Branch #{branch} already exists. The application will not overwrite or switch to it automatically."
+        )
+
+      {_, 1} ->
+        :ok
+
+      _ ->
+        fail("branch_check_failed", "Unable to check for existing branches.")
+    end
+  end
+end
