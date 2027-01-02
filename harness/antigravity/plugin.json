@@ -1,0 +1,9 @@
+{
+  "name": "minions",
+  "displayName": "Minions",
+  "description": "Take a ticket from an idea to a release: write it, build it, review it, merge it, and deploy it.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Dev Guy"
+  }
+}

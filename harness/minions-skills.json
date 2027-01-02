@@ -1,0 +1,266 @@
+{
+  "format": "minions-skills",
+  "version": 1,
+  "skills": [
+    {
+      "key": "minions_create_ticket",
+      "label": "Create ticket (minions)",
+      "description": "Turn rough notes into a Linear ticket. The skill asks for anything missing.",
+      "skill": "minions:create-ticket",
+      "template": "",
+      "fields": [],
+      "requires": [],
+      "branch_not": [],
+      "needs_token": false,
+      "sample_prompts": [],
+      "harnesses": [],
+      "enabled": true
+    },
+    {
+      "key": "minions_implement_ticket",
+      "label": "Implement ticket (minions)",
+      "description": "Implement this checkout's ticket. The skill reads the ticket, agrees an approach with you, builds it, then offers a local review.",
+      "skill": "minions:implement-ticket",
+      "template": "{{ticket.identifier}}",
+      "fields": [],
+      "requires": [
+        "git",
+        "ticket"
+      ],
+      "branch_not": [],
+      "needs_token": false,
+      "sample_prompts": [],
+      "harnesses": [],
+      "enabled": true
+    },
+    {
+      "key": "minions_run_bot_reviews",
+      "label": "Run bot reviews (minions)",
+      "description": "Request bot reviews for this checkout's PR, verify the feedback, and fix what you pick. The agent pauses for your testing, commit and push.",
+      "skill": "minions:run-bot-reviews",
+      "template": "{{pr.url}}{{#reviews_requested}} Reviews were already requested.{{/reviews_requested}}{{^reviews_requested}} reviewers: {{reviewers}}{{/reviews_requested}} config: {{config|json}}{{#channel}} channel: {{channel}}{{/channel}}",
+      "fields": [
+        {
+          "name": "reviews_requested",
+          "label": "Reviews were already requested",
+          "kind": "boolean",
+          "help": "Wait for and process those reviews instead of requesting new ones."
+        },
+        {
+          "name": "reviewers",
+          "label": "Who should review?",
+          "kind": "text",
+          "required": true,
+          "show_if": "!reviews_requested",
+          "help": "Names or GitHub logins from the configuration file, separated by commas."
+        },
+        {
+          "name": "config",
+          "label": "Configuration file",
+          "kind": "text",
+          "required": true,
+          "default": "~/.config/minions/bot-reviews.md",
+          "help": "Maps repositories to Slack channels, and people to their GitHub, Slack and bot names."
+        },
+        {
+          "name": "channel",
+          "label": "Slack channel",
+          "kind": "pattern",
+          "pattern": "#[a-zA-Z0-9_-]{1,80}",
+          "help": "When blank, the repository's channel in the configuration file.",
+          "placeholder": "#exact-channel"
+        }
+      ],
+      "requires": [
+        "git",
+        "pr"
+      ],
+      "branch_not": [],
+      "needs_token": false,
+      "sample_prompts": [],
+      "harnesses": [],
+      "enabled": true
+    },
+    {
+      "key": "minions_merge_branches",
+      "label": "Merge branches (minions)",
+      "description": "Merge the listed branches into this checkout's branch, one at a time, confirming each merge commit. Nothing is pushed.",
+      "skill": "minions:merge-branches",
+      "template": "{{branches}}",
+      "fields": [
+        {
+          "name": "branches",
+          "label": "Branches to merge",
+          "kind": "pattern",
+          "required": true,
+          "pattern": "[A-Za-z0-9._/-]+([\\s,]+[A-Za-z0-9._/-]+)*",
+          "multiline": true,
+          "help": "Merged in the order given. Separate names with spaces, commas or new lines.",
+          "placeholder": "main"
+        }
+      ],
+      "requires": [
+        "git"
+      ],
+      "branch_not": [
+        "main"
+      ],
+      "needs_token": false,
+      "sample_prompts": [],
+      "harnesses": [],
+      "enabled": true
+    },
+    {
+      "key": "minions_create_release_candidate",
+      "label": "Create release candidate (minions)",
+      "description": "Create a branch from the latest main and merge other branches into it. Nothing is pushed.",
+      "skill": "minions:create-release-candidate",
+      "template": "{{create_branch}} {{branches}}",
+      "fields": [
+        {
+          "name": "create_branch",
+          "label": "Branch to create",
+          "kind": "text",
+          "required": true,
+          "help": "The new branch's exact name."
+        },
+        {
+          "name": "branches",
+          "label": "Branches to merge",
+          "kind": "text",
+          "required": true,
+          "help": "Separate names with spaces. main is already included."
+        }
+      ],
+      "requires": [
+        "git"
+      ],
+      "branch_not": [],
+      "needs_token": false,
+      "sample_prompts": [],
+      "harnesses": [],
+      "enabled": true
+    },
+    {
+      "key": "minions_send_release_notes",
+      "label": "Send release notes (minions)",
+      "description": "Build release notes from the Linear tickets and their PRs, then send them to you in Slack.",
+      "skill": "minions:send-release-notes",
+      "template": "\"{{release_name}}\" {{ticket_ids}}",
+      "fields": [
+        {
+          "name": "release_name",
+          "label": "Release name",
+          "kind": "pattern",
+          "required": true,
+          "pattern": "[^\"\\r\\n]{1,100}",
+          "placeholder": "Beta release 1.0.1"
+        },
+        {
+          "name": "ticket_ids",
+          "label": "Linear ticket IDs",
+          "kind": "pattern",
+          "required": true,
+          "pattern": "[A-Za-z][A-Za-z0-9]*-[0-9]+([\\s,]+[A-Za-z][A-Za-z0-9]*-[0-9]+)*",
+          "multiline": true,
+          "default": "{{ticket.identifier}}",
+          "help": "Separate IDs with spaces, commas or new lines.",
+          "placeholder": "ABC-101 ABC-102"
+        }
+      ],
+      "requires": [],
+      "branch_not": [],
+      "needs_token": false,
+      "sample_prompts": [],
+      "harnesses": [],
+      "enabled": true
+    },
+    {
+      "key": "minions_coordinate_plan",
+      "label": "Coordinate plan (minions)",
+      "description": "Read a plan's queue and propose the next step, then run one approved step at a time.",
+      "skill": "minions:coordinate-plan",
+      "template": "{{plan}}",
+      "fields": [
+        {
+          "name": "plan",
+          "label": "Plan",
+          "kind": "select",
+          "required": true,
+          "options_from": "plans"
+        }
+      ],
+      "requires": [],
+      "branch_not": [],
+      "needs_token": true,
+      "sample_prompts": [],
+      "harnesses": [],
+      "enabled": true
+    },
+    {
+      "key": "minions_review_and_fix",
+      "label": "Review and fix (minions)",
+      "description": "Review this checkout's local changes and fix the findings you pick, until you pick none. Never commits.",
+      "skill": "minions:review-and-fix",
+      "template": "",
+      "fields": [],
+      "requires": [
+        "git"
+      ],
+      "branch_not": [],
+      "needs_token": false,
+      "sample_prompts": [],
+      "harnesses": [],
+      "enabled": true
+    },
+    {
+      "key": "minions_manage_release",
+      "label": "Manage release (minions)",
+      "description": "Create a release, deploy one, or both, using your repository's release file. The skill shows the exact plan and asks before it runs anything.",
+      "skill": "minions:manage-release",
+      "template": "{{action}}{{#environment}} {{environment}}{{/environment}}{{#ref}} {{ref}}{{/ref}}",
+      "fields": [
+        {
+          "name": "action",
+          "label": "Action",
+          "kind": "select",
+          "required": true,
+          "options": [
+            {
+              "value": "create",
+              "label": "Create a release"
+            },
+            {
+              "value": "deploy",
+              "label": "Deploy an existing release"
+            },
+            {
+              "value": "create-and-deploy",
+              "label": "Create a release and deploy it"
+            }
+          ]
+        },
+        {
+          "name": "environment",
+          "label": "Environment",
+          "kind": "text",
+          "help": "Needed to deploy. Use a name from your release file."
+        },
+        {
+          "name": "ref",
+          "label": "Branch or version",
+          "kind": "text",
+          "help": "To create: a branch or commit; blank uses the current branch. To deploy: the version."
+        }
+      ],
+      "requires": [
+        "git"
+      ],
+      "branch_not": [],
+      "needs_token": false,
+      "sample_prompts": [],
+      "harnesses": [],
+      "enabled": true
+    }
+  ]
+}

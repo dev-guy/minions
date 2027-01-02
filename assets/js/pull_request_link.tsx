@@ -1,0 +1,154 @@
+import React from "react";
+import { useQuery } from "@tanstack/react-query";
+import { headers, loadWorkspace, rpc, unwrap } from "./api";
+import { ExternalLink } from "./external_link";
+import { LinkIcon } from "./link_icons";
+import { RefreshIconButton } from "./refresh_icon_button";
+import { refreshCheckout } from "./branch_name";
+import { pullRequestRowPath } from "./routes";
+
+// Reads the PR's title, and what to refresh it through (its checkout, else
+// its work item), from the cached workspace without fetching it.
+function useCachedPullRequest(href: string) {
+  const workspace = useQuery({
+    queryKey: ["dashboard", "workspace"],
+    queryFn: loadWorkspace,
+    enabled: false,
+  });
+  const url = href.toLowerCase();
+  const data = workspace.data;
+  const checkout = data?.checkouts.find((d) => d.prUrl?.toLowerCase() === url);
+  const pr = data?.prs.find((p) => p.url.toLowerCase() === url);
+  const workItemId = pr?.workItemId;
+  // The checkout whose Pull Requests row shows this PR: its own, else the one
+  // its work item reserves.
+  const rowCheckoutId =
+    checkout?.id ??
+    data?.reservations.find((r) => r.workItemId === workItemId && !r.releasedAt)
+      ?.checkoutId;
+  const refreshCheckoutId = checkout?.available ? checkout.id : undefined;
+  const refresh = refreshCheckoutId
+    ? refreshCheckout(refreshCheckoutId)
+    : workItemId
+      ? () =>
+          unwrap(
+            rpc.refreshWorkItemPullRequest({
+              headers: headers(),
+              input: { workItemId },
+            }),
+          )
+      : undefined;
+  return {
+    title: checkout?.prTitle || pr?.title,
+    refresh,
+    checkoutId: refreshCheckoutId,
+    rowCheckoutId,
+  };
+}
+
+// A GitHub pull request link with "#number: title" on hover, followed by a
+// refresh button when the PR belongs to a checkout or work item. With `icon`,
+// the PR glyph leads the label inside the link.
+export function PullRequestLink({
+  href,
+  title,
+  icon = false,
+  refreshable = true,
+  checkoutId,
+  to,
+  children,
+}: {
+  href?: string | null;
+  title?: string | null;
+  icon?: boolean;
+  // False leaves out the refresh button, e.g. in compact popups.
+  refreshable?: boolean;
+  // The checkout to refresh the PR through when the cached workspace doesn't
+  // say how.
+  checkoutId?: string;
+  // Where the PR number goes in the app; by default the PR's row in the Pull
+  // Requests table. False links only to GitHub.
+  to?: string | false;
+  children: React.ReactNode;
+}) {
+  if (!href?.startsWith("https://"))
+    return icon ? (
+      <span className="icon-labeled">
+        <LinkIcon kind="pr" />
+        {children}
+      </span>
+    ) : (
+      <span>{children}</span>
+    );
+  return (
+    <TitledPullRequestLink
+      href={href}
+      title={title}
+      icon={icon}
+      refreshable={refreshable}
+      checkoutId={checkoutId}
+      to={to}
+    >
+      {children}
+    </TitledPullRequestLink>
+  );
+}
+
+function TitledPullRequestLink({
+  href,
+  title,
+  icon,
+  refreshable,
+  checkoutId,
+  to,
+  children,
+}: {
+  href: string;
+  title?: string | null;
+  icon: boolean;
+  refreshable: boolean;
+  checkoutId?: string;
+  to?: string | false;
+  children: React.ReactNode;
+}) {
+  const cached = useCachedPullRequest(href);
+  const prTitle = title || cached.title;
+  const number = href.match(/\/pull\/(\d+)/)?.[1];
+  const link = (
+    <ExternalLink
+      href={href}
+      appHref={
+        to === false
+          ? undefined
+          : to ||
+            (cached.rowCheckoutId
+              ? pullRequestRowPath(cached.rowCheckoutId)
+              : undefined)
+      }
+      jumpLabel="Open in GitHub"
+      tooltip={prTitle && (number ? `#${number}: ${prTitle}` : prTitle)}
+      copyLabel="Copy PR link"
+      copyTooltip="Copy PR link"
+    >
+      {icon && <LinkIcon kind="pr" />}
+      <span className="external-link-label">{children}</span>
+    </ExternalLink>
+  );
+  // A checkout's refresh also drops a session PR that isn't on its branch, so
+  // it runs after a work item refresh too.
+  const viaCheckout = checkoutId ? refreshCheckout(checkoutId) : undefined;
+  const refresh =
+    cached.refresh && viaCheckout && cached.checkoutId !== checkoutId
+      ? async () => {
+          await cached.refresh!();
+          await viaCheckout();
+        }
+      : (cached.refresh ?? viaCheckout);
+  if (!refreshable || !refresh) return link;
+  return (
+    <span className="pull-request-link-actions">
+      {link}
+      <RefreshIconButton label="Refresh PR" refresh={refresh} />
+    </span>
+  );
+}

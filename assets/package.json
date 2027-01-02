@@ -1,0 +1,42 @@
+{
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.4",
+    "@xterm/addon-fit": "0.12.0-beta.336",
+    "@xterm/addon-unicode11": "0.10.0-beta.334",
+    "@xterm/addon-web-links": "0.13.0-beta.334",
+    "@xterm/addon-webgl": "0.20.0-beta.333",
+    "@xterm/xterm": "6.1.0-beta.340",
+    "date-fns": "^4.4.0",
+    "phoenix": "file:../deps/phoenix",
+    "phoenix_html": "file:../deps/phoenix_html",
+    "phoenix_live_view": "file:../deps/phoenix_live_view",
+    "quill": "^2.0.3",
+    "react": "^19.1.1",
+    "react-arborist": "^5.0.0",
+    "react-dom": "^19.1.1",
+    "react-markdown": "^10.1.0",
+    "rehype-slug": "^6.0.0",
+    "remark-gfm": "^4.0.1",
+    "topbar": "^3.0.0"
+  },
+  "devDependencies": {
+    "@types/phoenix": "^1.6.8",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.1.9",
+    "prettier": "^3.10.1",
+    "typescript": "^7.0.2"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test:sort": "node --experimental-strip-types --test test/checkout_sort.test.mjs test/fuzzy_match.test.mjs",
+    "test:tickets": "node --experimental-strip-types --test test/ticket_reference.test.mjs test/document_ticket_links.test.mjs",
+    "test:terminal": "node --experimental-strip-types --test test/terminal_keyboard.test.mjs test/terminal_file_links.test.mjs test/terminal_link_hover.test.mjs test/terminal_mouse.test.mjs test/terminal_history.test.mjs test/terminal_drop.test.mjs test/terminal_font.test.mjs",
+    "format": "prettier --write js css",
+    "format:check": "prettier --check js css",
+    "test:queries": "node test/run_query_tests.mjs",
+    "test:js": "node --experimental-strip-types --test test/brand_mark_animation.test.mjs test/brand_mark_shuffle.test.mjs test/checkout_sort.test.mjs test/document_ticket_links.test.mjs test/fuzzy_match.test.mjs test/harnesses.test.mjs test/json_format.test.mjs test/paging.test.mjs test/plan_sessions.test.mjs test/routes.test.mjs test/session_tab_close.test.mjs test/sidebar_width.test.mjs test/skill_copy.test.mjs test/skill_git.test.mjs test/terminal_drop.test.mjs test/terminal_font.test.mjs test/terminal_history.test.mjs test/terminal_keyboard.test.mjs test/terminal_file_links.test.mjs test/terminal_link_hover.test.mjs test/terminal_mouse.test.mjs test/ticket_reference.test.mjs test/workflow_motion.test.mjs test/workspace_summary.test.mjs && npm run test:queries",
+    "test:sessions": "node --experimental-strip-types --test test/session_tab_close.test.mjs",
+    "test:harnesses": "node --experimental-strip-types --test test/harnesses.test.mjs",
+    "test:routes": "node --experimental-strip-types --test test/routes.test.mjs test/paging.test.mjs"
+  }
+}

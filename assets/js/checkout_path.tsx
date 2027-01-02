@@ -1,0 +1,155 @@
+import { checkoutRowPath, routePath } from "./routes";
+import React, { useState } from "react";
+import { IconButton } from "./icon_button";
+import { LinkIcon } from "./link_icons";
+
+// Unboxed icon button that copies text, confirming with a checkmark.
+export function CopyIconButton({
+  text,
+  label,
+  tooltip,
+}: {
+  text: string;
+  label: string;
+  tooltip: string;
+}) {
+  const [copied, setCopied] = useState("");
+  return (
+    <IconButton
+      icon={copied === "Copied" ? "hero-check" : "hero-document-duplicate"}
+      label={label}
+      tooltip={copied || tooltip}
+      plain
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          setCopied("Copied");
+        } catch {
+          setCopied("Copy failed");
+        }
+        window.setTimeout(() => setCopied(""), 1500);
+      }}
+    />
+  );
+}
+
+export const CHECKOUTS_ROW_HINT =
+  "Go to this checkout's row in the Checkouts table";
+
+export const WORKSPACE_ROW_HINT =
+  "Go to this checkout's row in the Workspace table";
+
+// Asks the dashboard to show a checkout's row in the Checkouts table, from
+// anywhere on the page: menus, hover cards, the agent inbox and other tables.
+export const SHOW_CHECKOUT_ROW = "minions:show-checkout-row";
+
+export function openCheckoutRow(
+  event: React.MouseEvent<HTMLAnchorElement>,
+  checkoutId: string,
+) {
+  // Modified clicks keep the browser's default, such as a new tab.
+  if (
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  )
+    return;
+  event.preventDefault();
+  window.dispatchEvent(
+    new CustomEvent<string>(SHOW_CHECKOUT_ROW, { detail: checkoutId }),
+  );
+}
+
+// A scan root's own record. It is listed in Directories, not Checkouts.
+export const isScanRoot = (checkout?: { kind?: string | null }) =>
+  checkout?.kind === "root";
+
+// A CheckoutPath link to the checkout's Checkouts row, or to Directories for a
+// scan root.
+export const checkoutRowLink = (
+  checkoutId: string,
+  name: string,
+  checkout?: { kind?: string | null },
+) => ({
+  href: isScanRoot(checkout)
+    ? routePath({ view: "directories", tab: "active" })
+    : checkoutRowPath(checkoutId),
+  label: `View ${name} in ${isScanRoot(checkout) ? "Directories" : "Checkouts"}`,
+  hint: isScanRoot(checkout) ? "Go to Directories" : CHECKOUTS_ROW_HINT,
+  onClick: (event: React.MouseEvent<HTMLAnchorElement>) =>
+    openCheckoutRow(event, checkoutId),
+});
+
+// A checkout's title, or its folder's name.
+export const checkoutName = ({
+  path,
+  title,
+}: {
+  path: string;
+  title?: string | null;
+}) => title || path.split("/").filter(Boolean).at(-1) || path;
+
+// Repo icon and short checkout name with the full path on hover and a
+// copy-path button. When the name is a link, the icon is part of it.
+export function CheckoutPath({
+  path,
+  title,
+  nameClassName,
+  maxNameLength,
+  link,
+}: {
+  path: string;
+  title?: string | null;
+  nameClassName?: string;
+  // Longer names are cut with an ellipsis; the tooltip has the full path.
+  maxNameLength?: number;
+  // Makes the name a link, e.g. to the checkout's Workspace row. The hint
+  // follows the path in the tooltip, saying where the link goes.
+  link?: {
+    href: string;
+    label: string;
+    hint: string;
+    onClick: (event: React.MouseEvent<HTMLAnchorElement>) => void;
+  };
+}) {
+  const fullName = checkoutName({ path, title });
+  const name =
+    maxNameLength && fullName.length > maxNameLength
+      ? `${fullName.slice(0, maxNameLength - 1)}…`
+      : fullName;
+  const nameElement = (
+    <strong
+      className={`checkout-path-name ${nameClassName || ""}`}
+      data-tooltip={link ? `${path}\n${link.hint}` : path}
+    >
+      {name}
+    </strong>
+  );
+  return (
+    <span className="checkout-path">
+      {link ? (
+        <a
+          className="ticket-link checkout-path-link"
+          href={link.href}
+          aria-label={link.label}
+          onClick={link.onClick}
+        >
+          <LinkIcon kind="checkout" />
+          {nameElement}
+        </a>
+      ) : (
+        <>
+          <LinkIcon kind="checkout" />
+          {nameElement}
+        </>
+      )}
+      <CopyIconButton
+        text={path}
+        label={`Copy path ${path}`}
+        tooltip="Copy full path of checkout"
+      />
+    </span>
+  );
+}

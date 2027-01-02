@@ -1,0 +1,2315 @@
+import { Pager } from "./pager";
+import {
+  documentPath,
+  followLink,
+  localFileFromUrl,
+  localFilePath,
+  navigate,
+  parseDocumentPath,
+  useLocationPath,
+  type DocumentLocation,
+} from "./routes";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { FullPageToggle, useFullPage } from "./full_page";
+import { IconButton } from "./icon_button";
+import { createPortal } from "react-dom";
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import Quill, { Delta } from "quill";
+import { BlockEmbed } from "quill/blots/block";
+import Link from "quill/formats/link";
+import { addDays, parse } from "date-fns";
+import { formatDate, formatDateTime } from "./dates";
+import { headers, rpc, unwrap } from "./api";
+import { ticketUrlPrefix, ticketSystems } from "./linear_workspace";
+import { legacyLinearTicketIdentifier } from "./ticket_reference";
+import { documentLinkChanges, linkPastedUrls } from "./document_ticket_links";
+import {
+  DOCUMENT_FIELDS,
+  DOCUMENT_TYPES,
+  TYPE_LABELS,
+  TypeChip,
+  documentsKey,
+  type DocumentSummary,
+  type DocumentType,
+} from "./document_type";
+import { DocumentsList, useDocumentsTable } from "./documents_list";
+import { useDocumentEvents } from "./document_events";
+import { labelToolbar } from "./quill_toolbar";
+import { TableLoadState } from "./table_window";
+
+type Kind = "edit" | "created";
+// The open editor's unsaved edits: `flush` saves them and says whether
+// everything is saved; `discard` drops them so nothing more is sent.
+type FlushDraft = { flush: () => Promise<boolean>; discard: () => void };
+// Lets the workspace hand the mounted editor a newer save from elsewhere.
+type EditorHandle = { rebase: (next: Revision) => void };
+type NewDocument = {
+  type: DocumentType;
+  title?: string;
+  content?: Record<string, any>;
+};
+const documentKey = (id: string | null) =>
+  [...documentsKey, "one", id] as const;
+type RevisionSummary = {
+  id: string;
+  title: string;
+  kind: Kind;
+  authorName: string | null;
+  insertedAt: string;
+  updatedAt: string;
+  lockVersion: number;
+  authoredByMe: boolean | null;
+};
+type Revision = RevisionSummary & { content: Record<string, any> };
+type Draft = { title: string; content: Record<string, any> };
+type SaveStatus = "saved" | "pending" | "saving" | "error" | "conflict";
+// The revision auto-save writes to.
+type Target = {
+  id: string;
+  lockVersion: number;
+  insertedAt: string;
+  updatedAt: string;
+  authoredByMe: boolean;
+};
+
+// A horizontal line, typed as --- at the start of a line.
+class Divider extends BlockEmbed {
+  static blotName = "divider";
+  static tagName = "hr";
+}
+Quill.register(Divider);
+// Quill turns any other protocol into about:blank, which would lose file links.
+Link.PROTOCOL_WHITELIST = [...Link.PROTOCOL_WHITELIST, "file"];
+const BLOCK_FORMATS = ["header", "list", "blockquote", "code-block"];
+
+const FORMATS = [
+  "header",
+  "bold",
+  "italic",
+  "underline",
+  "strike",
+  "list",
+  "blockquote",
+  "code",
+  "code-block",
+  "link",
+  "image",
+  "divider",
+];
+const TOOLBAR = [
+  [{ header: [1, 2, 3, false] }],
+  ["bold", "italic", "underline", "strike"],
+  [{ list: "ordered" }, { list: "bullet" }, { list: "check" }],
+  ["blockquote", "code-block", "link", "image"],
+  ["clean"],
+];
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+const IMAGE_PATH = "/documents/images/";
+
+// Keeps a pasted image only if it's already one of ours, as a path, and calls
+// `dropped` for each other one. An image from elsewhere would be a link to
+// another site or a large embedded copy.
+function keepOwnImages(delta: Delta, dropped: () => void) {
+  const kept = new Delta();
+  for (const op of delta.ops) {
+    const src = (op.insert as { image?: unknown } | undefined)?.image;
+    if (src === undefined) {
+      kept.push(op);
+      continue;
+    }
+    const url =
+      typeof src === "string" ? new URL(src, window.location.href) : null;
+    if (
+      url?.origin === window.location.origin &&
+      url.pathname.startsWith(IMAGE_PATH)
+    )
+      kept.insert({ image: url.pathname }, op.attributes);
+    else dropped();
+  }
+  return kept;
+}
+
+const leftOutNotice = (count: number) =>
+  `${count} ${count === 1 ? "image" : "images"} from another site ${
+    count === 1 ? "was" : "were"
+  } left out; add ${count === 1 ? "it" : "them"} with the image button.`;
+
+// Deletes an image for good, from every version of its document.
+async function deleteDocumentImage(url: string) {
+  const response = await fetch(url, { method: "DELETE", headers: headers() });
+  if (!response.ok && response.status !== 404) {
+    const result = (await response.json().catch(() => ({}))) as {
+      error?: string;
+    };
+    throw new Error(result.error || "Could not delete the image");
+  }
+}
+
+// Uploads an image into a document and returns the URL to link to.
+async function uploadDocumentImage(documentId: string, file: File) {
+  const body = new FormData();
+  body.append("image", file);
+  const response = await fetch(`/documents/${documentId}/images`, {
+    method: "POST",
+    headers: headers(),
+    body,
+  });
+  const result = (await response.json().catch(() => ({}))) as {
+    url?: string;
+    error?: string;
+  };
+  if (!response.ok || !result.url)
+    throw new Error(result.error || "Could not upload the image");
+  return result.url;
+}
+const SUMMARY_FIELDS = [
+  "id",
+  "title",
+  "kind",
+  "authorName",
+  "insertedAt",
+  "updatedAt",
+  "lockVersion",
+  "authoredByMe",
+] as const;
+const REVISION_FIELDS = [...SUMMARY_FIELDS, "content"] as const;
+const HISTORY_PAGE_SIZE = 20;
+// "Show at most N edits per hour" choices; each divides the hour evenly.
+const PER_HOUR_CHOICES = [1, 2, 4, 6, 12] as const;
+const PER_HOUR_KEY = "documents.history.perHour";
+type HistoryFilter = { perHour: number | null; from: string; to: string };
+const slotLength = (perHour: number) =>
+  perHour === 1 ? "hour" : `${60 / perHour} minutes`;
+// A day picked in a date input, as the instant this browser's day starts.
+const dayStart = (day: string) =>
+  parse(day, "yyyy-MM-dd", new Date()).toISOString();
+function savedPerHour() {
+  try {
+    const value = Number(localStorage.getItem(PER_HOUR_KEY));
+    return (PER_HOUR_CHOICES as readonly number[]).includes(value)
+      ? value
+      : null;
+  } catch {
+    return null;
+  }
+}
+type HistoryPage = {
+  results: RevisionSummary[];
+  count: number;
+  hasMore: boolean;
+};
+// Room kept under the line being typed, as the editor's scroll-padding in CSS.
+const SCROLL_ROOM = 20;
+// Space between the top bar and a scrolled-down document page, as in CSS.
+const PAGE_GAP = 16;
+const AUTOSAVE_DELAY = 1_000;
+const AUTOSAVE_MAX_WAIT = 3_000;
+// Saves after a version is this old start a new version instead of updating it.
+const VERSION_INTERVAL = 30_000;
+const today = () => formatDate(new Date());
+const timestamp = (iso: string) => formatDateTime(iso);
+const sameDraft = (a: Draft, b: Draft) =>
+  a.title === b.title &&
+  JSON.stringify(a.content) === JSON.stringify(b.content);
+const message = (failure: unknown, fallback: string) =>
+  failure instanceof Error ? failure.message : fallback;
+
+const toTarget = ({
+  id,
+  lockVersion,
+  insertedAt,
+  updatedAt,
+  authoredByMe,
+}: Revision): Target => ({
+  id,
+  lockVersion,
+  insertedAt,
+  updatedAt,
+  authoredByMe: !!authoredByMe,
+});
+
+// `previous` is the current revision this one builds on; the server rejects
+// the create if someone has saved since.
+async function createRevision(
+  documentId: string,
+  draft: Draft,
+  previous: Target,
+  keepalive = false,
+) {
+  return (await unwrap(
+    rpc.createDocumentRevision({
+      headers: headers(),
+      input: {
+        ...draft,
+        documentId,
+        previousId: previous.id,
+        previousLockVersion: previous.lockVersion,
+      },
+      fields: [...REVISION_FIELDS],
+      fetchOptions: { keepalive },
+    }),
+  )) as Revision;
+}
+
+// Ticket links in the editor, with the identifier each points to.
+function ticketAnchors(root: HTMLElement) {
+  const prefix = ticketUrlPrefix();
+  if (!prefix) return [];
+  return [...root.querySelectorAll<HTMLAnchorElement>("a[href]")].flatMap(
+    (anchor) => {
+      const identifier = legacyLinearTicketIdentifier(
+        anchor.getAttribute("href")!,
+        prefix,
+      );
+      return identifier ? [[anchor, identifier] as const] : [];
+    },
+  );
+}
+
+// Labels each ticket link "ID: Title" for the hover tooltip.
+function showTicketTitles(
+  anchors: ReturnType<typeof ticketAnchors>,
+  titles: Record<string, string>,
+) {
+  for (const [anchor, identifier] of anchors) {
+    const title = titles[identifier];
+    const label = title && `${identifier}: ${title}`;
+    if (label && anchor.dataset.tooltip !== label) {
+      anchor.dataset.tooltip = label;
+      anchor.setAttribute("aria-description", title);
+    }
+  }
+}
+
+const PULL_REQUEST_URL =
+  /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)(?:[/?#].*)?$/;
+
+// GitHub PR links in the editor, with the PR's own URL (without a trailing
+// /files, query or fragment) and its "repo#N" name.
+function pullRequestAnchors(root: HTMLElement) {
+  return [
+    ...root.querySelectorAll<HTMLAnchorElement>(
+      'a[href^="https://github.com/"]',
+    ),
+  ].flatMap((anchor) => {
+    const match = anchor.getAttribute("href")!.match(PULL_REQUEST_URL);
+    if (!match) return [];
+    const [, owner, repo, number] = match;
+    return [
+      [
+        anchor,
+        `https://github.com/${owner}/${repo}/pull/${number}`,
+        `${repo}#${number}`,
+      ] as const,
+    ];
+  });
+}
+
+// Labels each PR link "repo#N: Title" for the hover tooltip.
+function showPullRequestTitles(
+  root: HTMLElement,
+  titles: Record<string, string>,
+) {
+  for (const [anchor, url, name] of pullRequestAnchors(root)) {
+    const title = titles[url];
+    const label = title && `${name}: ${title}`;
+    if (label && anchor.dataset.tooltip !== label) {
+      anchor.dataset.tooltip = label;
+      anchor.setAttribute("aria-description", title);
+    }
+  }
+}
+
+type LinkTooltip = { text: string; left: number; top: number };
+// Where a copied file link was clicked, and whether the copy worked.
+type CopiedFileLink = LinkTooltip & { key: number; failed: boolean };
+
+const FILE_LINK_TOOLTIP = "Click to copy, then paste it into your browser";
+const VIEWER_LINK_TOOLTIP = "Open in the file viewer";
+
+const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
+
+// The document the address bar names: null for the list, undefined while it
+// names another page, such as a session open over this one.
+function linkedDocumentId(path = window.location.pathname) {
+  const location = parseDocumentPath(path);
+  return location ? (location.documentId ?? null) : undefined;
+}
+
+// The list of documents, or the one the path names.
+export function DocumentsView() {
+  const cache = useQueryClient();
+  const here = useLocationPath();
+  // The open document, or null for the list. It follows the path once the
+  // editor's unsaved edits are dealt with.
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => linkedDocumentId(here.path) ?? null,
+  );
+  const [changing, setChanging] = useState(false);
+  const [error, setError] = useState("");
+  const flushEditor = useRef<FlushDraft | null>(null);
+
+  const list = useDocumentsTable();
+  const selected = useQuery({
+    queryKey: documentKey(selectedId),
+    enabled: !!selectedId,
+    queryFn: async () =>
+      // The server refuses an id that isn't a UUID instead of finding nothing.
+      UUID.test(selectedId!)
+        ? ((await unwrap(
+            rpc.getDocument({
+              headers: headers(),
+              getBy: { id: selectedId! },
+              fields: [...DOCUMENT_FIELDS],
+            }),
+          )) as DocumentSummary | null)
+        : null,
+  });
+  const active = selectedId ? selected.data : null;
+
+  // A row, a link, Back or Forward changes the path; follow it, asking first
+  // about edits that can't be saved.
+  useEffect(() => {
+    const linkedId = linkedDocumentId(here.path);
+    if (linkedId !== undefined && linkedId !== selectedId)
+      void openDocument("linked");
+  }, [here]);
+
+  // The list comes back where it was scrolled to. The app restores that too, but
+  // while the editor, which may be shorter, is still showing.
+  const listScroll = useRef(0);
+  useEffect(() => {
+    if (selectedId) return;
+    const remember = () => {
+      // Opening a document scrolls up before the list is gone.
+      if (linkedDocumentId() === null) listScroll.current = window.scrollY;
+    };
+    window.addEventListener("scroll", remember, { passive: true });
+    return () => window.removeEventListener("scroll", remember);
+  }, [selectedId]);
+  const scrolledId = useRef(selectedId);
+  useLayoutEffect(() => {
+    if (scrolledId.current === selectedId) return;
+    scrolledId.current = selectedId;
+    if (!selectedId)
+      window.scrollTo({ top: listScroll.current, behavior: "instant" });
+  }, [selectedId]);
+
+  // The document this tab is deleting, whose news is expected.
+  const deletingId = useRef<string | null>(null);
+  const refresh = () =>
+    void cache.invalidateQueries({ queryKey: documentsKey });
+  // Drops a deleted document, going back to the list if it was open.
+  const removeDocument = (id: string) => {
+    cache.removeQueries({ queryKey: documentKey(id) });
+    if (linkedDocumentId() === id)
+      navigate(documentPath({}), { replace: true });
+    setSelectedId((selected) => (selected === id ? null : selected));
+    refresh();
+  };
+  useDocumentEvents({
+    saved: refresh,
+    created: refresh,
+    changed: refresh,
+    joined: refresh,
+    deleted: ({ documentId: id }) => {
+      if (id === active?.id && deletingId.current !== id) {
+        flushEditor.current?.discard();
+        setError(
+          `The ${TYPE_LABELS[active.type].toLowerCase()} you had open was deleted.`,
+        );
+      }
+      removeDocument(id);
+    },
+  });
+
+  // Where to go once the user decides about edits that couldn't be saved.
+  const [unsavedChoice, setUnsavedChoice] = useState<
+    "linked" | NewDocument | null
+  >(null);
+
+  // Opens what the path names, or a new document.
+  async function openDocument(choice: "linked" | NewDocument, discard = false) {
+    setChanging(true);
+    setError("");
+    try {
+      if (discard) flushEditor.current?.discard();
+      else if (flushEditor.current && !(await flushEditor.current.flush())) {
+        // Back on the same document already, so there's nothing to ask.
+        if (choice !== "linked" || linkedDocumentId() !== selectedId)
+          setUnsavedChoice(choice);
+        return;
+      }
+
+      if (choice === "linked") {
+        // The path may have changed again while the edits were saving.
+        const linkedId = linkedDocumentId();
+        if (linkedId !== undefined) setSelectedId(linkedId);
+        return;
+      }
+
+      const created = (await unwrap(
+        rpc.startDocument({
+          headers: headers(),
+          input: {
+            title: choice.title ?? `Untitled ${choice.type}`,
+            type: choice.type,
+            ...(choice.content && { content: choice.content }),
+          },
+          fields: [...DOCUMENT_FIELDS],
+        }),
+      )) as DocumentSummary;
+      cache.setQueryData(documentKey(created.id), created);
+      refresh();
+      // Leaves the page alone if the user has since gone elsewhere.
+      if (linkedDocumentId() === selectedId) {
+        setSelectedId(created.id);
+        navigate(documentPath({ documentId: created.id }));
+      }
+    } catch (failure) {
+      setError(message(failure, "Could not create the document"));
+    } finally {
+      setChanging(false);
+    }
+  }
+
+  async function changeType(id: string, type: DocumentType) {
+    setError("");
+    try {
+      const changed = (await unwrap(
+        rpc.changeDocumentType({
+          headers: headers(),
+          identity: id,
+          input: { type },
+          fields: [...DOCUMENT_FIELDS],
+        }),
+      )) as DocumentSummary;
+      await cache.cancelQueries({ queryKey: documentKey(id) });
+      cache.setQueryData(documentKey(id), changed);
+      refresh();
+    } catch (failure) {
+      setError(message(failure, "Could not change the document type"));
+    }
+  }
+
+  async function deleteDocument(id: string) {
+    setError("");
+    deletingId.current = id;
+    try {
+      await unwrap(rpc.deleteDocument({ headers: headers(), identity: id }));
+    } catch (failure) {
+      deletingId.current = null;
+      throw new Error(message(failure, "Could not delete the document"));
+    }
+    flushEditor.current = null;
+    cache.removeQueries({ queryKey: ["document-revisions", id] });
+    cache.removeQueries({ queryKey: ["document-revision", id] });
+    removeDocument(id);
+  }
+
+  return (
+    <div className="documents">
+      {selectedId && (
+        <a
+          id="all-documents"
+          className="plans-back"
+          href={documentPath({})}
+          onClick={(event) => followLink(event)}
+        >
+          ← All documents
+        </a>
+      )}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      {!selectedId ? (
+        <DocumentsList
+          list={list}
+          creating={changing}
+          onCreate={(type) => void openDocument({ type })}
+          onOpen={(documentId) => navigate(documentPath({ documentId }))}
+        />
+      ) : active ? (
+        <div inert={changing}>
+          <DocumentWorkspace
+            key={active.id}
+            documentId={active.id}
+            type={active.type}
+            flushEditor={flushEditor}
+            onCopy={(copy) => openDocument({ type: active.type, ...copy })}
+            onChangeType={(next) => changeType(active.id, next)}
+            onDelete={() => deleteDocument(active.id)}
+          />
+        </div>
+      ) : selected.data === null ? (
+        <p id="document-missing" role="status">
+          This document doesn’t exist. It may have been deleted.
+        </p>
+      ) : (
+        <TableLoadState table={selected} label="document" />
+      )}
+      {unsavedChoice && active && (
+        <UnsavedEditsDialog
+          title={active.title}
+          type={active.type}
+          onDiscard={() => {
+            const choice = unsavedChoice;
+            setUnsavedChoice(null);
+            void openDocument(choice, true);
+          }}
+          onClose={() => {
+            setUnsavedChoice(null);
+            // Staying keeps this document, so the path names it again.
+            if (linkedDocumentId() !== active.id)
+              navigate(documentPath({ documentId: active.id }), {
+                replace: true,
+              });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function DocumentWorkspace({
+  documentId,
+  type,
+  flushEditor,
+  onCopy,
+  onChangeType,
+  onDelete,
+}: {
+  documentId: string;
+  type: DocumentType;
+  flushEditor: React.RefObject<FlushDraft | null>;
+  onCopy: (copy: Draft) => Promise<void>;
+  onChangeType: (type: DocumentType) => Promise<void>;
+  onDelete: () => Promise<void>;
+}) {
+  const cache = useQueryClient();
+  // The version shown and full page come from the document's path.
+  const here = useLocationPath();
+  const linked = parseDocumentPath(here.path);
+  const own = linked?.documentId === documentId;
+  const selectedId = own ? (linked.versionId ?? null) : null;
+  const fullPage = own && !!linked.full;
+  const go = (change: DocumentLocation, replace = false) =>
+    navigate(
+      documentPath({
+        documentId,
+        full: fullPage,
+        versionId: selectedId ?? undefined,
+        ...change,
+      }),
+      { replace },
+    );
+  const setSelectedId = (versionId: string | null, replace = false) =>
+    go({ versionId: versionId ?? undefined }, replace);
+  const setFullPage = (full: boolean) => go({ full });
+  // Remounting the editor loads the current revision again.
+  const [editSession, setEditSession] = useState(0);
+  const [restoring, setRestoring] = useState(false);
+  const [reloading, setReloading] = useState(false);
+  const [reloadError, setReloadError] = useState("");
+  const [error, setError] = useState("");
+  // The editor and history fill the window, above the rest of the app.
+  useFullPage(fullPage, () => setFullPage(false));
+
+  const [offset, setOffset] = useState(0);
+  const [filter, setFilter] = useState<HistoryFilter>(() => ({
+    perHour: savedPerHour(),
+    from: "",
+    to: "",
+  }));
+  const filtered = !!(filter.perHour || filter.from || filter.to);
+  const changeFilter = (change: Partial<HistoryFilter>) => {
+    const next = { ...filter, ...change };
+    // A range picked backwards still means the days between them.
+    if (next.from && next.to && next.from > next.to)
+      [next.from, next.to] = [next.to, next.from];
+    setFilter(next);
+    setOffset(0);
+    if ("perHour" in change)
+      try {
+        if (next.perHour) localStorage.setItem(PER_HOUR_KEY, `${next.perHour}`);
+        else localStorage.removeItem(PER_HOUR_KEY);
+      } catch {
+        // The choice just isn't remembered.
+      }
+  };
+  const pageKey = ["document-revisions", documentId, "page"] as const;
+  const latestKey = ["document-revisions", documentId, "latest"] as const;
+  const revisionKey = (id: string | null | undefined) => [
+    "document-revision",
+    documentId,
+    id,
+  ];
+  const listHistory = (
+    limit: number,
+    offset: number,
+    { perHour, from, to }: HistoryFilter = { perHour: null, from: "", to: "" },
+  ) =>
+    unwrap(
+      rpc.listDocumentRevisions({
+        headers: headers(),
+        fields: [...SUMMARY_FIELDS],
+        input: {
+          documentId,
+          perHour,
+          utcOffsetMinutes: new Date().getTimezoneOffset(),
+          from: from ? dayStart(from) : null,
+          // Through the end of the picked day.
+          to: to ? addDays(new Date(dayStart(to)), 1).toISOString() : null,
+        },
+        page: { limit, offset, count: true },
+      }),
+    ) as Promise<HistoryPage>;
+  const history = useQuery({
+    queryKey: [...pageKey, offset, filter],
+    queryFn: () => listHistory(HISTORY_PAGE_SIZE, offset, filter),
+    placeholderData: keepPreviousData,
+  });
+  // Every version, however the list is filtered.
+  const total = useQuery({
+    queryKey: [...pageKey, "total"],
+    queryFn: async () => (await listHistory(1, 0)).count,
+  });
+  // The current revision, whichever history page is showing.
+  const latestSummary = useQuery({
+    queryKey: latestKey,
+    queryFn: async () => (await listHistory(1, 0)).results[0] ?? null,
+  });
+  const latestId = latestSummary.data?.id ?? null;
+  const pastId = selectedId && selectedId !== latestId ? selectedId : null;
+  const fetchRevision = (id: string | null) => ({
+    queryKey: revisionKey(id),
+    enabled: !!id,
+    staleTime: Infinity,
+    queryFn: () =>
+      unwrap(
+        rpc.getDocumentRevision({
+          headers: headers(),
+          getBy: { id: id! },
+          fields: [...REVISION_FIELDS],
+        }),
+      ) as Promise<Revision | null>,
+  });
+  // Keeps the editor mounted when someone else's save becomes the latest.
+  const latest = useQuery({
+    ...fetchRevision(latestId),
+    placeholderData: keepPreviousData,
+  });
+  const past = useQuery(fetchRevision(pastId));
+  const editor = useRef<EditorHandle | null>(null);
+
+  // Fetches the current revision and history again, after news of a save.
+  const refreshLatest = async () => {
+    try {
+      const { data: summary } = await latestSummary.refetch({
+        throwOnError: true,
+      });
+      if (summary)
+        await cache.fetchQuery({ ...fetchRevision(summary.id), staleTime: 0 });
+    } catch {
+      // The next save or rejoin tries again; the editor keeps working.
+    }
+    void cache.invalidateQueries({ queryKey: pageKey });
+  };
+  useDocumentEvents({
+    saved: (event) => {
+      if (event.documentId !== documentId) return;
+      const latest = cache.getQueryData<RevisionSummary | null>(latestKey);
+      // This tab's own saves are already in place.
+      if (
+        latest?.id === event.revisionId &&
+        latest.lockVersion >= event.lockVersion
+      )
+        return;
+      void refreshLatest();
+    },
+    joined: () => void refreshLatest(),
+  });
+  // A newer save from another tab or person goes into the open editor.
+  useEffect(() => {
+    if (latest.data) editor.current?.rebase(latest.data);
+  }, [latest.data]);
+
+  const remember = (saved: Revision, created: boolean) => {
+    cache.setQueryData(revisionKey(saved.id), saved);
+    cache.setQueryData(latestKey, saved);
+    cache.setQueryData<DocumentSummary>(
+      documentKey(documentId),
+      (document) =>
+        document && {
+          ...document,
+          title: saved.title,
+          modifiedAt: saved.updatedAt,
+        },
+    );
+    if (created) {
+      // A new version shifts every page, so fetch them again.
+      void cache.invalidateQueries({ queryKey: pageKey });
+    } else {
+      // The version count shares the pages' key prefix; it holds a number.
+      cache.setQueriesData<HistoryPage | number>(
+        { queryKey: pageKey },
+        (page) =>
+          typeof page === "object"
+            ? {
+                ...page,
+                results: page.results.map((row) =>
+                  row.id === saved.id ? saved : row,
+                ),
+              }
+            : page,
+      );
+    }
+  };
+
+  const reload = async () => {
+    setReloadError("");
+    setReloading(true);
+    try {
+      const { data: summary } = await latestSummary.refetch({
+        throwOnError: true,
+      });
+      if (summary) {
+        await cache.fetchQuery({ ...fetchRevision(summary.id), staleTime: 0 });
+      }
+      await cache.invalidateQueries(
+        { queryKey: pageKey },
+        { throwOnError: true },
+      );
+      setSelectedId(null, true);
+      setEditSession((session) => session + 1);
+    } catch (failure) {
+      setReloadError(message(failure, `Could not reload the ${type}`));
+    } finally {
+      setReloading(false);
+    }
+  };
+
+  const restore = async (revision: Revision) => {
+    setRestoring(true);
+    setError("");
+    try {
+      if (flushEditor.current && !(await flushEditor.current.flush())) {
+        setError("Save or reload your edits before restoring a version.");
+        return;
+      }
+      const latest = cache.getQueryData<RevisionSummary | null>(latestKey);
+      const current = cache.getQueryData<Revision>(revisionKey(latest?.id));
+      if (!current) throw new Error("Could not load the current version.");
+      const draft = { title: revision.title, content: revision.content };
+      if (!sameDraft(draft, current))
+        remember(
+          await createRevision(documentId, draft, toTarget(current)),
+          true,
+        );
+      setSelectedId(null, true);
+      setEditSession((session) => session + 1);
+    } catch (failure) {
+      setError(message(failure, "Could not restore this version"));
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  if (
+    reloading ||
+    history.isPending ||
+    latestSummary.isPending ||
+    (latestId && latest.isPending)
+  )
+    return <p role="status">Loading {type}…</p>;
+  if (reloadError || history.isError || latestSummary.isError || latest.isError)
+    return (
+      <div role="alert">
+        {reloadError || `Could not load the ${type}.`}{" "}
+        <button type="button" onClick={() => void reload()}>
+          Retry
+        </button>
+      </div>
+    );
+
+  if (!latest.data)
+    return <p role="alert">This {type} has no saved version.</p>;
+
+  const shown = pastId ? past.data : null;
+
+  return (
+    <div
+      id="document-page"
+      className={`document-page${fullPage ? " document-page-full" : ""}`}
+    >
+      <section className="panel document-main" aria-label={TYPE_LABELS[type]}>
+        <FullPageToggle
+          id="document-full-page"
+          on={fullPage}
+          tooltip={`Show the ${type} and its history in the whole window`}
+          onChange={setFullPage}
+        />
+        {pastId && (
+          <>
+            {past.isError ? (
+              <div role="alert">
+                Could not load this version.{" "}
+                <button onClick={() => void past.refetch()}>Retry</button>
+              </div>
+            ) : !shown ? (
+              <p role="status">Loading version…</p>
+            ) : (
+              <>
+                <header className="document-header">
+                  <div className="document-title-row">
+                    <h2 id="document-heading">{shown.title}</h2>
+                    <TypeChip type={type} />
+                  </div>
+                  <button
+                    id="document-restore"
+                    type="button"
+                    disabled={restoring}
+                    aria-busy={restoring}
+                    title={`Make a copy of this version the current ${type}`}
+                    onClick={() => void restore(shown)}
+                  >
+                    {restoring ? "Restoring…" : "Restore this version"}
+                  </button>
+                </header>
+                <p className="document-past-notice" role="note">
+                  You're viewing an earlier version.{" "}
+                  <button
+                    type="button"
+                    className="quiet small"
+                    onClick={() => setSelectedId(null)}
+                  >
+                    Back to current
+                  </button>
+                </p>
+                <RichText
+                  key={shown.id}
+                  id="document-content"
+                  initial={shown.content}
+                  readOnly
+                  label={shown.title}
+                />
+                {error && <p role="alert">{error}</p>}
+              </>
+            )}
+          </>
+        )}
+        {/* Stays mounted under an earlier version so pending edits keep saving. */}
+        <div hidden={!!pastId}>
+          <DocumentEditor
+            key={editSession}
+            documentId={documentId}
+            type={type}
+            source={latest.data}
+            onSaved={remember}
+            onReload={reload}
+            onCopy={onCopy}
+            onChangeType={onChangeType}
+            onDelete={onDelete}
+            hasHistory={(total.data ?? history.data.count) > 1}
+            registerFlush={(flush) => (flushEditor.current = flush)}
+            registerEditor={(handle) => (editor.current = handle)}
+            onStale={() => void refreshLatest()}
+          />
+        </div>
+      </section>
+      <aside className="panel document-history" aria-label="History">
+        <div id="document-history-filters" className="document-history-filters">
+          <label className="document-history-thin">
+            Show
+            <select
+              id="document-history-per-hour"
+              value={filter.perHour ?? ""}
+              onChange={(event) =>
+                changeFilter({
+                  perHour: event.target.value
+                    ? Number(event.target.value)
+                    : null,
+                })
+              }
+            >
+              <option value="">Every version</option>
+              {PER_HOUR_CHOICES.map((count) => (
+                <option key={count} value={count}>
+                  At most {count} per hour
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            From
+            <input
+              id="document-history-from"
+              type="date"
+              value={filter.from}
+              max={filter.to || undefined}
+              onChange={(event) => changeFilter({ from: event.target.value })}
+            />
+          </label>
+          <label>
+            To
+            <input
+              id="document-history-to"
+              type="date"
+              value={filter.to}
+              min={filter.from || undefined}
+              onChange={(event) => changeFilter({ to: event.target.value })}
+            />
+          </label>
+          {filtered && (
+            <p
+              id="document-history-filter-summary"
+              className="document-history-filter-summary"
+              aria-live="polite"
+            >
+              {filter.perHour && (
+                <>
+                  The last version of each {slotLength(filter.perHour)}, plus
+                  the first.{" "}
+                </>
+              )}
+              {total.data !== undefined && (
+                <>
+                  {history.data.count} of {total.data}{" "}
+                  {total.data === 1 ? "version" : "versions"}.{" "}
+                </>
+              )}
+              <button
+                id="document-history-clear-filters"
+                type="button"
+                className="quiet small"
+                onClick={() =>
+                  changeFilter({ perHour: null, from: "", to: "" })
+                }
+              >
+                Show all
+              </button>
+            </p>
+          )}
+        </div>
+        {history.data.count === 0 ? (
+          <p className="muted">
+            {filtered
+              ? "No versions match these filters."
+              : "Saved versions appear here."}
+          </p>
+        ) : (
+          <ol id="document-history-list">
+            {history.data.results.map((row) => (
+              <li
+                key={row.id}
+                className={row.kind === "created" ? "document-history-new" : ""}
+              >
+                <button
+                  id={`document-revision-${row.id}`}
+                  type="button"
+                  aria-current={
+                    row.id === (pastId ?? latestId) ? "true" : undefined
+                  }
+                  onClick={() =>
+                    setSelectedId(row.id === latestId ? null : row.id)
+                  }
+                >
+                  <span className="document-history-title">{row.title}</span>
+                  <span className="document-history-meta">
+                    {row.kind === "created" && <CreatedBadge />}
+                    {timestamp(row.updatedAt)}
+                  </span>
+                  <span className="document-history-author">
+                    {row.authorName ?? "Unknown"}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        )}
+        {history.data.count > HISTORY_PAGE_SIZE && (
+          <Pager
+            id="document-history"
+            label="History pagination"
+            className="document-history-pages"
+            page={offset / HISTORY_PAGE_SIZE}
+            pageSize={HISTORY_PAGE_SIZE}
+            shown={history.data.results.length}
+            total={history.data.count}
+            hasMore={history.data.hasMore}
+            busy={history.isFetching}
+            status={history.isFetching ? "Loading…" : undefined}
+            small
+            onPage={(next) => setOffset(next * HISTORY_PAGE_SIZE)}
+          />
+        )}
+      </aside>
+    </div>
+  );
+}
+
+// The open document's type, as a chip that changes it.
+function TypeSelect({
+  type,
+  onChange,
+}: {
+  type: DocumentType;
+  onChange: (type: DocumentType) => Promise<void>;
+}) {
+  const [changing, setChanging] = useState(false);
+  return (
+    <select
+      id="document-type"
+      className={`document-type document-type-${type} document-type-select`}
+      aria-label="Document type"
+      value={type}
+      disabled={changing}
+      aria-busy={changing}
+      onChange={(event) => {
+        setChanging(true);
+        void onChange(event.target.value as DocumentType).finally(() =>
+          setChanging(false),
+        );
+      }}
+    >
+      {DOCUMENT_TYPES.map((option) => (
+        <option key={option} value={option}>
+          {TYPE_LABELS[option]}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function CreatedBadge() {
+  return <span className="document-created">Created</span>;
+}
+
+function DocumentEditor({
+  documentId,
+  type,
+  source,
+  onSaved,
+  onReload,
+  onCopy,
+  onChangeType,
+  onDelete,
+  hasHistory,
+  registerFlush,
+  registerEditor,
+  onStale,
+}: {
+  documentId: string;
+  type: DocumentType;
+  source: Revision;
+  onSaved: (revision: Revision, created: boolean) => void;
+  onReload: () => void;
+  onCopy: (copy: Draft) => Promise<void>;
+  onChangeType: (type: DocumentType) => Promise<void>;
+  onDelete: () => Promise<void>;
+  // Whether earlier versions exist, which keep the old title after a rename.
+  hasHistory: boolean;
+  registerFlush: (flush: FlushDraft | null) => void;
+  registerEditor: (editor: EditorHandle | null) => void;
+  // A save was refused because someone saved first; fetch theirs to rebase on.
+  onStale: () => void;
+}) {
+  // Saves move the parent to the new revision; this editor keeps its origin.
+  const [initial] = useState(() => ({
+    title: source.title,
+    content: source.content,
+  }));
+  const [draft, setDraft] = useState<Draft>(initial);
+  const [status, setStatus] = useState<SaveStatus>("saved");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  // Edits clear `notice`; this one stays up a while on its own.
+  const [imageNotice, setImageNotice] = useState("");
+  useEffect(() => {
+    if (!imageNotice) return;
+    const timer = window.setTimeout(() => setImageNotice(""), 15_000);
+    return () => window.clearTimeout(timer);
+  }, [imageNotice]);
+  // The title typed before the rename was confirmed; once confirmed, stays so.
+  const [pendingTitle, setPendingTitle] = useState<string | null>(null);
+  const [renameConfirmed, setRenameConfirmed] = useState(false);
+  const titleInput = useRef<HTMLInputElement>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  // Once deleted, unsaved edits have nowhere to go.
+  const deleted = useRef(false);
+
+  // Timers and the save queue read these refs, never stale render state.
+  const draftRef = useRef(draft);
+  const savedRef = useRef(initial);
+  // Auto-save updates this revision or uses it as the base for a new version.
+  const target = useRef(toTarget(source));
+  // Browser clock minus server clock, so version age uses server time.
+  const serverOffset = useRef(0);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const debounceTimer = useRef<number | undefined>(undefined);
+  const maxWaitTimer = useRef<number | undefined>(undefined);
+  const conflicted = useRef(false);
+  const failed = useRef(false);
+  // The user chose to leave without these edits; nothing more is sent.
+  const discarded = useRef(false);
+  // After Save, the next save starts a new version; the button stays
+  // off until there's something new to keep.
+  const versionClosed = useRef(false);
+  const [checkpointed, setCheckpointed] = useState(false);
+  const onSavedRef = useRef(onSaved);
+  onSavedRef.current = onSaved;
+  const onStaleRef = useRef(onStale);
+  onStaleRef.current = onStale;
+  const quill = useRef<Quill | null>(null);
+
+  const clearTimers = () => {
+    window.clearTimeout(debounceTimer.current);
+    window.clearTimeout(maxWaitTimer.current);
+    debounceTimer.current = maxWaitTimer.current = undefined;
+  };
+
+  // `newVersion` skips updating the current version in place.
+  const persist = (keepalive = false, newVersion = versionClosed.current) => {
+    clearTimers();
+    queue.current = queue.current.then(async () => {
+      const sending = draftRef.current;
+      if (
+        deleted.current ||
+        discarded.current ||
+        conflicted.current ||
+        sameDraft(sending, savedRef.current)
+      )
+        return;
+      failed.current = false;
+      if (!sending.title.trim()) {
+        failed.current = true;
+        setStatus("error");
+        setError("Enter a title to save.");
+        return;
+      }
+      setStatus("saving");
+      setError("");
+      try {
+        const current = target.current;
+        const serverNow = Date.now() - serverOffset.current;
+        // Someone else's version, or one over 30 seconds old, starts a new one.
+        const inPlace =
+          !newVersion &&
+          current.authoredByMe &&
+          serverNow - Date.parse(current.insertedAt) <= VERSION_INTERVAL;
+        const saved = inPlace
+          ? ((await unwrap(
+              rpc.autosaveDocumentRevision({
+                headers: headers(),
+                identity: current.id,
+                input: { ...sending, lockVersion: current.lockVersion },
+                fields: [...REVISION_FIELDS],
+                fetchOptions: { keepalive },
+              }),
+            )) as Revision)
+          : await createRevision(documentId, sending, current, keepalive);
+        serverOffset.current = Date.now() - Date.parse(saved.updatedAt);
+        target.current = toTarget(saved);
+        if (!inPlace) versionClosed.current = false;
+        savedRef.current = sending;
+        onSavedRef.current(saved, !inPlace);
+        if (sameDraft(draftRef.current, sending)) setStatus("saved");
+        else {
+          // Edited while sending, perhaps back to the text saved before.
+          setStatus("pending");
+          debounceTimer.current ??= window.setTimeout(persist, AUTOSAVE_DELAY);
+        }
+      } catch (failure) {
+        failed.current = true;
+        const text = message(failure, `Could not save the ${type}`);
+        conflicted.current =
+          /changed by someone else|another person's version/.test(text);
+        setStatus(conflicted.current ? "conflict" : "error");
+        setError(text);
+        if (conflicted.current) onStaleRef.current();
+      }
+    });
+    return queue.current;
+  };
+
+  // Moves the editor onto `next`, a save made elsewhere, keeping any edits
+  // made here: both sides' changes since the last shared save are merged
+  // as Quill deltas, with this tab's own winning where they overlap.
+  const rebase = (next: Revision) => {
+    queue.current = queue.current.then(() => {
+      const editor = quill.current;
+      const current = target.current;
+      if (deleted.current || !editor) return;
+      if (
+        current.id === next.id
+          ? current.lockVersion >= next.lockVersion
+          : Date.parse(current.updatedAt) >= Date.parse(next.updatedAt)
+      )
+        return;
+      const base = new Delta(savedRef.current.content.ops ?? []);
+      const theirs = base.diff(new Delta(next.content.ops ?? []));
+      const ours = base.diff(editor.getContents());
+      // Quill keeps the selection in place across the change.
+      editor.updateContents(ours.transform(theirs, true), "silent");
+      const content = JSON.parse(JSON.stringify(editor.getContents()));
+      const mine = draftRef.current.title !== savedRef.current.title;
+      target.current = toTarget(next);
+      savedRef.current = {
+        title: next.title,
+        // Quill's own form when nothing here differs, so it isn't saved again.
+        content: ours.ops.length ? next.content : content,
+      };
+      conflicted.current = false;
+      failed.current = false;
+      setError("");
+      update({ title: mine ? draftRef.current.title : next.title, content });
+      if (sameDraft(draftRef.current, savedRef.current)) setStatus("saved");
+    });
+  };
+
+  const update = (next: Draft) => {
+    draftRef.current = next;
+    setDraft(next);
+    setNotice("");
+    // Edits undone back to the saved text leave nothing to send. A save
+    // already sending reschedules itself when it lands.
+    if (sameDraft(next, savedRef.current)) {
+      clearTimers();
+      setStatus((status) => (status === "pending" ? "saved" : status));
+      return;
+    }
+    setCheckpointed(false);
+    setStatus("pending");
+    window.clearTimeout(debounceTimer.current);
+    debounceTimer.current = window.setTimeout(persist, AUTOSAVE_DELAY);
+    // Keep typing from postponing the save forever.
+    maxWaitTimer.current ??= window.setTimeout(persist, AUTOSAVE_MAX_WAIT);
+  };
+
+  // Send unsaved edits when leaving the page or this view.
+  useEffect(() => {
+    registerFlush({
+      flush: async () => {
+        await persist();
+        return sameDraft(draftRef.current, savedRef.current);
+      },
+      discard: () => {
+        discarded.current = true;
+        clearTimers();
+      },
+    });
+    registerEditor({ rebase });
+    const leave = () => void persist(true);
+    // Closing or reloading with edits not yet saved asks first; the save
+    // starts now, so staying usually finds it done.
+    const warn = (event: BeforeUnloadEvent) => {
+      if (
+        deleted.current ||
+        discarded.current ||
+        sameDraft(draftRef.current, savedRef.current)
+      )
+        return;
+      void persist(true);
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("pagehide", leave);
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      window.removeEventListener("beforeunload", warn);
+      registerFlush(null);
+      registerEditor(null);
+      leave();
+    };
+  }, []);
+
+  const save = async () => {
+    setNotice("");
+    setBusy(true);
+    await persist(false, false);
+    if (!failed.current) {
+      versionClosed.current = true;
+      setCheckpointed(true);
+      setNotice("Version saved; your next edits start a new one");
+    }
+    setBusy(false);
+  };
+
+  const copy = (title: string) =>
+    onCopy({ title, content: draftRef.current.content });
+
+  const changeTitle = (title: string) => {
+    if (!renameConfirmed && hasHistory && title !== savedRef.current.title) {
+      setPendingTitle(title);
+      return;
+    }
+    update({ ...draftRef.current, title });
+  };
+
+  const confirmRename = () => {
+    setRenameConfirmed(true);
+    if (pendingTitle !== null)
+      update({ ...draftRef.current, title: pendingTitle });
+    setPendingTitle(null);
+    titleInput.current?.focus();
+  };
+
+  const copyTitle = `Copy of ${draftRef.current.title}`;
+  const saveTip = busy
+    ? "Saving this version…"
+    : status === "conflict"
+      ? `Reload the ${type} before saving a version`
+      : checkpointed
+        ? "Saved as a version; your next edits start a new one"
+        : `Keep this ${type} as it is now in History; your next edits start a new version`;
+
+  const confirmDelete = async () => {
+    setDeleting(true);
+    setError("");
+    clearTimers();
+    deleted.current = true;
+    try {
+      await onDelete();
+    } catch (failure) {
+      deleted.current = false;
+      setError(message(failure, `Could not delete the ${type}`));
+      setDeleting(false);
+      setConfirmingDelete(false);
+    }
+  };
+
+  return (
+    <form
+      id="document-form"
+      className="document-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!busy) void save();
+      }}
+    >
+      <div className="document-title-row">
+        <input
+          ref={titleInput}
+          id="document-title"
+          className="document-title"
+          type="text"
+          aria-label={`${TYPE_LABELS[type]} title`}
+          value={draft.title}
+          maxLength={200}
+          disabled={status === "conflict"}
+          readOnly={pendingTitle !== null}
+          placeholder={today()}
+          onChange={(event) => changeTitle(event.target.value)}
+        />
+        <TypeSelect type={type} onChange={onChangeType} />
+      </div>
+      {pendingTitle !== null && (
+        <div
+          id="document-rename-warning"
+          className="document-rename-warning"
+          role="alertdialog"
+          aria-labelledby="document-rename-warning-text"
+        >
+          <p id="document-rename-warning-text">
+            Rename this {type}? Its history keeps the current name: earlier
+            versions still show “{savedRef.current.title}”, and restoring one
+            brings that name back. To keep this {type} as it is, make a copy and
+            rename the copy instead.
+          </p>
+          <div className="actions">
+            <button
+              id="document-rename-copy"
+              type="button"
+              onClick={() => {
+                setPendingTitle(null);
+                void copy(copyTitle);
+              }}
+            >
+              Make a copy instead
+            </button>
+            <button
+              id="document-rename-confirm"
+              type="button"
+              className="secondary"
+              onClick={confirmRename}
+            >
+              Rename
+            </button>
+            <button
+              id="document-rename-cancel"
+              type="button"
+              className="quiet"
+              onClick={() => {
+                setPendingTitle(null);
+                titleInput.current?.focus();
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      <RichText
+        id="document-editor"
+        initial={initial.content}
+        uploadImage={(file) => uploadDocumentImage(documentId, file)}
+        deleteImage={deleteDocumentImage}
+        onImageError={setError}
+        onImageNotice={setImageNotice}
+        readOnly={status === "conflict"}
+        label={TYPE_LABELS[type]}
+        placeholder={`Write the ${type}…`}
+        onChange={(content) => update({ ...draftRef.current, content })}
+        onEditor={(editor) => (quill.current = editor)}
+        onReady={(content) => {
+          // Quill normalizes what it loads, so that is the saved baseline.
+          draftRef.current = { ...draftRef.current, content };
+          savedRef.current = { ...savedRef.current, content };
+          setDraft(draftRef.current);
+        }}
+      />
+      <div className="actions document-save-bar">
+        <IconButton
+          id="document-copy"
+          icon="hero-square-2-stack"
+          label="Create a copy of this document"
+          disabled={status === "conflict"}
+          onClick={() => void copy(copyTitle)}
+        />
+        <IconButton
+          id="document-delete"
+          icon="hero-trash"
+          danger
+          label="Delete document"
+          disabled={deleting || confirmingDelete}
+          onClick={() => setConfirmingDelete(true)}
+        />
+        <span id="document-save-status" className="muted" role="status">
+          {status === "saving"
+            ? "Saving…"
+            : status === "pending"
+              ? "Unsaved changes"
+              : status === "saved"
+                ? `All changes saved ${timestamp(target.current.updatedAt)}`
+                : "Changes save automatically"}
+        </span>
+        {/* The tip sits on a wrapper: disabled buttons get no hover. */}
+        <span className="document-save-tip" data-tooltip={saveTip}>
+          <button
+            id="document-save"
+            type="submit"
+            aria-busy={busy}
+            aria-description={saveTip}
+            disabled={busy || status === "conflict" || checkpointed}
+          >
+            Save
+          </button>
+        </span>
+      </div>
+      {error && (
+        <p role="alert">
+          {error}
+          {status === "conflict" && (
+            <>
+              {" "}
+              Your latest edits weren't saved; copy anything you need, then{" "}
+              <button type="button" className="quiet small" onClick={onReload}>
+                reload the {type}
+              </button>
+              .
+            </>
+          )}
+        </p>
+      )}
+      {notice && <p role="status">{notice}</p>}
+      {imageNotice && (
+        <p id="document-image-notice" role="status">
+          {imageNotice}
+        </p>
+      )}
+      {confirmingDelete && (
+        <DeleteDocumentDialog
+          title={savedRef.current.title}
+          type={type}
+          deleting={deleting}
+          onConfirm={() => void confirmDelete()}
+          onClose={() => setConfirmingDelete(false)}
+        />
+      )}
+    </form>
+  );
+}
+
+// Asked when the edits couldn't be saved before leaving the document.
+function UnsavedEditsDialog({
+  title,
+  type,
+  onDiscard,
+  onClose,
+}: {
+  title: string;
+  type: DocumentType;
+  onDiscard: () => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      id="document-unsaved-dialog"
+      aria-labelledby="document-unsaved-title"
+      aria-describedby="document-unsaved-description"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <h2 id="document-unsaved-title">Discard unsaved edits?</h2>
+      <p id="document-unsaved-description">
+        Your latest edits to “{title}” couldn’t be saved. Stay to copy them or
+        try again; leaving now loses them.
+      </p>
+      <div className="dialog-footer">
+        <button
+          id="document-unsaved-cancel"
+          type="button"
+          className="secondary"
+          onClick={onClose}
+        >
+          Stay on this {type}
+        </button>
+        <button
+          id="document-unsaved-discard"
+          type="button"
+          className="danger"
+          onClick={onDiscard}
+        >
+          Discard and leave
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+function DeleteDocumentDialog({
+  title,
+  type,
+  deleting,
+  onConfirm,
+  onClose,
+}: {
+  title: string;
+  type: DocumentType;
+  deleting: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      id="document-delete-dialog"
+      aria-labelledby="document-delete-title"
+      aria-describedby="document-delete-description"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!deleting) onClose();
+      }}
+    >
+      <h2 id="document-delete-title">Delete this {type}?</h2>
+      <p id="document-delete-description">
+        “{title}” and its whole history will be deleted. This can’t be undone.
+      </p>
+      <div className="dialog-footer">
+        <button
+          id="document-delete-cancel"
+          type="button"
+          className="secondary"
+          disabled={deleting}
+          onClick={onClose}
+        >
+          Cancel
+        </button>
+        <button
+          id="document-delete-confirm"
+          type="button"
+          className="danger"
+          aria-busy={deleting}
+          disabled={deleting}
+          onClick={onConfirm}
+        >
+          {deleting ? "Deleting…" : `Delete ${type}`}
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+function RichText({
+  id,
+  initial,
+  readOnly,
+  label,
+  placeholder,
+  onChange,
+  onReady,
+  onEditor,
+  uploadImage,
+  deleteImage,
+  onImageError,
+  onImageNotice,
+}: {
+  id: string;
+  initial: Record<string, any>;
+  readOnly: boolean;
+  label: string;
+  placeholder?: string;
+  onChange?: (content: Record<string, any>) => void;
+  onReady?: (content: Record<string, any>) => void;
+  onEditor?: (editor: Quill | null) => void;
+  uploadImage?: (file: File) => Promise<string>;
+  deleteImage?: (url: string) => Promise<void>;
+  onImageError?: (message: string) => void;
+  onImageNotice?: (message: string) => void;
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  const editor = useRef<Quill | null>(null);
+  const editable = !!onChange;
+  const changeHandler = useRef(onChange);
+  changeHandler.current = onChange;
+  const imageHandlers = useRef({ uploadImage, onImageError, onImageNotice });
+  imageHandlers.current = { uploadImage, onImageError, onImageNotice };
+  // The image clicked in the editor, and the one waiting for confirmation.
+  const [chosenImage, setChosenImage] = useState<ChosenImage | null>(null);
+  const [deletingImage, setDeletingImage] = useState<string | null>(null);
+  const [imageBusy, setImageBusy] = useState(false);
+  const [ticketIds, setTicketIds] = useState<string[]>([]);
+  const titles = useQuery({
+    queryKey: ["ticket-titles", ticketIds],
+    queryFn: async () =>
+      (
+        (await unwrap(
+          rpc.linearTicketTitles({
+            headers: headers(),
+            input: { identifiers: ticketIds },
+          }),
+        )) as { titles: Record<string, string> }
+      ).titles,
+    enabled: ticketIds.length > 0,
+    staleTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
+  });
+  const titlesRef = useRef<Record<string, string>>({});
+  titlesRef.current = titles.data ?? {};
+  const [pullRequestUrls, setPullRequestUrls] = useState<string[]>([]);
+  const pullRequestTitles = useQuery({
+    queryKey: ["pull-request-titles", pullRequestUrls],
+    queryFn: async () =>
+      (
+        (await unwrap(
+          rpc.pullRequestTitles({
+            headers: headers(),
+            input: { urls: pullRequestUrls },
+          }),
+        )) as { titles: Record<string, string> }
+      ).titles,
+    enabled: pullRequestUrls.length > 0,
+    staleTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
+  });
+  const pullRequestTitlesRef = useRef<Record<string, string>>({});
+  pullRequestTitlesRef.current = pullRequestTitles.data ?? {};
+  // Drawn outside the editor, whose scrolling would clip it.
+  const [tooltip, setTooltip] = useState<LinkTooltip | null>(null);
+  const [copiedFileLink, setCopiedFileLink] = useState<CopiedFileLink | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (!copiedFileLink) return;
+    const timer = window.setTimeout(() => setCopiedFileLink(null), 2800);
+    return () => window.clearTimeout(timer);
+  }, [copiedFileLink]);
+
+  useEffect(() => {
+    if (editor.current && titles.data)
+      showTicketTitles(ticketAnchors(editor.current.root), titles.data);
+  }, [titles.data]);
+
+  useEffect(() => {
+    if (editor.current && pullRequestTitles.data)
+      showPullRequestTitles(editor.current.root, pullRequestTitles.data);
+  }, [pullRequestTitles.data]);
+
+  useEffect(() => {
+    const element = host.current;
+    if (!element) return;
+    const container = document.createElement("div");
+    element.append(container);
+    // Chosen, pasted and dropped images are uploaded, then linked in place.
+    const insertImages = async (
+      range: { index: number; length: number },
+      files: File[],
+    ) => {
+      const { uploadImage, onImageError } = imageHandlers.current;
+      const quill = editor.current;
+      if (!uploadImage || !quill?.isEnabled()) return;
+      let index = range.index;
+      let replace = range.length;
+      for (const file of files) {
+        try {
+          const url = await uploadImage(file);
+          quill.updateContents(
+            new Delta().retain(index).delete(replace).insert({ image: url }),
+            "user",
+          );
+          replace = 0;
+          index += 1;
+          quill.setSelection(index, "silent");
+        } catch (failure) {
+          onImageError?.(
+            failure instanceof Error
+              ? failure.message
+              : "Could not upload the image",
+          );
+        }
+      }
+    };
+    const quill = new Quill(container, {
+      theme: "snow",
+      // Keeps the link tooltip inside the editor instead of off its left edge.
+      bounds: container,
+      modules: {
+        toolbar: editable ? TOOLBAR : false,
+        uploader: { mimetypes: IMAGE_TYPES, handler: insertImages },
+        keyboard: {
+          bindings: {
+            // The third dash of a plain line that is only dashes draws a
+            // horizontal line.
+            divider: {
+              key: "-",
+              collapsed: true,
+              prefix: /^--$/,
+              suffix: /^$/,
+              handler(
+                this: { quill: Quill },
+                range: { index: number },
+                context: { format: Record<string, unknown> },
+              ) {
+                // Lists, headings, quotes and code keep their dashes.
+                if (BLOCK_FORMATS.some((name) => context.format[name]))
+                  return true;
+                const start = range.index - 2;
+                this.quill.deleteText(start, 2, "user");
+                this.quill.insertEmbed(start, "divider", true, "user");
+                this.quill.setSelection(start + 1, "silent");
+                return false;
+              },
+            },
+          },
+        },
+      },
+      formats: FORMATS,
+      readOnly: !editable,
+      placeholder: editable ? placeholder : undefined,
+    });
+    editor.current = quill;
+    labelToolbar(quill);
+    onEditor?.(quill);
+    quill.root.id = id;
+    quill.root.setAttribute("role", "textbox");
+    quill.root.setAttribute("aria-multiline", "true");
+    quill.root.setAttribute("aria-label", label);
+    if (!editable) quill.root.setAttribute("aria-readonly", "true");
+    // One notice per paste, however many images it left out.
+    let leftOut = 0;
+    quill.clipboard.addMatcher("IMG", (_node, delta) =>
+      keepOwnImages(delta, () => {
+        if (leftOut++ === 0)
+          window.setTimeout(() => {
+            imageHandlers.current.onImageNotice?.(leftOutNotice(leftOut));
+            leftOut = 0;
+          });
+      }),
+    );
+    // Plain text bypasses Quill's HTML matchers. Convert first so we also
+    // preserve image filtering, existing anchors and the active formatting.
+    const convert = quill.clipboard.convert.bind(quill.clipboard);
+    quill.clipboard.convert = (value, formats) => {
+      const pasted = convert(value, formats);
+      return new Delta(linkPastedUrls(pasted.ops));
+    };
+    const applyLinks = (caret?: number | null) => {
+      const changes = documentLinkChanges(
+        quill.getContents(),
+        ticketUrlPrefix(),
+        caret,
+        ticketSystems(),
+      );
+      if (!changes.length) return false;
+      quill.updateContents(new Delta(changes), "silent");
+      return true;
+    };
+    quill.setContents(initial as Parameters<Quill["setContents"]>[0], "silent");
+    applyLinks();
+    // Asks for the titles of any new ticket IDs and PRs and labels the links.
+    const syncTickets = () => {
+      const anchors = ticketAnchors(quill.root);
+      const ids = [...new Set(anchors.map(([, id]) => id))]
+        .sort()
+        .slice(0, 100);
+      setTicketIds((current) =>
+        current.join() === ids.join() ? current : ids,
+      );
+      showTicketTitles(anchors, titlesRef.current);
+      const urls = [
+        ...new Set(pullRequestAnchors(quill.root).map(([, url]) => url)),
+      ]
+        .sort()
+        .slice(0, 100);
+      setPullRequestUrls((current) =>
+        current.join() === urls.join() ? current : urls,
+      );
+      showPullRequestTitles(quill.root, pullRequestTitlesRef.current);
+    };
+    syncTickets();
+    const snapshot = () => JSON.parse(JSON.stringify(quill.getContents()));
+    onReady?.(snapshot());
+    // Quill updates its selection after text-change, so link once it settles.
+    let linkTimer: number | undefined;
+    const relink = () => {
+      window.clearTimeout(linkTimer);
+      linkTimer = window.setTimeout(() => {
+        const caret = quill.getSelection()?.index ?? null;
+        if (applyLinks(caret)) changeHandler.current?.(snapshot());
+        syncTickets();
+      });
+    };
+    const changed = (_delta: unknown, _old: unknown, source: string) => {
+      changeHandler.current?.(snapshot());
+      if (source === "user") relink();
+    };
+    quill.on("text-change", changed);
+    // Links the ID just typed once the cursor moves away from it.
+    if (editable) quill.on("selection-change", relink);
+    const tooltipAnchor = (target: EventTarget | null) =>
+      target instanceof Element
+        ? target.closest<HTMLAnchorElement>(
+            'a[data-tooltip], a[href^="file:" i]',
+          )
+        : null;
+    const showTooltip = (event: MouseEvent) => {
+      const anchor = tooltipAnchor(event.target);
+      if (!anchor) return;
+      const { left, top } = anchor.getBoundingClientRect();
+      const href = anchor.getAttribute("href") ?? "";
+      const text =
+        anchor.dataset.tooltip ??
+        (localFileFromUrl(href) ? VIEWER_LINK_TOOLTIP : FILE_LINK_TOOLTIP);
+      setTooltip({ text, left, top });
+    };
+    // Browsers won't open a file: link from a web page. A Markdown or JSON file opens
+    // in the app's viewer in a new tab; any other file's link is copied, and a
+    // callout says to paste it into the address bar. The editor still places
+    // the caret and shows its link bubble. Selecting text across a link does
+    // neither.
+    const openFileLink = (event: MouseEvent) => {
+      const anchor =
+        event.target instanceof Element
+          ? event.target.closest<HTMLAnchorElement>("a[href]")
+          : null;
+      const href = anchor?.getAttribute("href");
+      if (!anchor || !href || !/^file:/i.test(href)) return;
+      event.preventDefault();
+      if (!window.getSelection()?.isCollapsed) return;
+      const viewable = localFileFromUrl(href);
+      if (viewable) {
+        setTooltip(null);
+        window.open(localFilePath(viewable), "_blank", "noopener");
+        return;
+      }
+      const { left, top } = anchor.getBoundingClientRect();
+      const show = (failed: boolean) =>
+        setCopiedFileLink({ key: Date.now(), left, top, text: href, failed });
+      setTooltip(null);
+      navigator.clipboard.writeText(href).then(
+        () => show(false),
+        () => show(true),
+      );
+    };
+    const hideTooltip = (event: MouseEvent) => {
+      const anchor = tooltipAnchor(event.target);
+      if (anchor && !anchor.contains(event.relatedTarget as Node | null))
+        setTooltip(null);
+    };
+    const clearTooltip = () => {
+      setTooltip(null);
+      setChosenImage(null);
+    };
+    // Clicking an image offers to delete it for good.
+    const chooseImage = (event: MouseEvent) => {
+      const image = event.target;
+      if (
+        !(image instanceof HTMLImageElement) ||
+        !quill.isEnabled() ||
+        !image.getAttribute("src")?.startsWith(IMAGE_PATH)
+      )
+        return;
+      const { left, bottom } = image.getBoundingClientRect();
+      setChosenImage({ src: image.getAttribute("src")!, left, top: bottom });
+    };
+    // A deleted image shows its alt text in place of a broken picture.
+    const markMissing = (event: Event) => {
+      if (!(event.target instanceof HTMLImageElement)) return;
+      event.target.alt = "Image deleted";
+      event.target.classList.add("document-image-missing");
+    };
+    // Sizes the editor so the document page fills the window below the top
+    // bar. Scrolled down, the page's top sits a gap under the top bar. Above
+    // that, while the link to the list still shows, the editor and History are
+    // shorter by its height, so the Save bar still sits at the window's bottom.
+    // The page keeps the scrolled-down height, so the scroll range stays put.
+    // The CSS keeps at least five lines.
+    const fit = () => {
+      const panel = element.closest<HTMLElement>(".document-main");
+      const editorBox = quill.root.getBoundingClientRect();
+      // In full page the panel is a fixed box: fill it, down to whatever
+      // follows the editor (the Save bar, notices).
+      if (panel?.closest(".document-page-full")) {
+        const style = getComputedStyle(panel);
+        const contentBottom = Math.max(
+          ...[...panel.children].map(
+            (child) => child.getBoundingClientRect().bottom,
+          ),
+        );
+        const height = `${Math.floor(
+          panel.getBoundingClientRect().bottom -
+            parseFloat(style.borderBottomWidth) -
+            parseFloat(style.paddingBottom) -
+            (contentBottom - editorBox.bottom) -
+            editorBox.top,
+        )}px`;
+        if (element.style.getPropertyValue("--document-editor-fit") !== height)
+          element.style.setProperty("--document-editor-fit", height);
+        return;
+      }
+      const page = element.closest<HTMLElement>(".document-page");
+      if (!panel || !page) return;
+      const pageBox = page.getBoundingClientRect();
+      // Under the page: the bottom padding, borders and margins of it and its
+      // ancestors.
+      let belowPage = 0;
+      for (let node: Element | null = page; node; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        belowPage +=
+          parseFloat(style.marginBottom) +
+          (node === page
+            ? 0
+            : parseFloat(style.paddingBottom) +
+              parseFloat(style.borderBottomWidth));
+      }
+      const topbar = document.querySelector(".topbar");
+      const pinnedTop =
+        (topbar ? topbar.getBoundingClientRect().bottom : 0) + PAGE_GAP;
+      const pageHeight = Math.floor(window.innerHeight - pinnedTop - belowPage);
+      // How far the page still is from where it pins.
+      const shrink = Math.max(0, Math.round(pageBox.top - pinnedTop));
+      // The panel above and below the editor.
+      const around =
+        editorBox.top -
+        pageBox.top +
+        (panel.getBoundingClientRect().bottom - editorBox.bottom);
+      const set = (target: HTMLElement, name: string, value: number) => {
+        if (target.style.getPropertyValue(name) !== `${value}px`)
+          target.style.setProperty(name, `${value}px`);
+      };
+      set(page, "--document-page-height", pageHeight);
+      set(page, "--document-panel-height", pageHeight - shrink);
+      set(
+        element,
+        "--document-editor-fit",
+        Math.floor(pageHeight - shrink - around),
+      );
+    };
+    const layout = new ResizeObserver(fit);
+    // Keeps the line being typed in view: inside the editor, which a notice or
+    // error under it can shrink, and above the Save bar, which sticks over the
+    // editor's bottom until the page is scrolled down.
+    const revealCaret = () => {
+      const range = quill.getSelection();
+      if (!range || !quill.hasFocus()) return;
+      quill.scrollSelectionIntoView();
+      const bar = element
+        .closest(".document-main")
+        ?.querySelector(".document-save-bar");
+      const bounds = quill.getBounds(range.index, range.length);
+      if (!bar || !bounds) return;
+      const box = quill.container.getBoundingClientRect();
+      // The line and the room under it, which near the end is the editor's
+      // bottom edge.
+      const bottom = Math.min(
+        box.bottom,
+        box.top + bounds.bottom + SCROLL_ROOM,
+      );
+      const hidden = bottom - bar.getBoundingClientRect().top + 8;
+      if (hidden > 0) window.scrollBy(0, hidden);
+    };
+    const keepCaret = new ResizeObserver(revealCaret);
+    keepCaret.observe(quill.root);
+    const typed = (_delta: unknown, _old: unknown, source: string) => {
+      if (source === "user") requestAnimationFrame(revealCaret);
+    };
+    quill.on("text-change", typed);
+    const page = element.closest(".documents");
+    if (page) layout.observe(page);
+    // Entering or leaving full page resizes the panel.
+    const panel = element.closest(".document-main");
+    if (panel) layout.observe(panel);
+    window.addEventListener("resize", fit);
+    window.addEventListener("scroll", fit, { passive: true });
+    fit();
+    quill.root.addEventListener("mouseover", showTooltip);
+    quill.root.addEventListener("mouseout", hideTooltip);
+    element.addEventListener("click", openFileLink, true);
+    if (editable) quill.root.addEventListener("click", chooseImage);
+    quill.root.addEventListener("error", markMissing, true);
+    quill.on("text-change", clearTooltip);
+    window.addEventListener("scroll", clearTooltip, true);
+    return () => {
+      window.clearTimeout(linkTimer);
+      layout.disconnect();
+      keepCaret.disconnect();
+      quill.off("text-change", typed);
+      window.removeEventListener("resize", fit);
+      window.removeEventListener("scroll", fit);
+      quill.root.removeEventListener("mouseover", showTooltip);
+      quill.root.removeEventListener("mouseout", hideTooltip);
+      element.removeEventListener("click", openFileLink, true);
+      quill.root.removeEventListener("click", chooseImage);
+      quill.root.removeEventListener("error", markMissing, true);
+      quill.off("text-change", clearTooltip);
+      window.removeEventListener("scroll", clearTooltip, true);
+      setTooltip(null);
+      quill.off("text-change", changed);
+      quill.off("selection-change", relink);
+      editor.current = null;
+      onEditor?.(null);
+      // Snow puts the toolbar beside the container, so clear both.
+      element.replaceChildren();
+    };
+    // Recreated per revision via `key`; `initial` is only the starting value.
+  }, [editable]);
+
+  useEffect(() => {
+    if (editable) editor.current?.enable(!readOnly);
+  }, [editable, readOnly]);
+
+  // A click anywhere but the image or its button puts the button away.
+  useEffect(() => {
+    if (!chosenImage) return;
+    const away = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      if (!target?.closest?.("#document-image-actions, .ql-editor img"))
+        setChosenImage(null);
+    };
+    document.addEventListener("pointerdown", away, true);
+    return () => document.removeEventListener("pointerdown", away, true);
+  }, [chosenImage]);
+
+  const confirmDeleteImage = async () => {
+    const quill = editor.current;
+    if (!deletingImage || !deleteImage || !quill) return;
+    setImageBusy(true);
+    try {
+      await deleteImage(deletingImage);
+      // Last first, so earlier positions stay put.
+      const positions: number[] = [];
+      let index = 0;
+      for (const op of quill.getContents().ops) {
+        const length = typeof op.insert === "string" ? op.insert.length : 1;
+        if ((op.insert as { image?: unknown })?.image === deletingImage)
+          positions.push(index);
+        index += length;
+      }
+      for (const position of positions.reverse())
+        quill.deleteText(position, 1, "user");
+      setDeletingImage(null);
+    } catch (failure) {
+      setDeletingImage(null);
+      imageHandlers.current.onImageError?.(
+        failure instanceof Error
+          ? failure.message
+          : "Could not delete the image",
+      );
+    } finally {
+      setImageBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <div
+        ref={host}
+        className={`document-editor-host${editable ? "" : " document-editor-readonly"}`}
+      />
+      {tooltip &&
+        createPortal(
+          <div
+            className="document-link-tooltip"
+            role="tooltip"
+            style={{ left: tooltip.left, top: tooltip.top }}
+          >
+            {tooltip.text}
+          </div>,
+          document.body,
+        )}
+      {copiedFileLink &&
+        createPortal(
+          <div
+            key={copiedFileLink.key}
+            className={`document-link-copied${copiedFileLink.failed ? " document-link-copied-failed" : ""}`}
+            role="status"
+            style={{ left: copiedFileLink.left, top: copiedFileLink.top }}
+          >
+            {copiedFileLink.failed ? (
+              <>
+                <span
+                  className="hero-exclamation-triangle size-4"
+                  aria-hidden="true"
+                />
+                <span>Couldn't copy. Select the link text and copy it.</span>
+              </>
+            ) : (
+              <>
+                <span
+                  className="hero-clipboard-document-check size-4"
+                  aria-hidden="true"
+                />
+                <span>
+                  <strong>Copied.</strong> Paste it into your browser's address
+                  bar
+                  <span
+                    className="document-link-copied-keys"
+                    aria-hidden="true"
+                  >
+                    <kbd>⌘L</kbd>
+                    <span>then</span>
+                    <kbd>⌘V</kbd>
+                  </span>
+                </span>
+              </>
+            )}
+          </div>,
+          document.body,
+        )}
+      {chosenImage &&
+        deleteImage &&
+        createPortal(
+          <div
+            id="document-image-actions"
+            className="document-image-actions"
+            style={{ left: chosenImage.left, top: chosenImage.top }}
+          >
+            <button
+              id="document-image-delete"
+              type="button"
+              className="danger small"
+              onClick={() => {
+                setDeletingImage(chosenImage.src);
+                setChosenImage(null);
+              }}
+            >
+              Delete image permanently
+            </button>
+          </div>,
+          // Inside the app shell, where its button styles apply.
+          host.current?.closest(".app-shell") ?? document.body,
+        )}
+      {deletingImage && (
+        <DeleteImageDialog
+          deleting={imageBusy}
+          onConfirm={() => void confirmDeleteImage()}
+          onClose={() => setDeletingImage(null)}
+        />
+      )}
+    </>
+  );
+}
+
+type ChosenImage = { src: string; left: number; top: number };
+
+function DeleteImageDialog({
+  deleting,
+  onConfirm,
+  onClose,
+}: {
+  deleting: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      id="document-image-delete-dialog"
+      aria-labelledby="document-image-delete-title"
+      aria-describedby="document-image-delete-description"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!deleting) onClose();
+      }}
+    >
+      <h2 id="document-image-delete-title">Delete this image permanently?</h2>
+      <p id="document-image-delete-description">
+        It&rsquo;s removed from this document and from every earlier version,
+        which show &ldquo;Image deleted&rdquo; in its place. This can&rsquo;t be
+        undone.
+      </p>
+      <div className="dialog-footer">
+        <button
+          id="document-image-delete-cancel"
+          type="button"
+          className="secondary"
+          disabled={deleting}
+          onClick={onClose}
+        >
+          Cancel
+        </button>
+        <button
+          id="document-image-delete-confirm"
+          type="button"
+          className="danger"
+          aria-busy={deleting}
+          disabled={deleting}
+          onClick={onConfirm}
+        >
+          {deleting ? "Deleting…" : "Delete image"}
+        </button>
+      </div>
+    </dialog>
+  );
+}

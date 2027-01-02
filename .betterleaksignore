@@ -1,0 +1,18 @@
+# Made-up values that Betterleaks reports, as SHA-256 fingerprints.
+# To add one: printf %s 'the value' | betterleaks fingerprint
+
+# test/fixtures/agent_hooks/codex_permission_request.json
+4576c7683f3ff5c9c3db81b178744d1acc771d7495083f995cd95db8092283a8
+
+# config/test.exs: signing keys used only by tests
+9ab2ed9c1d2312e58c59da229c61486da8a552dcb2f0142053cdda979c26caca
+a1d58592ef361ec635ab7c9c4f7057ea107db6e2cc801c45ee86abe34d06df0f
+b18195b066c2fd291afcd48b561688bc41048e7df5a0e36c2e7e34bcb32c52f9
+
+# assets/js/animation.ts: sample code
+2bb80d537b1da3e38bd30361aa855686bde0eacd7162fef6a25fe97bf527a25b
+
+# test/minions/workflow/registration_test.exs
+203d3536bd62ad33ac70b7ea3d4f5e10b6d52ebd0cb7582841a053aebb7186a3
+e467cdcbf94401b7ad5af811d6128179934e2a80bf12033cde0dc26cf82e863e
+7750e5644cf856467b1acb0e59b3dbe5a2991e69bc1b9846abd4f991c800cf8e
