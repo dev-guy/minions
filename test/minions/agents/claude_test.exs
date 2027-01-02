@@ -84,7 +84,8 @@ defmodule Minions.Agents.ClaudeTest do
       Minions.Agents.LaunchOptions.append_prompt(details.prompt, "Inspect the tests.")
 
     assert await_launch(ctx.launch) ==
-             ["--model", "sonnet", "--effort", "max", "--dangerously-skip-permissions", prompt]
+             ["--model", "sonnet", "--effort", "max", "--dangerously-skip-permissions"] ++
+               ["--settings", ~s({"fastMode":false}), prompt]
 
     # The model and effort chosen at launch prefill the next plain session.
     assert {:ok, %{profile: %{model: "sonnet", effort: "max"}}} =
@@ -158,8 +159,11 @@ defmodule Minions.Agents.ClaudeTest do
     session = Store.get(Session, run.session_id)
     on_exit(fn -> Runtime.stop(session.tmux_name) end)
 
-    assert ["--model", _, "--effort", _, "--settings", settings | _] = await_launch(ctx.launch)
-    assert settings == Minions.Agents.Notifications.claude_settings_path()
+    assert ["--settings", settings | _] =
+             Enum.drop_while(await_launch(ctx.launch), &(&1 != "--settings"))
+
+    hooks = Minions.Agents.Notifications.claude_settings_path() |> File.read!() |> Jason.decode!()
+    assert Jason.decode!(settings) == Map.put(hooks, "fastMode", false)
     assert session.launch_id
     assert File.read!(ctx.launch <> ".launch_id") == session.launch_id
   end
@@ -175,7 +179,9 @@ defmodule Minions.Agents.ClaudeTest do
     session = Store.get(Session, run.session_id)
     on_exit(fn -> Runtime.stop(session.tmux_name) end)
 
-    refute "--settings" in await_launch(ctx.launch)
+    assert ["--settings", ~s({"fastMode":false}) | _] =
+             Enum.drop_while(await_launch(ctx.launch), &(&1 != "--settings"))
+
     refute session.launch_id
     assert File.read!(ctx.launch <> ".launch_id") == ""
   end
@@ -247,6 +253,10 @@ defmodule Minions.Agents.ClaudeTest do
              "sonnet",
              "--effort",
              "high",
+             "--permission-mode",
+             "auto",
+             "--settings",
+             ~s({"fastMode":false}),
              "--append-system-prompt",
              instructions,
              prompt

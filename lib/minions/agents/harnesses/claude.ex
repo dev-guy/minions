@@ -20,7 +20,7 @@ defmodule Minions.Agents.Harnesses.Claude do
     ) ++
       [Runtime.executable!(Runtime.agent_executable(harness.key))] ++
       ["--model", run.model, "--effort", run.effort] ++
-      if(Map.get(run, :yolo, false), do: ["--dangerously-skip-permissions"], else: []) ++
+      permission_args(Map.get(run, :yolo, false)) ++
       settings_args(Runtime.fast?(run), hook_args) ++
       case Map.get(run, :inputs, %{})["resume_conversation_id"] do
         nil -> prompt_args(run, harness)
@@ -28,17 +28,20 @@ defmodule Minions.Agents.Harnesses.Claude do
       end
   end
 
+  # Auto mode still asks about risky actions. Naming it keeps a saved
+  # bypassPermissions default from turning YOLO on.
+  defp permission_args(true), do: ["--dangerously-skip-permissions"]
+  defp permission_args(false), do: ["--permission-mode", "auto"]
+
   # Claude reads one --settings value, so fast mode joins the hooks' settings file
   # rather than adding a second flag. fastMode leaves a model without fast mode as is.
-  defp settings_args(false, hook_args), do: hook_args
-
-  defp settings_args(true, ["--settings", path | rest]) do
-    settings = path |> File.read!() |> Jason.decode!() |> Map.put("fastMode", true)
+  defp settings_args(fast, ["--settings", path | rest]) do
+    settings = path |> File.read!() |> Jason.decode!() |> Map.put("fastMode", fast)
     ["--settings", Jason.encode!(settings) | rest]
   end
 
-  defp settings_args(true, hook_args),
-    do: ["--settings", Jason.encode!(%{"fastMode" => true}) | hook_args]
+  defp settings_args(fast, hook_args),
+    do: ["--settings", Jason.encode!(%{"fastMode" => fast}) | hook_args]
 
   # A Claude slash command takes the rest of its line as the skill's arguments, so
   # the instructions go into the system prompt instead.
@@ -91,11 +94,13 @@ defmodule Minions.Agents.Harnesses.Claude do
         "--json-schema",
         File.read!(check.schema),
         "--no-session-persistence",
-        "--strict-mcp-config"
+        "--strict-mcp-config",
+        "--settings",
+        Jason.encode!(%{"fastMode" => false})
       ] ++
         if(check.yolo,
           do: ["--dangerously-skip-permissions"],
-          else: ["--tools", "Read", "--allowedTools", "Read"]
+          else: ["--permission-mode", "manual", "--tools", "Read", "--allowedTools", "Read"]
         ) ++ ["-p"]
 
     message = fn output ->
