@@ -1550,8 +1550,8 @@ Choose **Open terminal** for a running shell or harness, or **Resume
 conversation…** to reopen the recorded Codex, Claude or Antigravity conversation
 after its terminal ends. Resume runs in the original checkout without resending
 a prompt or changing branches. Before it starts, it asks for the
-model, reasoning effort and YOLO mode, already set to what the conversation was
-using, and for fast mode, set to your last choice for that harness. A session
+model, reasoning effort, auto mode and YOLO, already set to what the conversation
+was using, and for fast mode, set to your last choice for that harness. A session
 that ran in YOLO mode is marked in red, and so is the prompt while YOLO is
 selected. If the checkout is now on a different branch, minions suggests
 switching back first, but you can resume on the current branch. A conversation
@@ -1614,7 +1614,7 @@ marks it read, but it keeps waiting until you dismiss it or the agent moves on.
   Scroll it for older ones, or type part of a terminal's name to filter it.
 - An item whose terminal has ended shows a play button when its Codex, Claude or
   Antigravity conversation can be resumed. It asks for the model, reasoning
-  effort, YOLO and fast mode, as
+  effort, auto mode, YOLO and fast mode, as
   [All sessions for a checkout](#all-sessions-for-a-checkout) does, then opens the
   resumed conversation in a new terminal. If that conversation is already running
   in a newer session, the item shows **Open** for it instead. Otherwise it reads
@@ -1776,9 +1776,9 @@ lists the minions hooks under a
 (--settings option)"; your own hooks keep running alongside them.
 
 An agent asks for approval only when its own settings say to. A Codex session
-started in YOLO mode never asks, and Claude's auto mode handles many prompts on
-its own, so those sessions mostly report finished responses. Switch Claude to
-manual mode with Shift+Tab to see every approval.
+started in YOLO mode never asks, and auto mode handles many prompts on its own,
+so those sessions mostly report finished responses. Uncheck **Auto mode** when
+you start a session to see its approvals.
 
 To confirm on your own installation:
 
@@ -1926,7 +1926,7 @@ background. Saving one tab's intervals leaves the others as they were.
   command or prompt, launch-form fields and sample prompts. On the launch form,
   **+ Add** copies a sample prompt into Additional instructions.
 - **Launch choices stick.** The harness you last used, and each harness's model,
-  reasoning effort, fast mode and fullscreen choice, are saved for the next
+  reasoning effort, auto mode, fast mode and fullscreen choice, are saved for the next
   launch, as are a skill's additional instructions. They are labelled "(Saved)".
 - **Preview a launch.** **Preview** on the launch form shows the exact command
   minions will run, without running it.
@@ -1934,12 +1934,17 @@ background. Saving one tab's intervals leaves the others as they were.
   replies on models that support it, but can use up your limits or credits
   sooner. Unchecked, the session starts with fast mode off, even if the harness's
   own settings turn it on. Pull request assessments never use it.
+- **Auto mode approves many actions for you.** With **Auto mode** checked, the
+  harness approves many actions without asking you and asks about risky ones.
+  Unchecked, it asks for your approval instead, even if the harness's own settings
+  turn auto mode on. It starts checked for Claude Code and Antigravity, and
+  unchecked for Codex. Auto mode and YOLO can't both be on: checking one unchecks
+  the other. Both can be off.
 - **YOLO mode never sticks.** The **YOLO** checkbox on the launch form is
   not saved: it starts off every time you start a harness, because running
   without approval prompts or a sandbox is too dangerous to do by accident.
-  Unchecked, it is off even if the harness's own settings skip approvals: Claude
-  Code starts in auto mode, Codex in its workspace sandbox, and Antigravity
-  asking for review.
+  Unchecked, it is off even if the harness's own settings skip approvals, and
+  **Auto mode** decides what the harness asks about.
   Resuming a conversation shows what its last run used, in red when YOLO was on,
   and asks before it starts.
 - **Closing the panel doesn't stop the agent.** Sessions keep running in tmux.

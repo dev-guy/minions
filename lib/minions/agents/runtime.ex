@@ -205,6 +205,11 @@ defmodule Minions.Agents.Runtime do
   def fullscreen?(run), do: Map.get(run, :fullscreen, false) == true
   def fast?(run), do: Map.get(run, :fast, false) == true
 
+  @doc "How a run handles approvals: `:yolo`, which wins over `:auto`, or `:manual`."
+  def permission_mode(%{yolo: true}), do: :yolo
+  def permission_mode(%{auto: true}), do: :auto
+  def permission_mode(_run), do: :manual
+
   # tmux execs a multi-argument command directly, without a shell. Panes take TERM
   # from default-terminal, which overrides `new-session -e`. Variables any harness's
   # CLI leaves behind, such as CODEX_* and Claude Code's session markers, are removed

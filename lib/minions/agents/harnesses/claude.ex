@@ -20,7 +20,7 @@ defmodule Minions.Agents.Harnesses.Claude do
     ) ++
       [Runtime.executable!(Runtime.agent_executable(harness.key))] ++
       ["--model", run.model, "--effort", run.effort] ++
-      permission_args(Map.get(run, :yolo, false)) ++
+      permission_args(Runtime.permission_mode(run)) ++
       settings_args(Runtime.fast?(run), hook_args) ++
       case Map.get(run, :inputs, %{})["resume_conversation_id"] do
         nil -> prompt_args(run, harness)
@@ -28,10 +28,11 @@ defmodule Minions.Agents.Harnesses.Claude do
       end
   end
 
-  # Auto mode still asks about risky actions. Naming it keeps a saved
-  # bypassPermissions default from turning YOLO on.
-  defp permission_args(true), do: ["--dangerously-skip-permissions"]
-  defp permission_args(false), do: ["--permission-mode", "auto"]
+  # Auto mode still asks about risky actions. Naming the mode keeps a saved
+  # default from choosing another one.
+  defp permission_args(:yolo), do: ["--dangerously-skip-permissions"]
+  defp permission_args(:auto), do: ["--permission-mode", "auto"]
+  defp permission_args(:manual), do: ["--permission-mode", "manual"]
 
   # Claude reads one --settings value, so fast mode joins the hooks' settings file
   # rather than adding a second flag. fastMode leaves a model without fast mode as is.

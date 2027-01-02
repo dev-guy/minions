@@ -137,7 +137,8 @@ defmodule Minions.Agents.Actions do
     source = owned!(id, actor.id)
     # Serialize per checkout and owner, including double clicks from different tabs.
     :global.trans({{__MODULE__, actor.id, source.checkout_id}, self()}, fn ->
-      resume_conversation!(source, Map.take(params, ["model", "effort", "yolo", "fast"]), actor)
+      choices = Map.take(params, ["model", "effort", "auto", "yolo", "fast"])
+      resume_conversation!(source, choices, actor)
     end)
   end
 
@@ -299,6 +300,7 @@ defmodule Minions.Agents.Actions do
     %{
       profile: profile(definition.key, harness),
       fullscreen: fullscreen(actor, harness.key),
+      auto: auto(actor, harness.key),
       fast: fast(actor, harness.key),
       context: context,
       defaults: SkillForm.defaults(definition, context),
@@ -418,6 +420,7 @@ defmodule Minions.Agents.Actions do
     %{
       profile: profile("plain", harness),
       fullscreen: fullscreen(actor, harness.key),
+      auto: auto(actor, harness.key),
       fast: fast(actor, harness.key),
       prompt: Runtime.plain_prompt()
     }
@@ -521,6 +524,16 @@ defmodule Minions.Agents.Actions do
 
   defp remember_fast!(actor, key, value),
     do: remember_choice!(actor, :fast_harnesses, :update_fast, key, value)
+
+  # Likewise auto mode, except that a resumed conversation keeps its own, and a YOLO
+  # run, which never has auto mode, leaves the saved choice alone.
+  defp auto(actor, key), do: key in (actor.auto_harnesses || [])
+
+  defp remember_auto!(_actor, {:resume, _, _}, _key, _settings), do: :ok
+  defp remember_auto!(_actor, _target, _key, %{yolo: true}), do: :ok
+
+  defp remember_auto!(actor, _target, key, settings),
+    do: remember_choice!(actor, :auto_harnesses, :update_auto, key, settings.auto)
 
   defp remember_choice!(actor, field, action, key, value) do
     current = Map.get(actor, field) || []
@@ -792,7 +805,7 @@ defmodule Minions.Agents.Actions do
 
   defp conversation_row(checkout, {:agent, {session, run, conversation, at}}) do
     snapshot(session, run)
-    |> Map.take([:session_id, :name, :agent, :ticket, :status, :model, :effort, :yolo])
+    |> Map.take([:session_id, :name, :agent, :ticket, :status, :model, :effort, :auto, :yolo])
     |> Map.merge(%{
       kind: "agent",
       branch: run.inputs["branch"],
@@ -811,6 +824,7 @@ defmodule Minions.Agents.Actions do
       status: "running",
       model: nil,
       effort: nil,
+      auto: false,
       yolo: false,
       branch: nil,
       last_interaction_at: shell.inserted_at,
@@ -866,11 +880,16 @@ defmodule Minions.Agents.Actions do
 
       "resume" ->
         target = {:resume, checkout.id, session.reservation_id}
-        # The operator's choices, else the conversation's own model, effort and
-        # YOLO mode rather than the plain profile's. An effort the harness no
+        # The operator's choices, else the conversation's own model, effort,
+        # auto mode and YOLO rather than the plain profile's. An effort the harness no
         # longer offers falls back to the profile's.
         params =
-          %{"harness" => run.agent, "yolo" => run.yolo, "model" => run.model}
+          %{
+            "harness" => run.agent,
+            "auto" => run.auto,
+            "yolo" => run.yolo,
+            "model" => run.model
+          }
           |> Map.merge(
             if(run.effort in Harnesses.get(run.agent).efforts,
               do: %{"effort" => run.effort},
@@ -934,11 +953,12 @@ defmodule Minions.Agents.Actions do
     snapshot(session, run)
   end
 
-  # The model, effort, YOLO, fullscreen and fast choices a launch runs with.
+  # The model, effort, auto mode, YOLO, fullscreen and fast choices a launch runs with.
   defp launch_settings(actor, harness, profile_base, params) do
     defaults =
       profile(profile_base, harness)
       |> Map.put(:fullscreen, fullscreen(actor, harness.key))
+      |> Map.put(:auto, auto(actor, harness.key))
       |> Map.put(:fast, fast(actor, harness.key))
 
     settings = Minions.Agents.LaunchOptions.resolve(harness, defaults, params)
@@ -1012,6 +1032,7 @@ defmodule Minions.Agents.Actions do
                  agent: agent,
                  model: settings.model,
                  effort: settings.effort,
+                 auto: settings.auto,
                  yolo: settings.yolo,
                  fullscreen: settings.fullscreen,
                  fast: settings.fast,
@@ -1019,6 +1040,7 @@ defmodule Minions.Agents.Actions do
                })
 
              remember_fullscreen!(actor, agent, settings.fullscreen)
+             remember_auto!(actor, item_id, agent, settings)
 
              # A harness without fast mode keeps its saved choice for when it has one.
              if Harnesses.capabilities(agent).fast,
@@ -1333,6 +1355,7 @@ defmodule Minions.Agents.Actions do
       inputs: run.inputs,
       model: run.model,
       effort: run.effort,
+      auto: run.auto,
       yolo: run.yolo,
       fast: run.fast,
       error: run.error,

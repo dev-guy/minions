@@ -9,6 +9,7 @@ defmodule Minions.Accounts.User do
   postgres do
     table "users"
     repo Minions.Repo
+    migration_defaults auto_harnesses: ~s(["claude", "antigravity"])
   end
 
   authentication do
@@ -66,6 +67,10 @@ defmodule Minions.Accounts.User do
       accept [:fast_harnesses]
     end
 
+    update :update_auto do
+      accept [:auto_harnesses]
+    end
+
     read :get_by_subject do
       description "Get a user by the subject claim in a JWT"
       argument :subject, :string, allow_nil?: false
@@ -115,7 +120,8 @@ defmodule Minions.Accounts.User do
              :update_terminal_settings,
              :update_general_settings,
              :update_fullscreen,
-             :update_fast
+             :update_fast,
+             :update_auto
            ]) do
       authorize_if expr(id == ^actor(:id))
     end
@@ -164,6 +170,12 @@ defmodule Minions.Accounts.User do
 
     # Keys of the harnesses whose last launch ran in fast mode; each prefills the next.
     attribute :fast_harnesses, {:array, :string}, allow_nil?: false, default: []
+
+    # Keys of the harnesses whose last launch had auto mode on; each prefills the
+    # next. Starts with those whose CLI starts in auto mode by itself.
+    attribute :auto_harnesses, {:array, :string},
+      allow_nil?: false,
+      default: ["claude", "antigravity"]
 
     # Minutes without keyboard or pointer input before this user is signed out; nil
     # uses the installation's default. SessionSettings caps it at its maximum.

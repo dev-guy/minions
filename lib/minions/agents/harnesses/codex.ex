@@ -12,7 +12,7 @@ defmodule Minions.Agents.Harnesses.Codex do
     [Runtime.executable!(Runtime.agent_executable(harness.key))] ++
       if(conversation, do: ["resume"], else: []) ++
       if(Runtime.fullscreen?(run), do: [], else: ["--no-alt-screen"]) ++
-      permission_args(Map.get(run, :yolo, false)) ++
+      permission_args(Runtime.permission_mode(run)) ++
       fast_args(Runtime.fast?(run)) ++
       hook_args ++
       [
@@ -31,10 +31,17 @@ defmodule Minions.Agents.Harnesses.Codex do
   defp fast_args(true), do: ["--enable", "fast_mode", "-c", ~s(service_tier="fast")]
   defp fast_args(false), do: ["-c", ~s(service_tier="default")]
 
-  defp permission_args(true), do: ["--dangerously-bypass-approvals-and-sandbox"]
+  defp permission_args(:yolo), do: ["--dangerously-bypass-approvals-and-sandbox"]
 
-  defp permission_args(false),
-    do: ["--sandbox", "workspace-write", "--ask-for-approval", "on-request"]
+  # Codex's own reviewer answers approval requests, in the workspace sandbox. The
+  # flag can't be combined with --sandbox or --ask-for-approval.
+  defp permission_args(:auto), do: ["--approve-for-me"]
+
+  # Naming the reviewer keeps a saved approvals_reviewer from turning auto mode on.
+  defp permission_args(:manual) do
+    ["--sandbox", "workspace-write", "--ask-for-approval", "on-request"] ++
+      ["-c", ~s(approvals_reviewer="user")]
+  end
 
   @impl true
   def prompt_delivery do
